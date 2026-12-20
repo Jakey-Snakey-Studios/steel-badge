@@ -32,7 +32,9 @@ function look(root, rim, boost) {
     if (m.map && m.color) m.color.setScalar(clamp(0.34 / Math.max(0.05, texLum(m.map)), 0.7, 1.6) * boost);
     if (m.roughness !== undefined) { m.roughnessMap = null; m.metalnessMap = null; m.metalness = 0.05; m.roughness = 0.62 }
     m.normalMap = null;
-    m.transparent = false; m.depthWrite = true; m.side = THREE.FrontSide; m.opacity = 1; m.alphaTest = 0;   /* Steel Badge: the Quaternius GLBs ship with alpha 0 */
+    /* Steel Badge: never alpha-blend the cast (sorting fights); cut-out cards (hair, lashes) keep a hard alpha test, everything else is solid */
+    const cut = m.map && (m.transparent || m.alphaTest > 0) && /^hair|^eyes/.test(m.name || '');
+    m.transparent = false; m.depthWrite = true; m.opacity = 1; m.alphaTest = cut ? 0.5 : 0; m.side = cut ? THREE.DoubleSide : THREE.FrontSide;
     m.onBeforeCompile = sh => { sh.uniforms.rimC = { value: rc }; sh.uniforms.gradeC = { value: GRADE };
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 gradeC;\nvoid main() {')
         .replace('#include <map_fragment>', '#include <map_fragment>\n{float gl=dot(diffuseColor.rgb,vec3(0.299,0.587,0.114));diffuseColor.rgb=mix(diffuseColor.rgb,gl*gradeC,0.14);}')
@@ -64,6 +66,9 @@ export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 
       const a = mx.clipAction(c); a.reset().play(); mx.setTime(0); probe.updateMatrixWorld(true); rootB.getWorldPosition(pa);
       mx.setTime(Math.max(0, c.duration - 1e-3)); probe.updateMatrixWorld(true); rootB.getWorldPosition(pb); a.stop();
       c.userData = c.userData || {}; c.userData.speed = Math.hypot(pb.x - pa.x, pb.z - pa.z) * k / Math.max(0.05, c.duration);
+      /* Steel Badge: which way the clip carries the body (model space, +z = the way he faces); deaths keep their travel so the body lands where the fall takes it */
+      { const L = Math.hypot(pb.x - pa.x, pb.z - pa.z); c.userData.tx = L > 1e-4 ? (pb.x - pa.x) / L : 0; c.userData.tz = L > 1e-4 ? (pb.z - pa.z) / L : 0; c.userData.travel = L * k }
+      if (/^die/.test(c.name.split('|').pop())) continue;
       // 0.20.0: strip along the two axes that lie flat in the world. Blender rigs export with the armature turned 90 degrees,
       // so in the root's parent space 'up' can be z; stripping x and z there kept the forward slide and flattened the bob
       const v = tr.values, keep = upAxis(rootB); for (let i = 0; i < v.length; i += 3) for (let j = 0; j < 3; j++) if (j !== keep) v[i + j] = v[j] }

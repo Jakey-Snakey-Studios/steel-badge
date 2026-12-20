@@ -60,7 +60,7 @@ try {
           aim.c.spine.getWorldPosition(v); __da.aimAt(v.x, v.y, v.z); const j0 = aim.juggle; __da.GS.mag = 6; __da.GS.cd = 0; __da.AIM.fresh = true; __da.tick(1 / 30); res.juggle = aim.juggle - j0; res.inScene = !!aim.c.root.parent }
         return res });
       console.log('mech', JSON.stringify(m)); await step(0.05); await shot('mech_juggle');
-      await step(1.5); console.log('body after 1.5 s:', await pg.evaluate(() => __da.CR.filter(e => e.fall).map(e => e.state + ' ang' + e.fall.ang.toFixed(2) + ' rest' + e.fall.rest.toFixed(1)).join(', ')));
+      await step(1.5); console.log('body after 1.5 s:', await pg.evaluate(() => __da.CR.filter(e => e.fall).map(e => e.state + ' ' + e.fall.nm + ' t' + e.fall.t.toFixed(2) + '/' + e.fall.dur.toFixed(2) + ' rest' + e.fall.rest.toFixed(1)).join(', ')));
       /* an enemy shot costs a life */
       const lv = await pg.evaluate(() => { const { P, CR } = __da; P.inv = 0; const l0 = P.lives; const e = __da.spawnCrook({ k: 'thug', to: [0, 30] }); e.state = 'aim'; e.aimT = 99; __da.tick(1 / 30); __da.tick(1 / 30); return [l0, P.lives, document.querySelectorAll('#hpb i.x').length] });
       console.log('enemy shot lives', lv); await step(0.1); await shot('mech_hurt');

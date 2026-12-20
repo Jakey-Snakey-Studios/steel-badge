@@ -11,8 +11,14 @@ import { W, LV, useLevel, lights, rayCover, stepWorld } from './world.js';
 import { play } from './cast.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks } from './crooks.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 export const CHANGES = [
+  ['0.2.0 Rebuilt', 'A realistic, fully textured cast: crooks, suits, dock workers and civilians, with hit reactions and deaths that follow where and from which side each round lands',
+    'The docks rebuilt and fully textured: container stacks, gantry cranes, the warehouse, the pier and the cargo ship, with our own company signage',
+    'No more flicker on walls, decks and signs',
+    'A proper service pistol held in both hands: the slide kicks back on every shot, brass flies from the port, the muzzle flashes at the barrel, and the empty magazine drops out on a reload',
+    'Fixed: the dock worker was missing his head',
+    'Smaller character files, so the game loads faster'],
   ['0.1.0 Harbor Run', 'Episode 1: Harbor Run. Detectives Mara Vance and Theo Ruiz of the Port Halcyon Task Force break up a Black Meridian gun deal at the docks: the gate, the container stacks, the loading bay, the warehouse, the pier and the cargo ship',
     'Six stops on the rail. Crooks step out of doors and gaps, pop up from behind containers and crates, and take aim from the stacks, the catwalk and the ship\'s deck',
     'A lock-on ring closes on every crook about to fire, green to yellow to red. Hit him first and the shot is broken',
@@ -121,49 +127,47 @@ window.JSS_PAD = {
 const EYE = 1.62, VIEW = { x: 0, z: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, bob: 0, kick: 0, fov: 60 };
 function fitFPS() { cam.near = 0.04; cam.far = 140; const a = innerWidth / innerHeight; cam.fov = clamp(56 * (1.78 / Math.max(1.2, a)) ** 0.45, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix() }
 addEventListener('resize', fitFPS); fitFPS();
-const VMP = [0.15, -0.13, -0.36];  /* where the pistol sits in front of the eye: low right, one-handed */
+const VMP = [0.1, -0.09, -0.34], VMS = 1;  /* where the grip sits in front of the eye (low right, two hands on the gun); the GLB's Grip node overrides it, since the model is built in the camera frame at true scale */
 const VM = new THREE.Group(), VMH = new THREE.Group(), VMG = {}; let vmFlash = null;
 const FLASHT = new THREE.TextureLoader().load('assets/fx3/muzzle_star.webp'); FLASHT.colorSpace = THREE.SRGBColorSpace; FLASHT.repeat.set(0.25, 0.25);
-/* the viewmodel: the same faceted low-poly pistol the crooks carry (Quaternius Ultimate Gun Pack, CC0), turned barrel-forward by fpGroup */
-const FPG = {}; const loadFP = () => opt('assets/people/pistol_1.glb').then(g => { if (g) FPG.pistol = g.scene });
-function fpGroup(scene, grip = 0.3, roll = 0) {
-  const gun = scene.clone(true), a = new THREE.Group(), g2 = new THREE.Group(); a.add(gun); g2.add(a); g2.updateMatrixWorld(true);
-  const pts = []; gun.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 2) pts.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)) });
-  /* align the gun's own axes (principal components of its vertices): the longest is the barrel, the next is up */
-  const c = new THREE.Vector3(); for (const p of pts) c.add(p); c.divideScalar(pts.length);
-  const C = [0, 0, 0, 0, 0, 0, 0, 0, 0]; for (const p of pts) { const d = [p.x - c.x, p.y - c.y, p.z - c.z]; for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) C[r * 3 + q] += d[r] * d[q] }
-  const eig = skip => { let v = new THREE.Vector3(0.31, 0.53, 0.79); for (let k = 0; k < 80; k++) { v = new THREE.Vector3(C[0] * v.x + C[1] * v.y + C[2] * v.z, C[3] * v.x + C[4] * v.y + C[5] * v.z, C[6] * v.x + C[7] * v.y + C[8] * v.z); for (const s of skip) v.addScaledVector(s, -v.dot(s)); v.normalize() } return v };
-  const e1 = eig([]), e2 = eig([e1]), e3 = new THREE.Vector3().crossVectors(e1, e2);
-  const M = new THREE.Matrix4().makeBasis(e1, e2, e3).transpose(), q = new THREE.Quaternion().setFromRotationMatrix(M);
-  for (const p of pts) p.sub(c).applyQuaternion(q);
-  const turn = (axis) => { const r = new THREE.Quaternion().setFromAxisAngle(axis, Math.PI); q.premultiply(r); for (const p of pts) p.applyQuaternion(r) };
-  let b = new THREE.Box3().setFromPoints(pts), L = b.max.x - b.min.x;
-  /* the muzzle is the thin end (compare the height of the last 6% at each end); it goes to +X */
-  const span = (lo, hi) => { let y0 = 1e9, y1 = -1e9; for (const p of pts) if (p.x >= lo && p.x <= hi) { y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y) } return y1 - y0 };
-  if (span(b.max.x - L * 0.06, b.max.x) > span(b.min.x, b.min.x + L * 0.06)) { turn(new THREE.Vector3(0, 1, 0)); b = new THREE.Box3().setFromPoints(pts) }
-  /* the bore sits high on a gun and the grip and magazine hang below the middle: the muzzle end's centre goes above the centroid */
-  const endY = () => { const e = pts.filter(p => p.x > b.max.x - L * 0.04); return e.reduce((s, p) => s + p.y, 0) / e.length };
-  if (endY() < 0) turn(new THREE.Vector3(1, 0, 0));
-  if (roll) turn(new THREE.Vector3(1, 0, 0));  /* per-model correction, checked on screen */
-  b = new THREE.Box3().setFromPoints(pts);
-  const e = pts.filter(p => p.x > b.max.x - L * 0.02), ty = e.reduce((s, p) => s + p.y, 0) / e.length, tz = e.reduce((s, p) => s + p.z, 0) / e.length;
-  /* the hold point (where the old rifle's grip sat) at the origin */
-  const ox = b.min.x + L * grip, oy = (b.min.y + b.max.y) / 2, oz = (b.min.z + b.max.z) / 2;
-  a.quaternion.copy(q); a.position.copy(c).applyQuaternion(q).negate().sub(new THREE.Vector3(ox, oy, oz));
-  const tip = new THREE.Object3D(); tip.position.set(b.max.x - ox, ty - oy, tz - oz); g2.add(tip);
-  gun.traverse(o => { if (o.isMesh) o.castShadow = false });
-  return { g: g2, tip };
-}
+/* the viewmodel: a textured M1911-pattern service pistol in a plain-clothes detective's hands (charcoal suit sleeves, white shirt cuffs,
+   adult hands from the cast's suit man), thumbs-forward two-hand grip. Built in Blender by tools/fp/build_fp.py: Mixamo pistol-idle finger
+   grip, the gun fitted into the right fist, both arms brought to it with two-bone IK, forearm twist, and the GLB is
+   in the camera frame (eye at the origin, -Z ahead, +Y up). Nodes: armR, armL (moves for the reload), frame, slide (recoils), mag (drops),
+   Muzzle, Eject, Grip (the pivot: VMH sits there, so recoil and the reload cant turn about the hand) */
+const FPG = {}; const loadFP = () => opt('assets/fp/fp_pistol.glb').then(g => { if (g) FPG.pistol = g.scene });
+const VMR = { slide: null, slide0: null, slideAx: null, mag: null, mag0: null, armL: null, armL0: null, slideT: 0, shells: [], shellGeo: null, shellMat: null };
 function buildVM() {
-  S.add(cam); cam.add(VM); VM.add(VMH); VMH.rotation.order = 'YXZ'; VMH.rotation.y = Math.PI / 2;  /* the gun is built barrel-along +X; this turns it to face -Z */
-  if (FPG.pistol) { const o = fpGroup(FPG.pistol, 0.22), g = o.g; g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = 5; m.material = m.material.clone(); Object.assign(m.material, { flatShading: true, transparent: false, opacity: 1, alphaTest: 0 }); m.material.needsUpdate = true } });
-    const b = new THREE.Box3().setFromObject(g), L = b.max.x - b.min.x; if (L > 0) g.scale.multiplyScalar(0.2 / L); g.rotation.y = Math.PI;   /* fpGroup reads this model's grip end as the muzzle: turn it barrel-forward (checked on screen) */
-    VMH.add(g); VMG.pistol = { g, tip: o.tip } }
+  S.add(cam); cam.add(VM); VM.add(VMH); VMH.rotation.order = 'XYZ';
+  if (FPG.pistol) { const g = FPG.pistol;
+    g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = 5; const mt = m.material; mt.transparent = false; mt.opacity = 1; mt.alphaTest = 0; mt.side = THREE.FrontSide;
+      if (/arm/.test(m.name) || /arm/.test(m.parent && m.parent.name)) { const sk = /skin/i.test(mt.name); mt.metalness = 0; mt.roughness = sk ? 0.72 : 0.9; mt.envMapIntensity = sk ? 0.3 : 0.3; if (sk) mt.color.setRGB(0.56, 0.4, 0.31) } else { mt.envMapIntensity = 1.4 } mt.needsUpdate = true } });
+    const n = k => g.getObjectByName(k), gp = n('Grip'); if (gp) { g.position.copy(gp.position).negate(); VMP[0] = gp.position.x; VMP[1] = gp.position.y; VMP[2] = gp.position.z; VIEW.gx = undefined } VMH.add(g); VMH.scale.setScalar(VMS);
+    VMR.slide = n('slide'); VMR.slide0 = VMR.slide ? VMR.slide.position.clone() : null; { const m = n('Muzzle'), e = n('Eject'); VMR.slideAx = m && e ? m.position.clone().sub(e.position).normalize() : new THREE.Vector3(0, 0, -1) } VMR.mag = n('mag'); VMR.mag0 = VMR.mag ? VMR.mag.position.clone() : null; VMR.armL = n('armL'); VMR.armL0 = VMR.armL ? VMR.armL.position.clone() : null;
+    VMG.pistol = { g, tip: n('Muzzle') || g, eject: n('Eject') || g } }
   vmFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLASHT, color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false }));
   vmFlash.renderOrder = 9; vmFlash.visible = false; vmFlash.userData.t = 0; VM.add(vmFlash);
+  /* spent brass: a small pool of casings thrown from the ejection port, in camera space so they read at any turn */
+  VMR.shellGeo = new THREE.CylinderGeometry(0.0034, 0.0034, 0.012, 8); VMR.shellGeo.rotateZ(Math.PI / 2);
+  VMR.shellMat = new THREE.MeshStandardMaterial({ color: 0xd0a24a, metalness: 0.85, roughness: 0.3 });
+  for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(VMR.shellGeo, VMR.shellMat); m.visible = false; m.frustumCulled = false; m.renderOrder = 6; m.userData = { t: 0, v: new THREE.Vector3(), w: new THREE.Vector3() }; cam.add(m); VMR.shells.push(m) }
   VM.visible = !SET.lg;
 }
-const _ndc = new THREE.Vector2(), RC = new THREE.Raycaster(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, -1);
+const _ej = new THREE.Vector3();
+function ejectShell() { const v = VMG[GS.w]; if (!v || !VM.visible) return; const m = VMR.shells.find(s => !s.visible) || VMR.shells[0];
+  v.eject.updateMatrixWorld(true); cam.worldToLocal(v.eject.getWorldPosition(_ej)); m.position.copy(_ej); m.visible = true; m.userData.t = 0.7;
+  m.userData.v.set(rnd(0.9, 1.4), rnd(1.1, 1.6), rnd(0.05, 0.35)); m.userData.w.set(rnd(-30, 30), rnd(-30, 30), rnd(10, 25)) }
+function stepShells(dt) { for (const m of VMR.shells) { if (!m.visible) continue; const u = m.userData; if ((u.t -= dt) <= 0) { m.visible = false; continue }
+  u.v.y -= 9.8 * dt; m.position.addScaledVector(u.v, dt); m.rotation.x += u.w.x * dt; m.rotation.y += u.w.y * dt; m.rotation.z += u.w.z * dt } }
+/* the reload (GS.rel, 0.55 s): the gun cants in, the empty magazine drops free, the support hand goes down for a fresh one, seats it, the slide snaps home */
+function stepReloadPose(p) { const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) };
+  const on = p >= 0, cant = on ? sm(0, 0.15, p) * (1 - sm(0.8, 1, p)) : 0, away = !on ? 0 : p < 0.45 ? sm(0.08, 0.3, p) : 1 - sm(0.45, 0.8, p);
+  VMH.rotation.z = cant * 0.22; VMH.rotation.y = cant * 0.12; VMH.position.set(-cant * 0.012, cant * 0.025, cant * 0.03);
+  if (VMR.mag && VMR.mag0) { let y = 0, vis = true; if (on && p < 0.45) { const t = p * 0.55; y = -14 * t * t; vis = p < 0.3 } else if (on) y = -0.2 * away;
+    VMR.mag.position.set(VMR.mag0.x, VMR.mag0.y + y, VMR.mag0.z); VMR.mag.visible = vis }
+  if (VMR.armL && VMR.armL0) VMR.armL.position.set(VMR.armL0.x - away * 0.04, VMR.armL0.y - away * 0.36, VMR.armL0.z + away * 0.1);
+  if (on && p > 0.86 && p < 0.97) VMR.slideT = Math.max(VMR.slideT, 0.03) }
+const _ndc = new THREE.Vector2(), RC = new THREE.Raycaster(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), QI = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, -1);
 function aimDir(sx, sy, out) { _ndc.set(sx / innerWidth * 2 - 1, -(sy / innerHeight) * 2 + 1); RC.setFromCamera(_ndc, cam); return out.copy(RC.ray.direction) }
 function stepView(dt, rdt) {
   /* where the camera wants to look: along the rail when moving, at the beat when stopped; it leans a little toward the aim */
@@ -186,10 +190,16 @@ function stepView(dt, rdt) {
   cam.updateMatrixWorld();
   CAM.x = VIEW.x; CAM.z = VIEW.z;
   aimDir(AIM.x, AIM.y, _d); _p.copy(_d).transformDirection(cam.matrixWorldInverse);
-  _q.setFromUnitVectors(FWD, _p); VM.quaternion.slerp(_q, 1 - Math.exp(-rdt * 18));
-  const rl = GS.rel > 0 ? Math.sin(Math.min(1, 1 - GS.rel / GUN.pistol.reload) * Math.PI) : 0;
-  VM.position.set(VMP[0] + bx * 0.4, VMP[1] - rl * 0.16 + by * 0.4, VMP[2] + VIEW.kick * 0.04);
-  VMH.rotation.z = rl * 0.5 + VIEW.kick * 0.35; VMH.rotation.x = -rl * 0.9;
+  /* the gun follows the cursor part of the way (kept low right and on screen) and its barrel turns onto the aim point */
+  { const hy = -VMP[2] * Math.tan(cam.fov * Math.PI / 360), hx = hy * cam.aspect, nx = clamp(AIM.x / innerWidth * 2 - 1, -1, 1), ny = clamp(1 - AIM.y / innerHeight * 2, -1, 1), kg = 1 - Math.exp(-rdt * 12);
+    if (VIEW.gx === undefined) { VIEW.gx = VMP[0]; VIEW.gy = VMP[1] }
+    VIEW.gx += (clamp(VMP[0] + nx * hx * 0.2, 0, hx * 0.6) - VIEW.gx) * kg; VIEW.gy += (clamp(VMP[1] + ny * hy * 0.1, -hy * 0.78, -hy * 0.45) - VIEW.gy) * kg;
+    VM.position.set(VIEW.gx + bx * 0.4, VIEW.gy + by * 0.4, VMP[2] + VIEW.kick * 0.06);
+    _q.setFromUnitVectors(FWD, _p.multiplyScalar(14).sub(VM.position).normalize()).slerp(QI, 0.6); VM.quaternion.slerp(_q, 1 - Math.exp(-rdt * 18)) }  /* the gun turns 40% of the way to the aim, so the arms never swing their sleeves into view */
+  const rp = GS.rel > 0 ? clamp(1 - GS.rel / GUN.pistol.reload, 0, 1) : -1;
+  stepReloadPose(rp); VMH.rotation.x = VIEW.kick * 0.55;  /* muzzle climb about the grip */
+  if (VMR.slide) { VMR.slideT = Math.max(0, VMR.slideT - rdt); const k = VMR.slideT > 0 ? Math.min(1, VMR.slideT / 0.03) : 0; VMR.slide.position.copy(VMR.slide0).addScaledVector(VMR.slideAx, -(GS.mag <= 0 && GS.rel <= 0 ? 1 : k) * 0.024) }  /* slide back along the bore on each shot, locked back on empty */
+  stepShells(rdt);
   if (vmFlash.visible && (vmFlash.userData.t -= rdt) <= 0) vmFlash.visible = false;
 }
 function muzzleWorld(out) { const v = VMG[GS.w]; if (!v || !VM.visible) return out.copy(cam.position).addScaledVector(_d, 0.6).setY(cam.position.y - 0.2); v.tip.updateMatrixWorld(true); return v.tip.getWorldPosition(out) }
@@ -214,10 +224,10 @@ function fire() {
   if (h && !h.e.D.civ) { G.hits++; G.chain++; G.chainT = 2.6; xh('hit') }
   /* feel: the recorded shot, flash, light, kick */
   snd('pistol', { vol: 0.85, det: 0.05, gap: 0.02 }); snd('tail', { vol: 0.28, delay: 0.02, gap: 0.05, rate: 1.15 });
-  if (VM.visible && vmFlash) { vmFlash.visible = true; vmFlash.userData.t = 0.045; vmFlash.material.rotation = rnd(0, 6.28); { const f = (Math.random() * 16) | 0; FLASHT.offset.set((f % 4) * 0.25, 0.75 - ((f / 4) | 0) * 0.25) } vmFlash.scale.setScalar(0.16);
+  if (VM.visible && vmFlash) { vmFlash.visible = true; vmFlash.userData.t = 0.045; vmFlash.material.rotation = rnd(0, 6.28); { const f = (Math.random() * 16) | 0; FLASHT.offset.set((f % 4) * 0.25, 0.75 - ((f / 4) | 0) * 0.25) } vmFlash.scale.setScalar(0.11);
     const v = VMG[GS.w]; if (v) { v.tip.updateMatrixWorld(true); vmFlash.position.copy(VM.worldToLocal(v.tip.getWorldPosition(_p))) } }
   muzzleLight(_mz.x, _mz.y - 1.6, _mz.z);
-  VIEW.kick += g.kick * 0.16;
+  VIEW.kick += g.kick * 0.16; VMR.slideT = 0.06; ejectShell();
   if (Math.random() < 0.5) snd('shell', { vol: 0.16, delay: 0.25, gap: 0.08 });
 }
 /* one ray: the crooks' hit zones unless cover, a wall or the ground is closer. Returns the crook hit (or null).
@@ -490,7 +500,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup \u00b7 Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 
 // ---------- test hook ----------
-window.__da = { G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, get ROUTE() { return ROUTE }, get STOPS() { return STOPS }, LEVELS, LV, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, startReload, spawnCrook, crookRay, hitCrook, startStop, seen,
+window.__da = { G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, VMR, get ROUTE() { return ROUTE }, get STOPS() { return STOPS }, LEVELS, LV, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, startReload, spawnCrook, crookRay, hitCrook, startStop, seen,
   manual(on) { G.manual = on }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight },
   /* jump the rail to stop n (0-based) and start its first beat */
   toStop(n) { const ni = STOPS[n]; clearCrooks(); G.acts = []; G.boss = null; $('boss').classList.remove('on'); G.stop = n - 1; G.s = ROUTE[ni].s; startStop(ni); routeAt(G.s, _r); VIEW.x = _r.x; VIEW.z = _r.z; const b = ROUTE[ni].stop.beats[0]; VIEW.lx = b.look[0]; VIEW.lz = b.look[1] },

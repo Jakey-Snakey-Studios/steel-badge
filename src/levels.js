@@ -31,7 +31,7 @@ export const LEVELS = [
           { t: 2.4, k: 'thug', to: [8, 2.4], y: 2.6, pop: true }] },
         { look: [0, 2], acts: [
           { t: 0.2, k: 'suit', to: [-2.8, 6.9], pop: true },
-          { t: 0.8, k: 'thug', from: [11, 4], to: [5.4, 3.2] },
+          { t: 0.8, k: 'thug', from: [6.2, -2.8], to: [5.4, 3.2] },  /* out from behind the Kestrel box's far corner (the old path walked through it) */
           { t: 1.4, k: 'civ', from: [-11, 1.5], to: [-3, 1.2], away: [-3, -4], run: true, hold: 0.5 },
           { t: 2.2, k: 'thug', from: [7.6, -2.4], to: [5.6, 1.2] },
           { t: 3.0, k: 'suit', to: [-8, 1.6], y: 5.2, pop: true }] }] } },

@@ -23,7 +23,7 @@ Detectives Mara Vance and Theo Ruiz track an arms syndicate through the city.
 
 ## Look
 - Faceted low-poly: flat-shaded models, bright daylight, saturated colours, short draw distance with haze, small blocky textures (64 to 128 px), and few shadows.
-- Characters come from Quaternius's Ultimate Animated Character Pack (Suit, Worker, Soldier, Casual), recoloured in our own palette. The harbour comes from Kenney's City Kit Industrial (containers, tanks, sheds).
+- Characters (0.3.0): realistic adult proportions with small textures (faces and clothes textured, about 2,300 to 7,000 triangles a person), never chibi or cartoon. Mercenaries, syndicate suits, dock workers and civilians from CC BY Sketchfab models on one shared skeleton, animated with retargeted Mixamo clips (see CREDITS.md and tools/cast). Clothing is tinted per spawn so a crowd never repeats. The harbour comes from Kenney's City Kit Industrial (containers, tanks, sheds).
 - HUD: a chunky arcade font, a bullet row, badge icons for lives, and "RELOAD" flashing.
 
 ## Audio

@@ -3,9 +3,18 @@
 Steel Badge is an original game: its name, characters, story, stages, palette and logo are our own. It borrows only the light-gun genre's conventions.
 
 ## Models
-- Harbour: City Kit Industrial by Kenney (kenney.nl), CC0 (assets/harbor; one shared colour map). The quay, warehouse, pier and ship are built in code from flat-shaded boxes.
-- Crooks, civilians and the boss: Ultimate Animated Character Pack by Quaternius (quaternius.com), CC0 (assets/people: Worker, Casual, Suit, Blue Soldier models and their clips), recoloured in the game's palette.
-- Pistol and revolver (the crooks' guns and the cop's viewmodel): Ultimate Gun Pack by Quaternius, CC0 (assets/people/pistol_1.glb, revolver_1.glb).
+- Harbour props (assets/harbor/props): Poly Haven (polyhaven.com), CC0, decimated to small GLBs with 128-256 px maps in background Blender: barrel_03, Barrel_01, cardboard_box_01, old_tyre, metal_jerrycan, security_light, utility_box_01, metal_trash_can, plastic_crate_02, industrial_pastic_container, propane_tank, steel_frame_shelves_01, hand_truck, lifebuoy, ocean_buoy, power_box_01, portable_generator, concrete_road_barrier, hanging_industrial_lamp.
+- Harbour textures (assets/harbor/tex, built by tools/harbor_tex.py, 128-512 px WebP): photo bases from ambientCG (ambientcg.com), CC0: Concrete034, Concrete036, Concrete047A, Asphalt022, CorrugatedSteel009, Metal038, PaintedPlaster001, MetalPlates006, MetalPlates013, MetalWalkway010, Planks037A, Bricks105, Rust009, Fence007A, Facade012, Facade021A, Facade024A; and Poly Haven (CC0) brown_planks_05. All signage, container livery, lettering, sky, sea and skyline are drawn by that script (our own names: Port Halcyon, Halcyon Freight, Meridian Star, Kestrel Lines, Orca Bay, Sunreach, Pelican Cargo, Sunwave Cola).
+- The quay, gate, containers, warehouse, cranes, pier and the ship are modelled in code (src/harbor.js) with mapped UVs on those textures.
+- The cast (assets/cast, 0.2.0): Sketchfab models, rebuilt by tools/cast/build.py onto one shared skeleton (decimated to about 2,300 to 7,000 triangles, textures cut to 256 to 512 px, clothing tinted in game). All CC BY 4.0:
+  - Crooks and the boss: "RTS Mercenaries 1 (CC0)" by britdawgmasterfunk, https://sketchfab.com/3d-models/280b03056863466798bcd92dd012432f (four mercenaries; rigged by us).
+  - Syndicate suits: "Man Dressed In Suit" by 3d-character-br, https://sketchfab.com/3d-models/ae103052b58a450397f42a189aa726b7, and "Boss Mafia Man character" by Ghulam.Rasool.Blouch, https://sketchfab.com/3d-models/3bdb67fd567546f3bf22ada378fe8356 (rigged by us).
+  - Dock worker / hostage: "Prisoner Hostage Low Poly Character" by 00amza, https://sketchfab.com/3d-models/dae7e2ff73cd4ece8d7655d1f4fcbb1b.
+  - Civilians: "Female Business Casual 3D Character Model" by sthaarpit, https://sketchfab.com/3d-models/6bdc7ad99b65409cae25cebacebc18ec, and "avatar-full-body-female-ready-player-me" by yhomi, https://sketchfab.com/3d-models/50ad36d3409c4cea804a3f583e3b3acf.
+- Character animation: Mixamo (Adobe, royalty-free): Pistol Handgun Locomotion Pack, Pistol Extras, Pro Rifle Pack deaths, Pro Magic Pack hit reactions, deaths and civilian locomotion, a boxing head-hit; retargeted onto the cast by tools/cast/build.py. The surrender and cower poses are authored in that script.
+- Pistol and revolver (the crooks' guns): Ultimate Gun Pack by Quaternius, CC0 (assets/people/pistol_1.glb, revolver_1.glb).
+- The cop's pistol (assets/fp/fp_pistol.glb): "M1911 Pistol" by MaX3Dd, CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/6fd5b49b34fe4af796e930401cff15f6 (scaled, textures cut to 1K WebP).
+- The cop's arms and hands: the studio's own avatar (Jacob Character, Meshy scan re-rigged on Mixamo), posed with Mixamo's Pistol Handgun Locomotion Pack idle and fitted to the pistol by tools/fp/build_fp.py.
 
 ## Effects
 - Particle sprites and the scorch and smoke decals: Kenney Particle Pack and explosion sheets (kenney.nl), CC0 (assets/fx, assets/fx2).
