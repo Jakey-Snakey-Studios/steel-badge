@@ -10,7 +10,7 @@ import { LEVELS } from './levels.js';
 import { openDoor, resetDoors, stepDoors, DOORS } from './harbor.js';
 import { W, LV, useLevel, lights, rayCover3, stepWorld } from './world.js';
 import { play } from './cast.js';
-import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks } from './crooks.js';
+import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
 export const VERSION = '0.4.0';
 export const CHANGES = [
@@ -44,8 +44,8 @@ export const CHANGES = [
 // ---------- the arcade state ----------
 export const G = { state: 'load', score: 0, chain: 0, chainT: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, disarms: 0, lost: 0, conts: 0, stop: -1, beat: -1, phase: 'move',
   s: 0, acts: [], beatT: 0, stopTaken: 0, contT: 0, boss: null, bot: SHOWCASE, manual: false, paused: false, t0: 0, speedK: 0, stopNode: null, botShot: false, botCd: 0 };
-const SET = { lg: false, xh: true };
-try { SET.lg = localStorage.getItem('sb_lg') === '1'; SET.xh = localStorage.getItem('sb_xh') !== '0' } catch (e) {}
+const SET = { lg: false, xh: true, easy: false };
+try { SET.lg = localStorage.getItem('sb_lg') === '1'; SET.xh = localStorage.getItem('sb_xh') !== '0'; SET.easy = localStorage.getItem('sb_easy') === '1' } catch (e) {}
 document.documentElement.classList.toggle('sc', SHOWCASE);
 if (SHOWCASE) document.documentElement.classList.add('sc-wait');
 /* the cop: five lives (badges), a short invulnerability after each hit */
@@ -271,7 +271,7 @@ function stepGun(dt) {
   const pull = AIM.fresh || G.botShot; G.botShot = false; AIM.fresh = false;
   if (pull && !P.dead && GS.cd <= 0 && GS.rel <= 0) {
     if (GS.mag <= 0) { snd('click', { vol: 0.6, gap: 0.2 }); startReload() }
-    else { fire(); GS.cd = GUN[GS.w].cd; GS.mag--; hudAmmo() }
+    else { fire(); GS.cd = GUN[GS.w].cd; GS.mag--; hudAmmo(); if (SET.easy && GS.mag === 0) startReload() }
   }
 }
 
@@ -293,7 +293,7 @@ crookHooks({
 });
 function loseLife(civ) {
   if (G.state !== 'play' || P.dead || G.phase === 'done') return; if (!civ && P.inv > 0) return;
-  P.lives--; G.lost++; G.stopTaken++; G.chain = 0; G.chainT = 0; P.inv = 1.2; G.hpDirty = true;
+  P.lives--; G.lost++; G.stopTaken++; G.chain = 0; G.chainT = 0; P.inv = SET.easy ? 2.0 : 1.2; G.hpDirty = true;
   /* 0.3.0: no red screen. The glass cracks at one screen edge (a different spot each time), with the recorded hit and a glass crack */
   { const h = $('hurt'), k = (G.lost * 5 + 2) % 8, X = [0.02, 0.5, 0.98, 0.98, 0.98, 0.5, 0.02, 0.02][k], Y = [0.08, 0.04, 0.08, 0.5, 0.92, 0.96, 0.92, 0.5][k], sz = Math.min(innerWidth, innerHeight) * 0.34;
     h.style.left = (X * innerWidth - sz / 2) + 'px'; h.style.top = (Y * innerHeight - sz / 2) + 'px'; h.style.transform = 'rotate(' + (k * 47) + 'deg)';
@@ -454,9 +454,11 @@ function stepBot(dt) {
     G.botShot = true; G.botCd = rnd(0.2, 0.34) }
 }
 
-/* can the camera see this crook's chest or head past cover? */
-const _sd = new THREE.Vector3();
-function seen(e) { for (const b of [e.c.spine, e.c.zb && e.c.zb.head]) { if (!b) continue; b.getWorldPosition(_bw); const o = cam.position; _sd.subVectors(_bw, o); const L = _sd.length(); if (L < 0.5) return true;
+/* can the camera see this crook's chest or head past cover? 0.4.1 (the Virtua Cop fairness rule, from Dead Man's Hand): the point must also
+   be on screen, so nobody starts a shot from off-screen or from behind cover */
+const _sd = new THREE.Vector3(), _sp2 = new THREE.Vector3();
+function seen(e) { for (const b of [e.c.spine, e.c.zb && e.c.zb.head]) { if (!b) continue; b.getWorldPosition(_bw); const o = cam.position;
+    _sp2.copy(_bw).project(cam); if (_sp2.z > 1 || Math.abs(_sp2.x) > 0.92 || Math.abs(_sp2.y) > 0.92) continue; _sd.subVectors(_bw, o); const L = _sd.length(); if (L < 0.5) return true;
     _sd.divideScalar(L); if (!rayCover3(o, _sd, L - 0.3)) return true } return false }
 const VIEWK = { maxAim: 2, tellK: 1, seen };
 /* the watchdog: a crook stuck out of sight for 4 s slips away (no score, no stall); the boss is moved to his next mark instead */
@@ -502,9 +504,14 @@ function frame(now) { requestAnimationFrame(frame); if (G.manual) return;
 // ---------- title buttons and settings ----------
 function applySet() { document.documentElement.classList.toggle('lg', SET.lg); document.documentElement.classList.toggle('noxh', !SET.xh);
   $('bLG').textContent = 'Lightgun Mode: ' + (SET.lg ? 'On' : 'Off'); $('bXH').textContent = 'Crosshair: ' + (SET.xh ? 'On' : 'Off');
-  try { localStorage.setItem('sb_lg', SET.lg ? '1' : '0'); localStorage.setItem('sb_xh', SET.xh ? '1' : '0') } catch (e) {} }
+  /* 0.4.1 Easy mode (from Dead Man's Hand, for Jakey): lock-on rings take two thirds longer, one crook aims at a time, hit areas 30% bigger,
+     2 s safe after a hit, and the gun reloads itself when empty. Normal is unchanged */
+  if (/[?&]easy\b/.test(location.search)) SET.easy = true; else if (/[?&]normal\b/.test(location.search)) SET.easy = false;
+  VIEWK.tellK = SET.easy ? 0.6 : 1; VIEWK.maxAim = SET.easy ? 1 : 2; HIT.k = SET.easy ? 1.3 : 1; $('bEZ').textContent = 'Mode: ' + (SET.easy ? 'Easy' : 'Normal');
+  try { localStorage.setItem('sb_lg', SET.lg ? '1' : '0'); localStorage.setItem('sb_xh', SET.xh ? '1' : '0'); localStorage.setItem('sb_easy', SET.easy ? '1' : '0') } catch (e) {} }
 $('bLG').onclick = () => { SET.lg = !SET.lg; SET.xh = !SET.lg; applySet() };
 $('bXH').onclick = () => { SET.xh = !SET.xh; applySet() };
+$('bEZ').onclick = () => { SET.easy = !SET.easy; applySet() };
 $('bPlay').onclick = () => { unlock(); start(0) };
 $('bAgain').onclick = () => start(G.runFrom || 0);
 $('lvRow').innerHTML = LEVELS.length > 1 ? LEVELS.map((L, i) => `<button class="btn g" data-lv="${i}">Episode ${i + 1} \u00b7 ${L.name}</button>`).join('') : '';

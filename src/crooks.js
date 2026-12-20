@@ -117,12 +117,14 @@ export function clearCrooks() { for (const e of CR) S.remove(e.c.root); CR.lengt
 
 // ---------- the ray: nearest zone of any crook along o + d t ----------
 const _b = new V3(), _w = new V3();
+/* 0.4.1: hit areas scale (Easy mode makes them 30% bigger; the gun hand stays the same so body shots still land on the body) */
+export const HIT = { k: 1 };
 export function crookRay(o, d, maxT) {
   let best = null;
   for (const e of CR) { if (e.state === 'gone' || e.state === 'wait' || (!e.alive && !e.fall)) continue; if (e.fall && e.lift < -0.05) continue;
     const sc = e.D.h ? e.D.h / 1.8 : 1;
     for (const [n, , , r0] of ZONES) { const b = e.c.zb[n]; if (!b) continue; if (n === 'fist' && !e.gun) continue;
-      b.getWorldPosition(_b); const r = r0 * sc * (e.fall ? 1.25 : 1); _w.subVectors(_b, o); const t = _w.dot(d); if (t < 0.3 || t > maxT) continue;
+      b.getWorldPosition(_b); const r = r0 * sc * (e.fall ? 1.25 : 1) * (n === 'fist' ? 1 : HIT.k); _w.subVectors(_b, o); const t = _w.dot(d); if (t < 0.3 || t > maxT) continue;
       const q = _w.lengthSq() - t * t; if (q > r * r) continue; const tin = t - Math.sqrt(r * r - q);
       /* the fist wins only on a near-direct hit, so a body shot past the hand still lands on the body */
       const score = tin - (n === 'fist' ? 0.05 : 0); if (!best || score < best.s) best = { e, zone: n, t: tin, s: score, p: o.clone().addScaledVector(d, tin) } } }
@@ -149,7 +151,7 @@ function jolt(e, dir, side, z, power, p) { const f = e.fall; if (!f) return;
   /* every round on a falling or fallen body: a shove, springs on the struck bone, chest and head, the lying clock reset, a juggle */
   if (e.y < 0.5) { f.vx += dir.x * 0.9 * power; f.vz += dir.z * 0.9 * power }   /* a shove along the ground only: no upward launch (0.3.0) */
   const zb = e.c.zbone; kick(e, zb[z] || zb.chest, side, 18); kick(e, zb.chest, side, 10); kick(e, zb.head, side, 13); kick(e, zb.hips, UP, rnd(-6, 6));
-  f.rest = 0; e.juggle++; hitStop(0.02); HOOK.onJuggle && HOOK.onJuggle(e, e.juggle, p) }
+  f.rest = 0; f.vt = 0; e.c.root.visible = true; e.juggle++; hitStop(0.02); HOOK.onJuggle && HOOK.onJuggle(e, e.juggle, p) }
 export function hitCrook(h, d, dmg = 1, power = 1) {
   const e = h.e, z = h.zone, boss = !!e.D.boss, dir = new V3(d.x, 0, d.z).normalize(), side = _ax.crossVectors(UP, dir).normalize().clone();
   const p = h.p, zb = e.c.zbone;
@@ -252,7 +254,9 @@ export function stepCrooks(dt, view) {
       else { const s = Math.min(L, sp * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); const n = a.run ? runOf(e) : walkOf(e); play(c, n, { ts: strideTs(c, n, sp) }) } }
     else if (e.state === 'ready') { e.face = turn(e.face, toCam, dt * 9);
       /* fair play: a crook only takes aim when the camera can see him (view.seen); hidden too long, he slips away (game.js) */
-      const vis = !view.seen || view.seen(e); e.hid = vis ? 0 : (e.hid || 0) + dt;
+      /* 0.4.1 (from Dead Man's Hand): the sight check runs 5 times a second per man, not every frame */
+      if ((e.losT = (e.losT || 0) - dt) <= 0) { e.losT = 0.2; e.vis = !view.seen || view.seen(e) }
+      const vis = e.vis; e.hid = vis ? 0 : (e.hid || 0) + dt;
       if ((e.cool -= dt) <= 0 && vis && aiming < (view.maxAim || 2)) { e.state = 'aim'; e.aimT = 0; aiming++; snd('rack', { vol: 0.25, x: e.x, z: e.z, gap: 0.2 }) } }
     else if (e.state === 'aim') { e.face = turn(e.face, toCam, dt * 12); e.aimT += dt * (view.tellK || 1);
       if (e.aimT >= e.D.tell) fireAt(e) }
@@ -268,7 +272,7 @@ export function stepCrooks(dt, view) {
     else if (e.state === 'cower') { e.face = turn(e.face, toCam, dt * 6); if (c.cur !== c.acts.cower) play(c, 'cower', { fade: 0.25 }); if (e.t > (a.hold || 3.5) && a.away) { e.state = 'flee'; e.t = 0 } }
     else if (e.state === 'flee') { const to = a.away, dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz);
       if (L < 0.1) { e.state = 'gone'; e.alive = false; HOOK.onSaved && HOOK.onSaved(e) } else { const s = Math.min(L, 4.6 * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); play(c, 'run_civ', { ts: strideTs(c, 'run_civ', 4.6) }) } }
-    else if (e.state === 'surrender') { if (e.t > 2.0) { e.state = 'gone' } }
+    else if (e.state === 'surrender') { if (e.t > 2.0) vanish(e, e.t - 2.0) }   /* hands up 2 s, then blinks out too */
     else if (e.state === 'fall') stepFall(e, dt);
     // the shove from hits, sliding off over a quarter second
     if (e.state !== 'fall') { e.x += e.kb.x * dt * 4; e.z += e.kb.z * dt * 4; e.kb.multiplyScalar(Math.max(0, 1 - dt * 9)) }
@@ -298,12 +302,15 @@ export function stepCrooks(dt, view) {
 function turn(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * Math.min(1, k) }
 
 /* the fall plays out its clip; the shove slides the body (friction once down); a thud and a pool when the hips reach the ground;
-   down and still it lies 3 s, then sinks away (never removed mid-fall) */
+   down and still it lies 3 s, then blinks out (never removed mid-fall) */
 function stepFall(e, dt) { const f = e.fall, c = e.c; f.t += dt;
   e.x += f.vx * dt; e.z += f.vz * dt; const fr = f.thud ? 6 : 1.5; f.vx *= Math.max(0, 1 - dt * fr); f.vz *= Math.max(0, 1 - dt * fr);
   if (!f.thud && c.hips && f.t > 0.25) { c.hips.getWorldPosition(_cp); if (_cp.y - e.y < 0.32 || f.t > f.dur * 0.8) { f.thud = true; impact('stone', e.x, e.z); shake(0.03); FX.blood && e.y < 0.5 && FX.blood.add(_cp.x, _cp.z, rnd(0.8, 1.2)) } }
-  if (f.t >= f.dur && Math.hypot(f.vx, f.vz) < 0.05) { f.rest += dt; if (f.rest > 3.0) { e.lift -= dt * 0.6; if (e.lift < -0.6) e.state = 'gone' } }
+  if (f.t >= f.dur && Math.hypot(f.vx, f.vz) < 0.05) { f.rest += dt; if (f.rest > 3.0) vanish(e, f.vt = (f.vt || 0) + dt) }
 }
+
+/* 0.4.1 (Jacob's ruling, from Dead Man's Hand): the blink-out, slow at first and quicker at the end ("not so fast, for effect") */
+function vanish(e, k) { if (k > 1.1) { e.c.root.visible = false; e.state = 'gone' } else e.c.root.visible = Math.floor(k * (6 + k * 10)) % 2 === 0 }
 
 function fireAt(e) {
   e.state = 'recoil'; e.t = 0; e.aimT = 0; const c = e.c;
