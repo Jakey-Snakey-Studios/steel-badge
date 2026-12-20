@@ -1,5 +1,14 @@
 # Steel Badge Changelog
 
+## 0.5.0 Fair Play (Dec 20, 2026)
+Lessons from the Dead Man's Hand light-gun overhaul (docs/dead-mans-hand-overhaul-notes.md) applied to Steel Badge.
+- Easy mode (title button, remembered; ?easy / ?normal force one): lock-on rings take two thirds longer (tellK 0.6), one crook aims at a time, hit areas 30% bigger (the gun hand unchanged), 2 s safe after a hit, auto reload when empty. Normal is unchanged.
+- Fairness rule: a crook takes aim only when his chest or head is on screen and the camera has a clear line to it (game.js seen). The sight check runs 5 times a second per man, not every frame (crooks.js losT).
+- Blink-out (Jacob's ruling): bodies lie 3 s after the death clip has finished, then blink out over about 1.1 s, slowly at first and quicker at the end; a round on the body restarts the lying clock. Surrendered crooks blink out after 2 s instead of vanishing. Bodies no longer sink.
+- Foot speed: walk and run clips play at ground speed / planted-foot speed (cast.js userData.foot: 40 samples, lowest 40% of foot heights, median slide). Walks were already right; runs had been rated about 20% fast (4.5 vs 3.6 m/s), so runners skated.
+- Paths: the Gate and Stacks pop-ups rose inside their crates (marks moved behind them); the hut, both loading-bay staff doors and the wheelhouse door had men cross the wall beside the doorway (start points re-aimed through the doorway); the pier thug walked up out of the water over the pier edge (now steps out from behind the pier crate); one corner graze and one crate hug fixed.
+- QA: tools/qa/run.mjs bot mode disables the cache through CDP and runs the Dead Man's Hand checks every 10 ticks (dead men standing after 4 s, aiming with no gun, aim started off screen or behind cover, living men inside a prop's box, men closer than 0.45 m). tools/qa/clips.mjs checks one-shot clips hold their end pose (all 13 models pass) and lists foot speeds.
+
 ## 0.4.0 Arcade (Dec 20, 2026)
 - New cast from Adobe Mixamo characters (13: Joe and Josh as syndicate suits; Leonard, David and Alex as thugs; Swat and Swat Guy as armoured guards; Pete as Brick Halloran, the dock boss; Brian, Lewis, Roth, Kate and Megan as hostages), built by tools/cast/build.py --arcade (about 2,600 triangles, 256 px textures, the same 29 retargeted clips, finger grips and HeadTop/Gun bones). The guards and the boss wear their own armour, so the code-built vest is skipped (ownArmour); their damage resistance is unchanged.
 - Arcade look: the 3D view renders at 384 lines and is scaled up with hard pixels (core.js LINES; ?lines=0 for full resolution). Every harbour texture is cut to 256 px (tiling) or 512 px (atlases and signs) with nearest-pixel magnification (core.js retroTextures).

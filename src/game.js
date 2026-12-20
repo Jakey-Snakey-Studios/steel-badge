@@ -12,8 +12,13 @@ import { W, LV, useLevel, lights, rayCover3, stepWorld } from './world.js';
 import { play } from './cast.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 export const CHANGES = [
+  ['0.5.0 Fair Play', 'Easy mode on the title screen: longer lock-on rings, one crook aims at a time, bigger hit areas, longer safety after a hit, and the gun reloads itself',
+    'Fair play: a crook only takes aim when he is on screen and you can see him clearly',
+    'Bodies lie a moment, then blink out, slowly at first and quicker at the end. Crooks who give up blink out too',
+    'Running crooks no longer skate: their feet match the ground',
+    'Nobody rises from inside a crate or walks through the wall beside a door, and the pier gunman steps out from behind a crate instead of out of the water'],
   ['0.4.0 Arcade', 'A new cast: suited gunmen, dock thugs, SWAT-armoured guards, a hi-vis dock boss and five different hostages',
     'The mid-90s arcade look: the scene draws at 384 lines with hard pixels and sharp low-resolution textures'],
   ['0.3.0 Sharper', 'Every hit now flashes the crook white for an instant and throws a small bright starburst where the round lands. Juggles still jolt and shove a falling body, with no launch into the air, and bodies stay about 3 seconds before they sink away',

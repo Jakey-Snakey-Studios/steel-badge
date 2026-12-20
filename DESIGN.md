@@ -18,7 +18,7 @@ Detectives Mara Vance and Theo Ruiz track an arms syndicate through the city.
 ## Impact Feel (Jacob's asks, Dec 20, 2026)
 - He liked the genre's impact mechanics, which are a headline feature here: hit-location reactions (head snaps, shoulder spins, a knee drops, a gut doubles over), each with knockback and a short hit-stop.
 - Multi-shots on dying crooks. Every bullet landing on a falling body adds a jolt and pushes it further, and scores a small juggle bonus.
-- Bodies stay until their death animation has finished, then fade. They never vanish mid-fall.
+- Bodies stay until their death animation has finished, lie a moment, then blink out, slowly at first and quicker at the end. They never vanish mid-fall.
 - Impact strikes: a spark or blood puff at the hit point, a debris kick on cover, and a recorded impact sound.
 
 ## Look
