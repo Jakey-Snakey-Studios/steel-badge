@@ -10,6 +10,21 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
 const br = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio', '--use-angle=d3d11', '--ignore-gpu-blocklist'] });
 const errs = [], f404 = [];
 const pg = await br.newPage({ viewport: { width: W, height: H } });
+/* the browser cache off through CDP, or stale models get served */
+{ const cdp = await pg.context().newCDPSession(pg); await cdp.send('Network.enable'); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true }) }
+/* the Dead Man's Hand bot checks, run in the page every 10 ticks: dead men still standing 4 s after death, men aiming with no gun,
+   a crook taking aim while off screen or behind cover, living men inside a prop's box (expanded 0.18 m), two living men closer than 0.45 m */
+const CHK = { standing: new Set(), nogun: new Set(), unfair: new Set(), inprop: new Set(), overlap: new Set() };
+const CHECK = () => { const { CR, W, seen, G } = __da, out = { standing: [], nogun: [], unfair: [], inprop: [], overlap: [] }, at = 'stop' + G.stop + ' beat' + G.beat;
+  const L = CR.filter(e => e.alive && e.state !== 'wait' && e.state !== 'gone');
+  for (const e of CR) { const id = at + ' ' + e.k + '@' + (e.a.to || []).join(',');
+    if (e.fall && e.fall.t > 4 && e.c.hips) { const v = e.c.hips.getWorldPosition(e.c.hips.position.clone()); if (v.y - e.y > 0.8) out.standing.push(id + ' hips ' + (v.y - e.y).toFixed(2)) }
+    if (e.state === 'aim' && !e.gun && !e.D.civ) out.nogun.push(id);
+    if (e.state === 'aim' && e.aimT < 0.1 && !seen(e)) out.unfair.push(id) }
+  for (const e of L) for (const b of W.boxes) { if (!b.on || e.y >= b.h - 0.1) continue; if (e.a.door && e.a.from && Math.hypot(e.x - e.a.from[0], e.z - e.a.from[1]) < 1.3) continue;   /* stepping out of his doorway */ const ox = e.x - b.cx, oz = e.z - b.cz, lx = ox * b.c - oz * b.s, lz = ox * b.s + oz * b.c;
+    if (Math.abs(lx) < b.hx + 0.18 && Math.abs(lz) < b.hz + 0.18) out.inprop.push(at + ' ' + e.k + '@' + (e.a.to || []).join(',') + ' box ' + b.cx.toFixed(1) + ',' + b.cz.toFixed(1)) }
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (Math.abs(a.y - b.y) < 1 && Math.hypot(a.x - b.x, a.z - b.z) < 0.45) out.overlap.push(at + ' ' + a.k + '@' + (a.a.to || []).join(',') + ' / ' + b.k + '@' + (b.a.to || []).join(',')) }
+  return out };
 /* deterministic runs: Math.random is a seeded generator, and the game is stepped by hand at 1/60 s */
 await pg.addInitScript(() => { let s = 1234567; Math.random = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646 } });
 pg.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text().slice(0, 200)) });
@@ -33,7 +48,8 @@ try {
     fs.mkdirSync(path.join(OUT, 'seq'), { recursive: true }); for (const f of fs.readdirSync(path.join(OUT, 'seq'))) fs.unlinkSync(path.join(OUT, 'seq', f));
     while (t < 360) {
       /* every tick drawn and timed (a 1-pixel read makes the GPU finish), 2 s of game time per chunk */
-      for (let c = 0; c < 4; c++) { const r = await pg.evaluate(() => { const ms = []; for (let i = 0; i < 30; i++) ms.push(__da.timedTick()); return { ms, stop: __da.G.stop } });
+      for (let c = 0; c < 4; c++) { const r = await pg.evaluate(CK => { const chk = eval('(' + CK + ')'), ms = [], bad = {}; for (let i = 0; i < 30; i++) { ms.push(__da.timedTick()); if (i % 10 === 9) for (const [k, v] of Object.entries(chk())) (bad[k] = bad[k] || []).push(...v) } return { ms, stop: __da.G.stop, bad } }, CHECK.toString());
+        for (const [k, v] of Object.entries(r.bad)) for (const x of v) CHK[k].add(x);
         const P = perf[r.stop] || (perf[r.stop] = { max: 0, n: 0, sum: 0, over: 0 }); for (const m of r.ms) { P.max = Math.max(P.max, m); P.n++; P.sum += m; if (m > 16.7) P.over++ }
         for (const h of await heights()) { const k = 'stop' + r.stop + ' ' + h.k + '@' + h.at + (h.y ? ' y' + h.y : ''); hts[k] = Math.max(hts[k] || 0, h.pct) } }
       t += 2; if (t % 4 === 0) await pg.screenshot({ path: path.join(OUT, 'seq', `f${String(seq++).padStart(3, '0')}.png`) });
@@ -47,6 +63,7 @@ try {
     console.log(log.join('\n'));
     console.log('frame ms per stop (max / mean / frames over 16.7 ms):'); for (const [k, P] of Object.entries(perf)) console.log(`  stop${k}: max ${P.max.toFixed(1)} mean ${(P.sum / P.n).toFixed(1)} over ${P.over}/${P.n}`);
     console.log('enemy screen height at marks (% of screen, max seen):'); for (const [k, v] of Object.entries(hts)) console.log(`  ${k}: ${v}%${v < 14 ? '  << too far' : v > 35 ? '  << too close' : ''}`);
+    console.log('bot checks:'); for (const [k, v] of Object.entries(CHK)) console.log(`  ${k}: ${v.size ? v.size + '\n    ' + [...v].slice(0, 12).join('\n    ') : 'none'}`);
     console.log('end stats', await pg.evaluate(() => document.querySelector('#eS') && document.querySelector('#eS').innerText.replace(/\n/g, ' ') + ' | ' + document.querySelector('#eR').innerText.replace(/\n/g, ' ')));
   } else {
     await pg.evaluate(() => { __da.start(0) }); await pg.waitForFunction(() => __da.G.state === 'play'); await pg.evaluate(() => __da.manual(true));
