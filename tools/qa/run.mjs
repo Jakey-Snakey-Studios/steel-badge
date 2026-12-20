@@ -1,0 +1,83 @@
+// Steel Badge QA: headless Edge (RTX), muted, its own static server; closes both at the end.
+// node tools/qa/run.mjs [width] [height] [mode]   mode: stops (default) | bot | mech
+import { chromium } from 'playwright-core';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const ROOT = path.resolve(import.meta.dirname, '../..'), OUT = path.join(import.meta.dirname, 'shots');
+const [W, H] = [+(process.argv[2] || 1280), +(process.argv[3] || 720)], MODE = process.argv[4] || 'stops';
+fs.mkdirSync(OUT, { recursive: true });
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
+const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0].split('#')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return } r.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); r.end(d) }) }).listen(0);
+const br = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio', '--use-angle=d3d11', '--ignore-gpu-blocklist'] });
+const errs = [], f404 = [];
+const pg = await br.newPage({ viewport: { width: W, height: H } });
+pg.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text().slice(0, 200)) });
+pg.on('pageerror', e => errs.push('pageerror: ' + e.message.slice(0, 300)));
+pg.on('response', r => { if (r.status() >= 400) f404.push(r.status() + ' ' + r.url().slice(-80)) });
+const tag = `${W}x${H}`, shot = n => pg.screenshot({ path: path.join(OUT, `${tag}_${n}.png`) });
+const step = (secs, d = true) => pg.evaluate(([s, d]) => { const n = Math.round(s * 30); for (let i = 0; i < n; i++) __da.tick(1 / 30, d && i === n - 1) }, [secs, d]);
+try {
+  const url = `http://localhost:${srv.address().port}/index.html` + (MODE === 'bot' ? '#showcase' : '');
+  await pg.goto(url); await pg.waitForFunction(() => window.__ready, null, { timeout: 150000 });
+  console.log('renderer', await pg.evaluate(() => { const g = __da.R.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?' }));
+  if (MODE !== 'bot') { await pg.waitForTimeout(600); await shot('00_title'); console.log('title', await pg.evaluate(() => document.querySelector('.logo').textContent + ' | ' + document.title)) }
+  if (MODE === 'bot') {
+    /* the showcase self-plays: run it for up to 6 minutes of game time, logging each stop */
+    await pg.waitForFunction(() => __da.G.state === 'play'); await pg.evaluate(() => __da.manual(true));
+    let lastStop = -2, t = 0; const log = [];
+    while (t < 360) { await step(2, false); t += 2; const s = await pg.evaluate(() => ({ st: __da.G.state, stop: __da.G.stop, beat: __da.G.beat, ph: __da.G.phase, cr: __da.CR.map(e => e.k[0] + ':' + e.state + (e.alive && !__da.seen(e) ? '(hid)' : '')).join(' '), slip: __da.G.slipped || 0, acc: __da.G.shots ? Math.round(__da.G.hits / __da.G.shots * 100) : 0, lives: __da.P.lives, score: __da.G.score, k: __da.G.kills, d: __da.G.disarms, civ: __da.CR.filter(e => e.D.civ && !e.alive && e.state === 'fall').length }));
+      if (s.stop !== lastStop) { lastStop = s.stop; await step(0.04); await shot(`bot_stop${s.stop}`) }
+      if (t % 10 === 0) log.push(`${t}s ${s.st} stop${s.stop} beat${s.beat} ${s.ph} lives${s.lives} score${s.score} kills${s.k} dis${s.d} slip${s.slip} acc${s.acc} | ${s.cr}`);
+      if (s.st === 'end') { await step(0.1); await shot('bot_end'); log.push('END at ' + t + 's'); break } }
+    console.log(log.join('\n'));
+    console.log('end stats', await pg.evaluate(() => document.querySelector('#eS') && document.querySelector('#eS').innerText.replace(/\n/g, ' ') + ' | ' + document.querySelector('#eR').innerText.replace(/\n/g, ' ')));
+  } else {
+    await pg.evaluate(() => { __da.start(0) }); await pg.waitForFunction(() => __da.G.state === 'play'); await pg.evaluate(() => __da.manual(true));
+    await step(1.5); await shot('01_start');
+    const N = await pg.evaluate(() => __da.STOPS.length);
+    for (let n = 0; n < N; n++) {
+      const beats = await pg.evaluate(n => { __da.toStop(n); __da.P.inv = 999; return __da.ROUTE[__da.STOPS[n]].stop.beats.length }, n);
+      for (let b = 0; b < beats; b++) {
+        if (b) await pg.evaluate(b => { for (const e of __da.CR) if (e.alive) { e.alive = false; e.state = 'gone' } __da.G.acts = []; __da.G.phase = 'gap'; __da.G.gapT = 0 }, b);
+        await step(b ? 4.2 : 4.5);
+        /* report every actor: where it stands, whether its chest is on screen and visible from the camera (not behind cover) */
+        const rep = await pg.evaluate(async () => { const T = await import('three'); const { CR, cam, crookRay } = __da; const v = new T.Vector3(), out = [];
+          for (const e of CR) { if (!e.c.spine) continue; e.c.spine.getWorldPosition(v); const p = v.clone().project(cam); const d = v.clone().sub(cam.position).normalize(); const h = crookRay(cam.position, d, 200);
+            out.push(`${e.k}@${e.x.toFixed(1)},${(e.y).toFixed(1)},${e.z.toFixed(1)} ${e.state} scr(${p.x.toFixed(2)},${p.y.toFixed(2)}) ${Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1 ? 'ON' : 'OFF'} ray:${h ? (h.e === e ? 'hit-' + h.zone : 'other') : 'none'} ${__da.seen(e) ? 'SEEN' : 'HIDDEN'}`) }
+          return out });
+        console.log(`stop${n} beat${b}:`, rep.join(' | '));
+        await shot(`stop${n}_beat${b}`);
+      }
+    }
+    if (MODE === 'mech') {
+      /* mechanics: rings, a head shot that kills, a juggle on the falling body, a civilian penalty, lives HUD, boss bar, the end tally */
+      const r = await pg.evaluate(() => { __da.toStop(0); __da.P.inv = 0; return 1 }); await step(3.2);
+      const m = await pg.evaluate(async () => { const T = await import('three'); const { CR, cam, G, P } = __da, v = new T.Vector3(), res = {};
+        const aim = CR.find(e => e.state === 'aim') || CR.find(e => e.alive && !e.D.civ && e.state === 'ready');
+        res.ringCount = [...document.querySelectorAll('.lock')].filter(l => l.style.display === 'block').length;
+        if (aim) { aim.c.zb.head.getWorldPosition(v); __da.aimAt(v.x, v.y, v.z); res.target = aim.k + ' ' + aim.state; const k0 = G.kills, hs0 = G.hs; __da.AIM.fresh = true; __da.tick(1 / 30);
+          res.headKill = G.kills - k0 === 1 && G.hs - hs0 === 1; res.fallState = aim.state;
+          for (let i = 0; i < 6; i++) __da.tick(1 / 30);
+          aim.c.spine.getWorldPosition(v); __da.aimAt(v.x, v.y, v.z); const j0 = aim.juggle; __da.GS.mag = 6; __da.GS.cd = 0; __da.AIM.fresh = true; __da.tick(1 / 30); res.juggle = aim.juggle - j0; res.inScene = !!aim.c.root.parent }
+        return res });
+      console.log('mech', JSON.stringify(m)); await step(0.05); await shot('mech_juggle');
+      await step(1.5); console.log('body after 1.5 s:', await pg.evaluate(() => __da.CR.filter(e => e.fall).map(e => e.state + ' ang' + e.fall.ang.toFixed(2) + ' rest' + e.fall.rest.toFixed(1)).join(', ')));
+      /* an enemy shot costs a life */
+      const lv = await pg.evaluate(() => { const { P, CR } = __da; P.inv = 0; const l0 = P.lives; const e = __da.spawnCrook({ k: 'thug', to: [0, 30] }); e.state = 'aim'; e.aimT = 99; __da.tick(1 / 30); __da.tick(1 / 30); return [l0, P.lives, document.querySelectorAll('#hpb i.x').length] });
+      console.log('enemy shot lives', lv); await step(0.1); await shot('mech_hurt');
+      /* a civilian hit costs a life */
+      const cv = await pg.evaluate(() => { const { P, CR, G } = __da; P.inv = 0; const l0 = P.lives; const c = __da.spawnCrook({ k: 'civ', to: [1, 31] }); __da.tick(1 / 30); const v = new (c.c.spine.position.constructor)(); c.c.spine.getWorldPosition(v); __da.aimAt(v.x, v.y, v.z); __da.GS.mag = 6; __da.GS.cd = 0; __da.AIM.fresh = true; __da.tick(1 / 30); return [l0, P.lives, document.getElementById('msgT').textContent] });
+      console.log('civilian', cv); await step(0.3); await shot('mech_civ');
+      /* boss bar */
+      await pg.evaluate(() => { __da.toStop(__da.STOPS.length - 1); __da.P.inv = 999; __da.P.lives = 5 }); await step(3);
+      const bb = await pg.evaluate(() => { const b = __da.G.boss; if (!b) return 'no boss'; b.hp = b.max * 0.4; __da.tick(1 / 30); __da.tick(1 / 30); __da.tick(1 / 30); return [document.getElementById('boss').className, document.getElementById('bossI').style.width, document.getElementById('bossN').textContent] });
+      console.log('boss bar', bb); await shot('mech_boss');
+      const bk = await pg.evaluate(() => { const b = __da.G.boss; b.hp = 0.5; const v = new (b.c.spine.position.constructor)(); b.c.spine.getWorldPosition(v); __da.aimAt(v.x, v.y, v.z); __da.GS.mag = 6; __da.GS.cd = 0; __da.GS.rel = 0; __da.AIM.fresh = true; __da.tick(1 / 30); return [__da.G.boss === null, __da.G.phase] });
+      console.log('boss kill', bk); await step(4); await step(4);
+      console.log('state', await pg.evaluate(() => __da.G.state + ' | ' + document.getElementById('eS').innerText.replace(/\n/g, ' ') + ' | rank ' + document.getElementById('eR').innerText.replace(/\n/g, ' ')));
+      await shot('mech_end');
+    }
+  }
+} catch (e) { console.log('error', e.message) } finally {
+  console.log('console errors/warnings:', errs.length ? '\n  ' + [...new Set(errs)].slice(0, 20).join('\n  ') : 'none');
+  console.log('failed requests:', f404.length ? [...new Set(f404)].join(', ') : 'none');
+  await br.close(); srv.close() }
