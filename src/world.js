@@ -204,7 +204,7 @@ export const PAL = { key: 0xb4c6e6, fill: 0x4d6a9c, ground: 0x15130f, fog: 0x0a1
 export function lights() {
   W.hemi = new THREE.HemisphereLight(PAL.fill, PAL.ground, 0.56); S.add(W.hemi);
   const moon = new THREE.DirectionalLight(PAL.key, 0.8); moon.position.set(-14, 30, 10);
-  moon.castShadow = true; moon.shadow.mapSize.setScalar(TOUCH ? 1024 : 2048); Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 }); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03;
+  moon.castShadow = true; moon.shadow.mapSize.setScalar(1024); Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 }); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03;
   S.add(moon, moon.target); W.moon = moon;
   // no image-based lighting: it cost about a third of the frame on iPad-class GPUs and barely reads at night from this camera
   // 0.30.0: a real night. Sky and moon only sketch the block in cold blue; the street lights, fires and torch light it

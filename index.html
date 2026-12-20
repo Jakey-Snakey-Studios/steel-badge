@@ -141,11 +141,6 @@ body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh b
 #changes .btn{margin-top:14px}
 html.sc #stw{display:none}
 @media (max-height:520px){#sc{font-size:34px}#amb i{height:30px;width:10px}#st{font-size:21px}.logo{font-size:52px}.logo.long{font-size:72px}.tag{margin:18px 0 12px}.keys{display:none}.btn{min-height:44px;padding:8px 22px}#hpb i{width:20px;height:24px}#hpb i::after{width:8px;height:8px;margin-top:7px}#msgT{font-size:44px}}
-/* 0.2.0 PC first: the HUD and menus are sized for 1920x1080; at 2560x1440 and up they scale with the screen (each corner from its own corner) */
-@media (min-width:2200px) and (min-height:1250px){
-#hpw{transform:scale(1.33);transform-origin:0 0}#stw{transform:scale(1.33);transform-origin:100% 0}#amw{transform:scale(1.33);transform-origin:100% 100%}
-#scw{transform:translateX(-50%) scale(1.33);transform-origin:50% 0}#boss{top:calc(max(10px,env(safe-area-inset-top)) + 128px)}#rl{font-size:64px}#ver{font-size:16px}
-.panel{transform:scale(1.33)}#changes{transform:translate(-50%,-50%) scale(1.33)}}
 </style>
 </head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div><div id="low"></div>
@@ -166,7 +161,7 @@ html.sc #stw{display:none}
   <button class="btn r" id="bPlay" style="display:none">Start</button>
   <div class="row" id="lvRow" style="display:none"></div>
   <div class="row"><button class="btn g" id="bLG">Lightgun Mode: Off</button><button class="btn g" id="bXH">Crosshair: On</button><button class="btn g" id="bNew">What's New</button></div>
-  <div class="keys">Aim With The Mouse Or Light Gun · Click To Shoot<br>Right Click, R Or Shoot Off The Screen To Reload · Esc Or P: Pause · Enter: Start Or Continue<br>Controller: Sticks Aim · RT Shoot · X Or LB Reload · Start Pause<br>Shoot The Gun Out Of A Crook's Hand To Disarm Him · Never Shoot Civilians</div>
+  <div class="keys">Aim With The Mouse Or Light Gun · Click To Shoot<br>Right Click Or Shoot Off The Screen To Reload · Esc: Pause<br>Controller: Sticks Aim · RT Shoot · X Or LB Reload · Start Pause<br>Shoot The Gun Out Of A Crook's Hand To Disarm Him · Never Shoot Civilians</div>
 </div></div>
 <div id="cont" class="scr"><div class="panel"><div class="logo">Continue?</div><div id="cN">9</div><button class="btn r" id="bCont">Shoot To Continue</button></div></div>
 <div id="end" class="scr"><div class="panel"><div class="logo" id="eH">Docks Secured</div><div id="eT">Final Score 0</div><div class="rank" id="eR"></div><div class="rule"></div>
