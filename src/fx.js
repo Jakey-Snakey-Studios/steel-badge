@@ -159,6 +159,7 @@ export function initFX() {
   FX.puff = sheet('assets/fx/puff.png', 3, 3, false, TOUCH ? 160 : 260);
   FX.flashS = sheet('assets/fx/flash.png', 3, 3, true, 60);
   FX.glow = new Sheet(glowTex, 1, 1, true, 200);
+  FX.burst = new Sheet(burstTex(), 1, 1, true, 24); FX.burst.mesh.material.depthTest = false; FX.burst.mesh.renderOrder = 8;   /* 0.3.0: the hit starburst, drawn over the body it strikes */
   FX.lines = new Lines(TOUCH ? 160 : 260);
   FX.lasers = new Lines(24);
   FX.scorch = new Decals(fxTex('assets/fx2/scorch_01.webp'), 40, 0x0b0a09, 0.92);
@@ -169,13 +170,23 @@ export function initFX() {
   FX.blobs = new Blobs(TOUCH ? 280 : 420);  // 0.29.0: room for the horde (was 64)
 }
 export function stepFX(dt) {
-  for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow']) FX[k].step(dt);
+  for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'burst']) FX[k].step(dt);
   FX.lines.step(dt); FX.lasers.step(dt); FX.chunks.step(dt); stepWaves(dt);
   for (const l of LIGHTS) { const u = l.userData; if (l.intensity > 0) { u.t += dt; const k = Math.max(0, 1 - u.t / u.d); l.intensity = u.i0 * k * k; if (k <= 0) l.intensity = 0 } }
   { const u = MZ.userData; u.hot -= dt; u.lvl = u.hot > 0 ? Math.min(1, u.lvl + dt * 40) : Math.max(0, u.lvl - dt / 0.08); MZ.intensity = u.lvl * MZ_CAP * (0.88 + Math.random() * 0.12) }
 }
 export const beginFX = () => FX.rings.clear();
-export function clearFX() { for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'ichor']) FX[k].clear() }
+export function clearFX() { for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'burst', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'ichor']) FX[k].clear() }
+
+/* 0.3.0: a small bright starburst of 8 spikes (pale cyan-white), drawn once into a canvas */
+function burstTex() { const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), h = N / 2;
+  const r = g.createRadialGradient(h, h, 0, h, h, h * 0.32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(200,245,255,0)'); g.fillStyle = r; g.fillRect(0, 0, N, N);
+  g.fillStyle = 'rgba(225,250,255,0.95)';
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.2, L = (i % 2 ? 0.62 : 0.95) * h, w = 0.16; g.beginPath(); g.moveTo(h, h);
+    g.lineTo(h + Math.cos(a - w) * h * 0.18, h + Math.sin(a - w) * h * 0.18); g.lineTo(h + Math.cos(a) * L, h + Math.sin(a) * L); g.lineTo(h + Math.cos(a + w) * h * 0.18, h + Math.sin(a + w) * h * 0.18); g.closePath(); g.fill() }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }
+/* a starburst at a hit point: 80-130 ms, about s metres across */
+export function burst(x, y, z, s = 0.5) { FX.burst.add({ x, y, z, life: rnd(0.08, 0.13), s0: s, s1: s * 1.25, c: [1, 1, 1], a0: 1, a1: 0.3, f0: 0, f1: 0 }) }
 
 // ---------- recipes ----------
 const WHITE = [1, 1, 1];

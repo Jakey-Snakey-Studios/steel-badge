@@ -10,11 +10,17 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
 const br = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio', '--use-angle=d3d11', '--ignore-gpu-blocklist'] });
 const errs = [], f404 = [];
 const pg = await br.newPage({ viewport: { width: W, height: H } });
+/* deterministic runs: Math.random is a seeded generator, and the game is stepped by hand at 1/60 s */
+await pg.addInitScript(() => { let s = 1234567; Math.random = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646 } });
 pg.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text().slice(0, 200)) });
 pg.on('pageerror', e => errs.push('pageerror: ' + e.message.slice(0, 300)));
 pg.on('response', r => { if (r.status() >= 400) f404.push(r.status() + ' ' + r.url().slice(-80)) });
 const tag = `${W}x${H}`, shot = n => pg.screenshot({ path: path.join(OUT, `${tag}_${n}.png`) });
-const step = (secs, d = true) => pg.evaluate(([s, d]) => { const n = Math.round(s * 30); for (let i = 0; i < n; i++) __da.tick(1 / 30, d && i === n - 1) }, [secs, d]);
+const step = (secs, d = true) => pg.evaluate(([s, d]) => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) __da.tick(1 / 60, d && i === n - 1) }, [secs, d]);
+/* each standing gunman's height on screen (feet to the top of the head) as a share of the screen height */
+const heights = () => pg.evaluate(async () => { const T = await import('three'); const { CR, cam } = __da, a = new T.Vector3(), b = new T.Vector3(), out = [];
+  for (const e of CR) { if (!e.alive || e.D.civ || !(e.state === 'ready' || e.state === 'aim') || !e.c.zb.head) continue; a.set(e.x, e.y, e.z); e.c.zb.head.getWorldPosition(b); b.y += 0.14 * (e.D.h ? e.D.h / 1.8 : 1);
+    const pa = a.clone().project(cam), pb = b.clone().project(cam); if (pa.z > 1 || Math.abs(pb.x) > 1.05) continue; out.push({ k: e.k, at: (e.a.to || []).join(','), y: e.y, pct: Math.round(Math.abs(pb.y - pa.y) / 2 * 1000) / 10 }) } return out });
 try {
   const url = `http://localhost:${srv.address().port}/index.html` + (MODE === 'bot' ? '#showcase' : '');
   await pg.goto(url); await pg.waitForFunction(() => window.__ready, null, { timeout: 150000 });
@@ -23,12 +29,24 @@ try {
   if (MODE === 'bot') {
     /* the showcase self-plays: run it for up to 6 minutes of game time, logging each stop */
     await pg.waitForFunction(() => __da.G.state === 'play'); await pg.evaluate(() => __da.manual(true));
-    let lastStop = -2, t = 0; const log = [];
-    while (t < 360) { await step(2, false); t += 2; const s = await pg.evaluate(() => ({ st: __da.G.state, stop: __da.G.stop, beat: __da.G.beat, ph: __da.G.phase, cr: __da.CR.map(e => e.k[0] + ':' + e.state + (e.alive && !__da.seen(e) ? '(hid)' : '')).join(' '), slip: __da.G.slipped || 0, acc: __da.G.shots ? Math.round(__da.G.hits / __da.G.shots * 100) : 0, lives: __da.P.lives, score: __da.G.score, k: __da.G.kills, d: __da.G.disarms, civ: __da.CR.filter(e => e.D.civ && !e.alive && e.state === 'fall').length }));
+    let lastStop = -2, t = 0, seq = 0, burstDone = false; const log = [], perf = {}, hts = {};
+    fs.mkdirSync(path.join(OUT, 'seq'), { recursive: true }); for (const f of fs.readdirSync(path.join(OUT, 'seq'))) fs.unlinkSync(path.join(OUT, 'seq', f));
+    while (t < 360) {
+      /* every tick drawn and timed (a 1-pixel read makes the GPU finish), 2 s of game time per chunk */
+      for (let c = 0; c < 4; c++) { const r = await pg.evaluate(() => { const ms = []; for (let i = 0; i < 30; i++) ms.push(__da.timedTick()); return { ms, stop: __da.G.stop } });
+        const P = perf[r.stop] || (perf[r.stop] = { max: 0, n: 0, sum: 0, over: 0 }); for (const m of r.ms) { P.max = Math.max(P.max, m); P.n++; P.sum += m; if (m > 16.7) P.over++ }
+        for (const h of await heights()) { const k = 'stop' + r.stop + ' ' + h.k + '@' + h.at + (h.y ? ' y' + h.y : ''); hts[k] = Math.max(hts[k] || 0, h.pct) } }
+      t += 2; if (t % 4 === 0) await pg.screenshot({ path: path.join(OUT, 'seq', `f${String(seq++).padStart(3, '0')}.png`) });
+      const s = await pg.evaluate(() => ({ st: __da.G.state, stop: __da.G.stop, beat: __da.G.beat, ph: __da.G.phase, cr: __da.CR.map(e => e.k[0] + ':' + e.state + (e.alive && !__da.seen(e) ? '(hid)' : '')).join(' '), slip: __da.G.slipped || 0, acc: __da.G.shots ? Math.round(__da.G.hits / __da.G.shots * 100) : 0, lives: __da.P.lives, score: __da.G.score, k: __da.G.kills, d: __da.G.disarms, civ: __da.CR.filter(e => e.D.civ && !e.alive && e.state === 'fall').length }));
       if (s.stop !== lastStop) { lastStop = s.stop; await step(0.04); await shot(`bot_stop${s.stop}`) }
+      /* a real-speed burst: 48 consecutive 1/60 s frames during the loading-bay fight */
+      if (s.stop === 2 && !burstDone && s.ph === 'stop') { burstDone = true; const BD = path.join(OUT, 'burst'); fs.mkdirSync(BD, { recursive: true }); for (const f of fs.readdirSync(BD)) fs.unlinkSync(path.join(BD, f));
+        for (let i = 0; i < 48; i++) { await pg.evaluate(() => __da.tick(1 / 60, true)); await pg.screenshot({ path: path.join(BD, `b${String(i).padStart(2, '0')}.png`) }) } }
       if (t % 10 === 0) log.push(`${t}s ${s.st} stop${s.stop} beat${s.beat} ${s.ph} lives${s.lives} score${s.score} kills${s.k} dis${s.d} slip${s.slip} acc${s.acc} | ${s.cr}`);
       if (s.st === 'end') { await step(0.1); await shot('bot_end'); log.push('END at ' + t + 's'); break } }
     console.log(log.join('\n'));
+    console.log('frame ms per stop (max / mean / frames over 16.7 ms):'); for (const [k, P] of Object.entries(perf)) console.log(`  stop${k}: max ${P.max.toFixed(1)} mean ${(P.sum / P.n).toFixed(1)} over ${P.over}/${P.n}`);
+    console.log('enemy screen height at marks (% of screen, max seen):'); for (const [k, v] of Object.entries(hts)) console.log(`  ${k}: ${v}%${v < 14 ? '  << too far' : v > 35 ? '  << too close' : ''}`);
     console.log('end stats', await pg.evaluate(() => document.querySelector('#eS') && document.querySelector('#eS').innerText.replace(/\n/g, ' ') + ' | ' + document.querySelector('#eR').innerText.replace(/\n/g, ' ')));
   } else {
     await pg.evaluate(() => { __da.start(0) }); await pg.waitForFunction(() => __da.G.state === 'play'); await pg.evaluate(() => __da.manual(true));
@@ -45,6 +63,7 @@ try {
             out.push(`${e.k}@${e.x.toFixed(1)},${(e.y).toFixed(1)},${e.z.toFixed(1)} ${e.state} scr(${p.x.toFixed(2)},${p.y.toFixed(2)}) ${Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1 ? 'ON' : 'OFF'} ray:${h ? (h.e === e ? 'hit-' + h.zone : 'other') : 'none'} ${__da.seen(e) ? 'SEEN' : 'HIDDEN'}`) }
           return out });
         console.log(`stop${n} beat${b}:`, rep.join(' | '));
+        console.log('  heights %:', (await heights()).map(h => h.k + '@' + h.at + ' ' + h.pct).join(' | '));
         await shot(`stop${n}_beat${b}`);
       }
     }

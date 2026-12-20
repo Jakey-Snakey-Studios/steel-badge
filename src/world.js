@@ -37,6 +37,23 @@ export function rayCover(x, z, dx, dz, len, y = 1.1) {
   }
   return best ? { t: bt, box: best } : null;
 }
+/* 0.3.0: the 3D test for shots and sight lines. Every cover box is a solid from the ground to its height; the ray (o + d t, d need not be
+   level) stops at the nearest box it actually enters below the top, so a round that clears a low crate still meets the wall behind it
+   (rayCover returned only the first box crossed, and a ray passing over it was then tested against nothing). Returns {t, box} or null */
+export function rayCover3(o, d, maxT) {
+  let best = null, bt = maxT; const hl = Math.hypot(d.x, d.z);
+  for (const b of W.boxes) { if (!b.on) continue;
+    const ox = o.x - b.cx, oz = o.z - b.cz, R = b.hx + b.hz; if (ox * ox + oz * oz > (bt * hl + R) ** 2) continue;
+    const lx = ox * b.c - oz * b.s, lz = ox * b.s + oz * b.c, ldx = d.x * b.c - d.z * b.s, ldz = d.x * b.s + d.z * b.c;
+    let t0 = 0, t1 = bt;
+    for (const [q, v, h] of [[lx, ldx, b.hx], [lz, ldz, b.hz]]) { if (Math.abs(v) < 1e-9) { if (q < -h || q > h) { t0 = 1; t1 = 0 } continue } let a = (-h - q) / v, c = (h - q) / v; if (a > c) [a, c] = [c, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, c) }
+    if (t0 > t1) continue;
+    /* inside the column over [t0, t1]: the first moment the ray is between the ground and the top */
+    const y0 = o.y + d.y * t0; let t = -1;
+    if (y0 <= b.h && y0 >= 0) t = t0; else if (y0 > b.h && d.y < 0) { const th = (b.h - o.y) / d.y; if (th <= t1) t = th } else if (y0 < 0 && d.y > 0) { const tg = -o.y / d.y; if (tg <= t1) t = tg }
+    if (t >= 0 && t < bt) { bt = t; best = b } }
+  return best ? { t: bt, box: best } : null;
+}
 export const los = (ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz); return !rayCover(ax, az, dx / d, dz / d, d, 1.2) };
 
 // ---------- nav grid and flow field (1 m cells, BFS from the player) ----------

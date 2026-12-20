@@ -195,6 +195,7 @@ def classify(img, mat):
     return 'cloth'
 
 USE_POSE = {}
+TEXLOG = {}
 AUTO = {'merc_a': 1, 'merc_b': 1, 'merc_c': 1, 'merc_d': 1, 'mafia': 1}
 CHARS = {
     'merc_a': ('mercs', r'^Object_12$', 6500), 'merc_b': ('mercs', r'^Object_14$', 6500),
@@ -214,6 +215,101 @@ def pick_armature(objs, rx):
         if sc > bs: best, bs = a, sc
     return best
 
+
+FINGER_RX = re.compile(r'Hand(Thumb|Index|Middle|Ring|Pinky)\d')
+def _ss(a, b, x):
+    k = min(1.0, max(0.0, (x - a) / max(1e-9, b - a))); return k * k * (3 - 2 * k)
+def _tent(x, cs):
+    """partition-of-unity weights over ascending centres cs (linear between neighbours, clamped at the ends)"""
+    w = [0.0] * len(cs)
+    if x <= cs[0]: w[0] = 1.0; return w
+    if x >= cs[-1]: w[-1] = 1.0; return w
+    for i in range(len(cs) - 1):
+        if cs[i] <= x <= cs[i + 1]: u = (x - cs[i]) / (cs[i + 1] - cs[i]); w[i] = 1 - u; w[i + 1] = u; return w
+    return w
+
+def fit_fingers(vs, J, sd):
+    """Mixamo-named finger chains from the hand mesh of a T/A-pose body. Hand frame: a = wrist->fingertips, l = across the palm
+    towards the thumb (forward), n = palm normal. Knuckle line ~10 cm short of the fingertips; the four fingers share the width
+    past it in equal bands (index on the thumb side); the thumb is what sticks out forward of the fingers' band, before the knuckles."""
+    import numpy as np
+    H = J[sd + 'Hand']; a = (H - J[sd + 'ForeArm']).normalized()
+    hv = []
+    for v in vs:
+        d = v - H; t = d.dot(a)
+        if t > -0.02 and (d - a * t).length < 0.12: hv.append((v, t))
+    if len(hv) < 30: P(sd, 'fingers: too few hand verts', len(hv)); return None
+    L = max(t for _, t in hv)
+    if L < 0.06: P(sd, 'fingers: hand too short', round(L, 3)); return None
+    q = np.array([tuple((v - H) - a * t) for v, t in hv if t > 0.3 * L])
+    if len(q) < 10: return None
+    ev, evec = np.linalg.eigh(np.cov(q.T)); l = Vector(evec[:, 2].tolist()); l = (l - a * l.dot(a)).normalized()
+    if l.y > 0: l = -l                      # thumbs point forward (-Y) in a T or A pose
+    n = a.cross(l).normalized()
+    loc = [((v - H).dot(a), (v - H).dot(l), (v - H).dot(n)) for v, _ in hv]
+    tk = L - min(0.55 * L, 0.10)
+    fr = sorted(s for t, s, h in loc if t > tk + 0.01)
+    if len(fr) < 8: P(sd, 'fingers: no finger region'); return None
+    s_lo, s_hi = fr[int(0.03 * (len(fr) - 1))], fr[int(0.97 * (len(fr) - 1))]; W = max(0.03, s_hi - s_lo)
+    palm = [h for t, s, h in loc if 0.2 * L <= t <= tk] or [0.0]; hm = sum(palm) / len(palm)
+    def at(t, s, h): return H + a * t + l * s + n * h
+    def hnear(t, s, ws):
+        hs = [h for t_, s_, h in loc if abs(t_ - t) < 0.012 and abs(s_ - s) < ws]; return sum(hs) / len(hs) if hs else hm
+    out = {'J': {}, 'tip': {}, 'H': H, 'a': a, 'l': l, 'n': n, 'tk': tk, 's_hi': s_hi, 'W': W, 'L': L}
+    cs = []; tips = []
+    for i, f in enumerate(('Index', 'Middle', 'Ring', 'Pinky')):
+        c = s_hi - W * (i + 0.5) / 4; cs.append(c)
+        tt = [t for t, s, h in loc if t > tk and abs(s - c) < W / 8]
+        tip_t = max(tt) if tt else L; tip_t = max(tip_t, tk + 0.03); tips.append(tip_t)
+        for j, u in enumerate((0.0, 0.45, 0.75)):
+            t_ = tk + (tip_t - tk) * u; out['J'][sd + 'Hand' + f + str(j + 1)] = at(t_, c, hnear(t_, c, W / 8))
+        out['tip'][sd + 'Hand' + f + '3'] = at(tip_t, c, hnear(tip_t, c, W / 8))
+    th = [(t, s, h) for t, s, h in loc if t < tk + 0.02 and s > s_hi + 0.006]
+    base = at(0.2 * tk, s_hi - 0.01, hm)
+    if len(th) >= 6:
+        tt, ts, th_ = max(th, key=lambda x: x[1] + 0.5 * x[0]); tip = at(tt, ts, th_)
+    else: tip = at(tk + 0.02, s_hi + 0.03, hm)
+    for j, u in enumerate((0.0, 0.4, 0.72)): out['J'][sd + 'HandThumb' + str(j + 1)] = base.lerp(tip, u)
+    out['tip'][sd + 'HandThumb3'] = tip
+    out.update(cs=cs, tips=tips, tbase=base, ttip=tip)
+    P(sd, 'fingers fitted: hand len %.3f knuckle t %.3f width %.3f thumb verts %d, finger lens' % (L, tk, W, len(th)), [round(x - tk, 3) for x in tips])
+    return out
+
+def split_hand_weights(body, sd, hf):
+    """share each hand vertex's <side>Hand weight out to the finger bones (distance/band based, smooth across joints and bands)"""
+    gH = body.vertex_groups.get(sd + 'Hand')
+    if gH is None: return
+    G = {}
+    for f in FING:
+        for j in (1, 2, 3): nm = sd + 'Hand' + f + str(j); G[nm] = body.vertex_groups.get(nm) or body.vertex_groups.new(name=nm)
+    H, a, l, n, tk, s_hi = hf['H'], hf['a'], hf['l'], hf['n'], hf['tk'], hf['s_hi']
+    cs = hf['cs'][::-1]; names = ('Index', 'Middle', 'Ring', 'Pinky')[::-1]; tips = hf['tips'][::-1]
+    tb, tt = hf['tbase'], hf['ttip']; tl = (tt - tb); tlen2 = max(1e-6, tl.dot(tl))
+    moved = {'thumb': 0, 'fingers': 0}
+    for v in body.data.vertices:
+        wH = 0.0
+        for ge in v.groups:
+            if ge.group == gH.index: wH = ge.weight
+        if wH <= 0: continue
+        d = v.co - H; t = d.dot(a); s = d.dot(l)
+        add = {}
+        if t < tk + 0.03 and s > s_hi + 0.004:
+            x = (v.co - tb).dot(tl) / tlen2; r = _ss(-0.05, 0.25, x)
+            for j, w in enumerate(_tent(x, (0.2, 0.56, 0.86))): add[sd + 'HandThumb' + str(j + 1)] = r * w
+            moved['thumb'] += 1
+        elif t > tk - 0.025:
+            r = _ss(tk - 0.025, tk + 0.012, t)
+            for bi, bw in enumerate(_tent(s, cs)):
+                if bw <= 0: continue
+                u = (t - tk) / max(0.02, tips[bi] - tk)
+                for j, w in enumerate(_tent(u, (0.225, 0.6, 0.875))): add[sd + 'Hand' + names[bi] + str(j + 1)] = add.get(sd + 'Hand' + names[bi] + str(j + 1), 0) + r * bw * w
+            moved['fingers'] += 1
+        else: continue
+        tot = sum(add.values())
+        gH.add([v.index], wH * (1 - tot), 'REPLACE')
+        for nm, w in add.items():
+            if w > 1e-4: G[nm].add([v.index], wH * w, 'ADD')
+    P(sd, 'finger weights: verts moved', moved)
 
 def auto_rig(objs, rx):
     """T-pose static mesh: fit the reference Mixamo skeleton to the body (slices through the mesh), bind with heat weights"""
@@ -281,7 +377,11 @@ def auto_rig(objs, rx):
         ty = min(v.y for v in toes) if toes else f.y - 0.15
         J[sd + 'ToeBase'] = Vector((f.x, f.y * 0.35 + ty * 0.65, 0.035))
     J['HeadTop'] = Vector((0, J['Head'].y, 1.8))
-    for c in [c for c in J if re.search(r'Hand(Thumb|Index|Middle|Ring|Pinky)', c)]: del J[c]   # fused/gloved hands: no finger bones
+    for c in [c for c in J if re.search(r'Hand(Thumb|Index|Middle|Ring|Pinky)', c)]: del J[c]   # reference fingers dropped: rebuilt from the hand mesh below
+    HF = {}
+    for sd in SIDES:
+        hf = fit_fingers(vs, J, sd)
+        if hf: HF[sd] = hf; J.update(hf['J'])
     arm = bpy.data.armatures.new('auto'); A = bpy.data.objects.new('auto', arm); bpy.context.scene.collection.objects.link(A)
     bpy.context.view_layer.objects.active = A; bpy.ops.object.mode_set(mode='EDIT'); E = {}
     for c in CANON:
@@ -290,11 +390,14 @@ def auto_rig(objs, rx):
         d_ = (J[ch] - J[c]) if ch in J else ((J[c] - J[PARENT[c]]) * 0.7 if PARENT.get(c) in J else Vector((0, 0, 0.1)))
         if c == 'HeadTop': d_ = Vector((0, 0, 0.05))
         if 'ToeBase' in c: d_ = Vector((0, -0.07, 0))
+        for hf in HF.values():
+            if c in hf['tip']: d_ = hf['tip'][c] - J[c]
         if d_.length < 1e-3: d_ = Vector((0, 0, 0.03))
         eb.tail = J[c] + d_; E[c] = eb
     for c, eb in E.items():
         p = PARENT.get(c)
         if p in E: eb.parent = E[p]
+        if FINGER_RX.search(c): eb.use_deform = False   # the heat pass weights the whole hand to <side>Hand; split_hand_weights shares it out
     E['HeadTop'].use_deform = False
     bpy.ops.object.mode_set(mode='OBJECT')
     # heat weights on a closed voxel proxy (the source is many open shells), then copied onto the real mesh
@@ -309,6 +412,9 @@ def auto_rig(objs, rx):
     dt.vert_mapping = 'POLYINTERP_NEAREST'; dt.layers_vgroup_select_src = 'ALL'; dt.layers_vgroup_select_dst = 'NAME'
     bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body
     bpy.ops.object.modifier_apply(modifier='dt'); bpy.data.objects.remove(px, do_unlink=True)
+    for sd, hf in HF.items(): split_hand_weights(body, sd, hf)
+    for b in A.data.bones:
+        if FINGER_RX.search(b.name): b.use_deform = True
     am = body.modifiers.new('rig', 'ARMATURE'); am.object = A; body.parent = A
     nz = sum(1 for v in body.data.vertices if not any(g.weight > 0.01 for g in v.groups))
     P('auto rig: unweighted after heat', nz, 'of', len(body.data.vertices))
@@ -370,7 +476,15 @@ def build_char(key, blend, rx, budget, clips):
     T = Matrix.Scale(k, 4) @ Matrix.Translation(off)
     for o, _ in keep: o.data.transform(T)
     J = {c: T @ (R @ h) for c, h in heads.items()}
-    if 'HeadTop' not in J: J['HeadTop'] = J['Head'] + Vector((0, 0, 0.2))
+    # broken glTF leaf bones (e.g. prisoner/bizf HeadTop_End) sit at the world origin in rest: their "joint" is at the feet, so the
+    # Head bone would point down and its rest-direction correction (up vs down, anti-parallel) flips the head 180 degrees into the chest
+    for c in [c for c, h in heads.items() if c != 'Hips' and h.length < 1e-4]: P(key, 'drop joint at origin', c); del J[c]
+    hd_ = J['Head']; up_ = (J['Head'] - J['Neck']).normalized()
+    if 'HeadTop' not in J or (J['HeadTop'] - hd_).dot(up_) < 0.05 or J['HeadTop'].z < hd_.z + 0.05:
+        J['HeadTop'] = hd_ + Vector((0, 0, 0.2)); P(key, 'HeadTop rebuilt above Head', tuple(round(x, 3) for x in J['HeadTop']))
+    for c in ('Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'HeadTop'):
+        p_ = PARENT[c]
+        if c in J and p_ in J and J[c].z < J[p_].z - 0.005: P(key, 'WARN spine chain joint below its parent', c, p_)
     arm = bpy.data.armatures.new(key + '_rig'); AR = bpy.data.objects.new(key + '_rig', arm); bpy.context.scene.collection.objects.link(AR)
     bpy.context.view_layer.objects.active = AR; bpy.ops.object.mode_set(mode='EDIT')
     E = {}
@@ -391,9 +505,10 @@ def build_char(key, blend, rx, budget, clips):
         p = PARENT.get(c)
         while p and p not in E: p = PARENT.get(p)
         if p: eb.parent = E[p]; eb.use_connect = False
-    h = J['RightHand']; hd = ((J['RightHandMiddle1'] if 'RightHandMiddle1' in J else h + (h - J['RightForeArm']).normalized() * 0.08) - h)
+    h = J['RightHand']; hd = ((J['RightHandMiddle1'] if 'RightHandMiddle1' in J and not AUTO.get(key) else h + (h - J['RightForeArm']).normalized() * 0.08) - h)
     hdir = hd.normalized()
-    if 'RightHandIndex1' in J and 'RightHandPinky1' in J: th = J['RightHandIndex1'] - J['RightHandPinky1']
+    # auto-rigged bodies keep their pre-finger Gun socket (forearm line, 4.4 cm past the wrist) so the game's pistol offsets still fit
+    if 'RightHandIndex1' in J and 'RightHandPinky1' in J and not AUTO.get(key): th = J['RightHandIndex1'] - J['RightHandPinky1']
     else: th = Vector((0, -1, 0))
     th = (th - hdir * th.dot(hdir)).normalized(); palm = th.cross(hdir).normalized()
     g = arm.edit_bones.new('Gun'); g.head = h + hd * 0.55 + palm * 0.025; g.tail = g.head + hdir * 0.1; g.align_roll(th); g.parent = E['RightHand']; g.use_deform = False
@@ -459,8 +574,8 @@ def build_char(key, blend, rx, budget, clips):
         if m.node_tree:
             for n in m.node_tree.nodes:
                 if n.type == 'TEX_IMAGE' and n.image and n.image.size[0] > 0 and n.image.name not in seen:
-                    seen.add(n.image.name); lim = 256 if cls in ('hair', 'eyes') else (2048 if KEEPRES else 512)
-                    w, hh = n.image.size
+                    seen.add(n.image.name); lim = 512 if cls in ('hair', 'eyes') else (2048 if KEEPRES else 1024)
+                    w, hh = n.image.size; TEXLOG.setdefault(key, []).append('%s:%s %dx%d->%d' % (cls, n.image.name[:18], w, hh, min(lim, max(w, hh))))
                     if max(w, hh) > lim: n.image.scale(max(1, int(w * lim / max(w, hh))), max(1, int(hh * lim / max(w, hh))))
                 if n.type == 'BSDF_PRINCIPLED':
                     try: n.inputs['Metallic'].default_value = 0; n.inputs['Roughness'].default_value = 0.8
@@ -493,8 +608,19 @@ def build_char(key, blend, rx, budget, clips):
     for name, cl in clips.items():
         frames = cl['frames']; n = len(frames)
         C = {}
+        # Mixamo's reduced-finger downloads (the pistol pack) carry only Thumb and Index: the index chain stands for the whole
+        # mitten, so Middle/Ring/Pinky follow it (same world delta, same rest correction as the target's own index segment)
+        SUB = {}
         for c in order:
-            sd = cl['dirs'].get(c); C[c] = tdir[c].rotation_difference(sd) if sd is not None else Quaternion()
+            m_ = re.match(r'^(Left|Right)Hand(Middle|Ring|Pinky)(\d)$', c)
+            if m_ and c not in cl['dirs'] and m_.group(1) + 'HandIndex' + m_.group(3) in cl['dirs']: SUB[c] = m_.group(1) + 'HandIndex' + m_.group(3)
+        if SUB and name == 'idle': P(key, 'fingers driven by the clip index chain:', len(SUB), 'bones')
+        for c in order:
+            sd = cl['dirs'].get(SUB.get(c, c)); C[c] = (tdir[SUB[c]] if SUB.get(c) in tdir else tdir[c]).rotation_difference(sd) if sd is not None else Quaternion()
+            if sd is not None and tdir[c].angle(sd) > math.radians(100):
+                # near anti-parallel: the correction's axis is arbitrary (a 180 deg flip); a body is never built that far off the clip's rest
+                if name == 'idle': P(key, 'WARN rest-direction correction %.0f deg on %s skipped' % (math.degrees(tdir[c].angle(sd)), c))
+                C[c] = Quaternion()
         act = bpy.data.actions.new(key + '|' + name)
         try:
             slot = act.slots.new(id_type='OBJECT', name=AR.name)
@@ -506,7 +632,7 @@ def build_char(key, blend, rx, budget, clips):
         for fr in frames:
             M = {}
             for c in order:
-                Dq = fr.get(c)
+                Dq = fr.get(SUB.get(c, c))
                 if Dq is None:
                     p = PARENT.get(c)
                     while p and p not in fr: p = PARENT.get(p)
@@ -557,8 +683,68 @@ def build_char(key, blend, rx, budget, clips):
         info[name] = (n, tuple(round(x, 2) for x in (h1 - h0)))
     AR.animation_data.action = None
     P(key, 'pruned', pruned, 'tris', tris, '->', tris2, 'bones', len(arm.bones), 'unweighted fixed', fixed, 'mats', [m.name for m in body.data.materials])
+    P(key, 'textures', TEXLOG.get(key))
     P(key, 'hips travel (hip heights, x=left y=back z=up):', {k: v[1] for k, v in info.items() if k not in LOOP})
     return AR, body
+
+def verify(key, AR, body):
+    """numbers for the log: head up and facing with the chest in the pistol idle; right-hand curl vs the rest pose"""
+    sc = bpy.context.scene; tr = AR.animation_data.nla_tracks; mw = AR.matrix_world
+    if not tr.get('idle'): return
+    for t in tr: t.mute = True
+    bn = AR.data.bones; pbs = AR.pose.bones
+    fing = next((f for f in ('Middle', 'Index', 'Ring') if 'RightHand' + f + '3' in bn), None)
+    tipv = None
+    if fing:
+        g = body.vertex_groups.get('RightHand' + fing + '3')
+        if g:
+            pc = (bn['RightHand'].head_local + bn['RightHand' + fing + '1'].head_local) / 2; best = -1
+            for v in body.data.vertices:
+                for ge in v.groups:
+                    if ge.group == g.index and ge.weight > 0.5 and (v.co - pc).length > best: best = (v.co - pc).length; tipv = v.index
+    def meas(rest=False):
+        r = {}
+        if rest:
+            hp = lambda c: mw @ bn[c].head_local; tp = lambda c: mw @ bn[c].tail_local; co = lambda i: body.matrix_world @ body.data.vertices[i].co
+        else:
+            bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); pe = AR.evaluated_get(dg).pose.bones
+            ev = body.evaluated_get(dg); me = ev.to_mesh(); vco = [ev.matrix_world @ me.vertices[tipv].co] if tipv is not None else []; ev.to_mesh_clear()
+            hp = lambda c: mw @ pe[c].head; tp = lambda c: mw @ pe[c].tail; co = lambda i: vco[0]
+        r['hz'] = hp('HeadTop').z - hp('Head').z
+        if not rest:
+            fw = lambda c: ((mw.to_3x3() @ pe[c].matrix.to_3x3() @ bn[c].matrix_local.to_3x3().inverted()) @ Vector((0, -1, 0))).normalized()
+            r['face'] = fw('Head').dot(fw('Spine2'))
+        if fing:
+            pc = (hp('RightHand') + hp('RightHand' + fing + '1')) / 2
+            r['bone'] = (tp('RightHand' + fing + '3') - pc).length
+            if tipv is not None: r['mesh'] = (co(tipv) - pc).length
+        return r
+    r0 = meas(True)
+    tr['idle'].mute = False; n = int(tr['idle'].strips[0].frame_end)
+    for f in sorted({1, n // 4, n // 2, (3 * n) // 4, n}):
+        sc.frame_set(f); r1 = meas()
+        P(key, 'verify idle f%d: HeadTop-Head dz %+.3f m, face.chest %+.2f' % (f, r1['hz'], r1['face']),
+          ('| R %s tip-palm bone %.3f (rest %.3f, %.0f%%)' % (fing, r1['bone'], r0['bone'], 100 * r1['bone'] / r0['bone'])) if fing else '| no finger bones',
+          ('mesh %.3f (rest %.3f, %.0f%%)' % (r1['mesh'], r0['mesh'], 100 * r1['mesh'] / r0['mesh'])) if 'mesh' in r1 else '')
+    tr['idle'].mute = True
+    for t in tr: t.mute = False
+
+def render_hand(key, AR, body):
+    """512 px Workbench close-up of the right hand in the pistol idle"""
+    sc = bpy.context.scene; tr = AR.animation_data.nla_tracks
+    try: sc.render.engine = 'BLENDER_WORKBENCH'
+    except TypeError: pass
+    sc.display.shading.light = 'STUDIO'; sc.display.shading.color_type = 'TEXTURE'
+    sc.render.resolution_x = sc.render.resolution_y = 512
+    for t in tr: t.mute = True
+    tr['idle'].mute = False; sc.frame_set(15); bpy.context.view_layer.update()
+    pb = AR.pose.bones['RightHand']; c = AR.matrix_world @ ((pb.head + pb.tail) / 2)
+    cam = bpy.data.objects.new('hcam', bpy.data.cameras.new('hcam')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.lens = 50
+    for tag, d in (('a', Vector((-0.6, -1, 0.35))), ('b', Vector((0.2, -0.4, 1)))):
+        d = d.normalized(); cam.location = c + d * 0.45; cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = (-d).to_track_quat('-Z', 'Y')
+        sc.render.filepath = os.path.join(D, 'renders', '%s_hand_idle_%s.png' % (key, tag)); bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(cam)
+    for t in tr: t.mute = False
 
 def render_checks(key, AR, body):
     sc = bpy.context.scene
@@ -603,6 +789,9 @@ def main():
             r = build_char(key, blend, rx, budget, clips)
             if not r: continue
             AR, body = r
+            try: verify(key, AR, body)
+            except Exception: import traceback; P(key, 'verify failed', traceback.format_exc())
+            if '--handrender' in argv and key in ('merc_a', 'mafia'): render_hand(key, AR, body)
             if RENDER: render_checks(key, AR, body)
             for t in AR.animation_data.nla_tracks: t.mute = False
             bpy.ops.object.select_all(action='DESELECT'); AR.select_set(True); body.select_set(True); bpy.context.view_layer.objects.active = AR

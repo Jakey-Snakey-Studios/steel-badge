@@ -6,16 +6,16 @@
 import { THREE, S, cam, rnd, clamp, opt, hitStop, shake, CLOCK } from './core.js';
 import { template, rig, play, TPL, strideTs, clipLen } from './cast.js';
 import { snd, impact } from './audio.js';
-import { sparks, FX, muzzleLight } from './fx.js';
+import { sparks, FX, muzzleLight, burst } from './fx.js';
 
 const V3 = THREE.Vector3;
-/* who is who: model variants, hits to drop, lock-on time (s), score. armour halves torso damage. tint: clothing colour variants */
+/* who is who: model variants, hits to drop, lock-on time (s; 0.3.0: all inside the genre's measured 1.2-1.7 s), score. armour halves torso damage. tint: clothing colour variants */
 export const DEF = {
   thug:  { tpl: ['merc_a', 'merc_b', 'merc_c', 'merc_d'], hp: 3, tell: 1.6, score: 300, gun: 'pistol' },
-  suit:  { tpl: ['suit', 'mafia'], hp: 3, tell: 1.25, score: 500, gun: 'revolver' },
-  guard: { tpl: ['merc_b', 'merc_d'], hp: 5, tell: 1.1, score: 800, gun: 'pistol', armour: true },
+  suit:  { tpl: ['suit', 'mafia'], hp: 3, tell: 1.4, score: 500, gun: 'revolver' },
+  guard: { tpl: ['merc_b', 'merc_d'], hp: 5, tell: 1.25, score: 800, gun: 'pistol', armour: true },
   civ:   { tpl: ['worker', 'civ_f1', 'civ_f2'], hp: 1, tell: 0, score: 0, civ: true },
-  boss:  { tpl: ['merc_b'], hp: 40, tell: 0.95, score: 20000, gun: 'revolver', armour: true, boss: true, h: 2.25 }
+  boss:  { tpl: ['merc_b'], hp: 40, tell: 1.2, score: 20000, gun: 'revolver', armour: true, boss: true, h: 2.25 }
 };
 const FILES = ['merc_a', 'merc_b', 'merc_c', 'merc_d', 'suit', 'mafia', 'worker', 'civ_f1', 'civ_f2'];
 /* clothing tints, multiplied over the texture (the textures carry the detail; the tint keeps a crowd from repeating) */
@@ -54,18 +54,37 @@ function arm(c, kind) { const src = GUNM[kind]; const sock = c.bn.Gun; if (!src 
   w.quaternion.setFromRotationMatrix(_gb); sock.add(w); return w }
 
 /* clothing tint per spawn (materials named cloth_* by the cast builder) */
-function tint(c, k) { const T = TINT[k] || [[1, 1, 1]], t = T[(Math.random() * T.length) | 0], j = rnd(0.94, 1.06), done = new Map();
-  c.m.traverse(o => { if (!o.isMesh) return; const one = m => { if (done.has(m)) return done.get(m); let n = m;
-      if (/^cloth/.test(m.name)) { n = m.clone(); n.color.multiply(new THREE.Color(t[0] * j, t[1] * j, t[2] * j)); n.onBeforeCompile = m.onBeforeCompile; n.customProgramCacheKey = m.customProgramCacheKey }
+/* 0.3.0: every material is his own copy (same shader program) carrying his flash uniform, so the white hit flash lights only him */
+function tint(c, k, flashU) { const T = TINT[k] || [[1, 1, 1]], t = T[(Math.random() * T.length) | 0], j = rnd(0.94, 1.06), done = new Map();
+  c.m.traverse(o => { if (!o.isMesh) return; const one = m => { if (done.has(m)) return done.get(m); const n = m.clone(); n.onBeforeCompile = m.onBeforeCompile; n.customProgramCacheKey = m.customProgramCacheKey; n.userData.flashU = flashU;
+      if (/^cloth/.test(m.name)) n.color.multiply(new THREE.Color(t[0] * j, t[1] * j, t[2] * j));
       done.set(m, n); return n };
     o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material) }) }
 
+/* 0.3.0: guards and the boss read apart from the thugs: a ballistic helmet and a plate carrier (the boss gets a bigger carrier,
+   a visor and a collar, all in dark gunmetal). Built once in his bind pose, then hung on the bones so they ride every clip. The plates take
+   the hit flash through their emissive (no new shader mid-fight) */
+const ARM = { geo: null };
+function armourUp(e) { const c = e.c, bn = c.bn, boss = !!e.D.boss; if (!bn.Spine2 || !bn.Head) return;
+  if (!ARM.geo) { ARM.geo = { vest: new THREE.CylinderGeometry(1, 1, 1, 10, 1), helm: new THREE.SphereGeometry(0.135, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), pad: new THREE.BoxGeometry(0.2, 0.07, 0.18), groin: new THREE.BoxGeometry(0.22, 0.22, 0.05), visor: new THREE.BoxGeometry(0.2, 0.06, 0.02), pouch: new THREE.BoxGeometry(0.09, 0.11, 0.06) };
+    for (const g of Object.values(ARM.geo)) g.computeVertexNormals() }
+  const col = boss ? 0x2c2f33 : 0x3d4532, m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.62, metalness: boss ? 0.45 : 0.1, flatShading: true, emissive: 0x000000 });
+  const m2 = new THREE.MeshStandardMaterial({ color: boss ? 0x1a1c1f : 0x2a3022, roughness: 0.7, metalness: 0.1, flatShading: true, emissive: 0x000000 });
+  e.armM = [m, m2]; c.root.updateMatrixWorld(true);
+  const f = new V3(0, 0, 1).applyQuaternion(c.root.getWorldQuaternion(new THREE.Quaternion())), sc = (e.D.h || 1.8) / 1.8, yaw = Math.atan2(f.x, f.z);
+  const hang = (geo, mat, bone, off, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, mat); bone.getWorldPosition(o.position); o.position.add(new V3(off[0], off[1], off[2]).applyAxisAngle(UP, yaw).multiplyScalar(sc));
+    o.rotation.set(0, yaw, 0); o.scale.set(sx * sc, sy * sc, sz * sc); o.castShadow = true; o.frustumCulled = false; S.add(o); bone.attach(o); return o };
+  const k = boss ? 1.16 : 1;
+  hang(ARM.geo.vest, m, bn.Spine2, [0, -0.07, 0.03], 0.205 * k, 0.36 * k, 0.16 * k);
+  for (const x of [-0.1, 0, 0.1]) hang(ARM.geo.pouch, m2, bn.Spine2, [x, -0.16, 0.17 * k]);
+  hang(ARM.geo.helm, m, bn.Head, [0, 0.06, -0.005], 1.06, 1.0, 1.12);
+  if (boss) { hang(ARM.geo.visor, m2, bn.Head, [0, 0.07, 0.13]); hang(ARM.geo.vest, m2, bn.Spine2, [0, 0.13, 0.0], 0.15, 0.08, 0.12) } }   /* a dark visor and a raised collar */
 /* spawn one actor. a = { k: type, from:[x,z], to:[x,z], y: height of the mark (container tops), pop: rises from crouch at the mark,
    run: civilians run from -> to and away, shots: how many aims before it ducks away (0 = fights to the end) } */
 const _p = new V3(), _c = new V3();
 export function spawnCrook(a) {
-  const D = DEF[a.k], key = D.tpl[(Math.random() * D.tpl.length) | 0], c = rig(TPL[key]);
-  tint(c, a.k);
+  const D = DEF[a.k], key = a.tpl || D.tpl[(Math.random() * D.tpl.length) | 0], c = rig(TPL[key]), flashU = { value: 0 };
+  tint(c, a.k, flashU);
   c.bn = {}; c.m.traverse(o => { if (o.isBone) c.bn[o.name] = o }); c.m.updateMatrixWorld(true);
   /* hit zones: a marker at the middle of each zone's bone, so the ray, the rings and the aim assist all aim at flesh */
   c.zb = {}; c.zbone = {};
@@ -75,10 +94,13 @@ export function spawnCrook(a) {
     c.zb[n] = mk }
   c.spine = c.zb.chest; c.neck = c.bn.Neck; c.hips = c.bn.Hips; c.hips0 = c.hips ? c.hips.position.clone() : null;
   const from = a.from || a.to, e = { a, D, c, k: a.k, x: from[0], z: from[1], y: a.y || 0, hp: D.hp, max: D.hp, alive: true, state: a.pop ? 'pop' : 'enter', t: 0,
-    aimT: 0, aw: 0, cool: rnd(0.2, 0.7), shots: 0, gun: null, kicks: [], kb: new V3(), fall: null, juggle: 0, face: 0, lift: a.pop ? -0.95 : 0, dead: 0 };
+    aimT: 0, aw: 0, flashU, flashF: 0, cool: rnd(0.2, 0.7), shots: 0, gun: null, kicks: [], kb: new V3(), fall: null, juggle: 0, face: 0, lift: a.pop ? -0.95 : 0, dead: 0 };
   if (!D.civ && D.gun) e.gun = arm(c, D.gun);
   if (D.h) c.root.scale.setScalar(D.h / 1.8);
+  if (D.armour) armourUp(e);
   c.root.position.set(e.x, e.y + e.lift, e.z); S.add(c.root);
+  /* a door act: the door swings open first, he steps through 0.35 s later (hidden in the dark doorway until then) */
+  if (a.door) { e.state = 'wait'; c.root.visible = false; HOOK.onDoor && HOOK.onDoor(a.door) }
   play(c, a.pop ? idleOf(e) : walkOf(e), { fade: 0 });
   CR.push(e); return e;
 }
@@ -92,7 +114,7 @@ export function clearCrooks() { for (const e of CR) S.remove(e.c.root); CR.lengt
 const _b = new V3(), _w = new V3();
 export function crookRay(o, d, maxT) {
   let best = null;
-  for (const e of CR) { if (e.state === 'gone' || (!e.alive && !e.fall)) continue; if (e.fall && e.lift < -0.05) continue;
+  for (const e of CR) { if (e.state === 'gone' || e.state === 'wait' || (!e.alive && !e.fall)) continue; if (e.fall && e.lift < -0.05) continue;
     const sc = e.D.h ? e.D.h / 1.8 : 1;
     for (const [n, , , r0] of ZONES) { const b = e.c.zb[n]; if (!b) continue; if (n === 'fist' && !e.gun) continue;
       b.getWorldPosition(_b); const r = r0 * sc * (e.fall ? 1.25 : 1); _w.subVectors(_b, o); const t = _w.dot(d); if (t < 0.3 || t > maxT) continue;
@@ -120,12 +142,14 @@ function deathClip(e, dir, z) {
   return best || 'die_f' }
 function jolt(e, dir, side, z, power, p) { const f = e.fall; if (!f) return;
   /* every round on a falling or fallen body: a shove, springs on the struck bone, chest and head, the lying clock reset, a juggle */
-  if (e.y < 0.5) { f.vx += dir.x * 0.9 * power; f.vz += dir.z * 0.9 * power }
+  if (e.y < 0.5) { f.vx += dir.x * 0.9 * power; f.vz += dir.z * 0.9 * power }   /* a shove along the ground only: no upward launch (0.3.0) */
   const zb = e.c.zbone; kick(e, zb[z] || zb.chest, side, 18); kick(e, zb.chest, side, 10); kick(e, zb.head, side, 13); kick(e, zb.hips, UP, rnd(-6, 6));
   f.rest = 0; e.juggle++; hitStop(0.02); HOOK.onJuggle && HOOK.onJuggle(e, e.juggle, p) }
 export function hitCrook(h, d, dmg = 1, power = 1) {
   const e = h.e, z = h.zone, boss = !!e.D.boss, dir = new V3(d.x, 0, d.z).normalize(), side = _ax.crossVectors(UP, dir).normalize().clone();
   const p = h.p, zb = e.c.zbone;
+  /* 0.3.0 (genre timings): every hit, juggles included, flashes his whole body white for 2 frames and throws a small starburst at the hit point */
+  e.flashF = 2; burst(p.x, p.y, p.z, z === 'head' ? 0.42 : 0.5);
   // the strike at the hit point
   if (z === 'fist') { sparks(p.x, p.y, p.z, 8, [1, 0.85, 0.45], 7); snd('rico' + (1 + ((Math.random() * 3) | 0)), { vol: 0.5, x: p.x, z: p.z }); impact('metal', p.x, p.z) }
   else { sparks(p.x, p.y, p.z, z === 'head' ? 9 : 5, [0.55, 0.04, 0.03], z === 'head' ? 6 : 4); sparks(p.x, p.y, p.z, 2, [1, 0.9, 0.7], 9); impact('flesh', p.x, p.z) }
@@ -184,15 +208,42 @@ function aimArm(e, tgt, w) { const bn = e.c.bn, gun = bn.Gun; if (!bn.RightArm |
   _q2.setFromUnitVectors(_u, _w); worldTurn(bn.RightHand, _qi.identity().slerp(_q2, w * 0.85));
   if (bn.LeftArm && bn.LeftHand) { gun.getWorldPosition(_gp); _gp.addScaledVector(_w, -0.04); swing(bn.LeftArm, bn.LeftHand, _gp, w * 0.9) } }
 
+/* 0.3.0: the two-hand hold, built from joint positions: the grip goes out in front of the chest at face height on the line to the
+   cop's chest, both arms reach it by two-bone IK (elbows out and down), the support hand cups under the grip, and the pistol is
+   turned about 12 degrees off the line so its length shows instead of a dot pointing at the camera */
+const _S = new V3(), _E = new V3(), _H = new V3(), _G = new V3(), _ad = new V3(), _pl = new V3(), _up = new V3(), _gz = new V3(), _tw = new V3(), TURN = 12 * Math.PI / 180;
+function ik2(up, lo, end, tgt, pole, w) { if (!up || !lo || !end || w < 0.01) return;
+  up.getWorldPosition(_S); lo.getWorldPosition(_E); end.getWorldPosition(_H);
+  const a = _S.distanceTo(_E), b = _E.distanceTo(_H); _ad.subVectors(tgt, _S); const c = clamp(_ad.length(), Math.abs(a - b) + 1e-3, a + b - 1e-3); _ad.normalize();
+  const ca = clamp((a * a + c * c - b * b) / (2 * a * c), -1, 1), sa = Math.sqrt(1 - ca * ca);
+  _pl.copy(pole).addScaledVector(_ad, -pole.dot(_ad)).normalize();
+  const el = _G.copy(_S).addScaledVector(_ad, a * ca).addScaledVector(_pl, a * sa);
+  swing(up, lo, el, w); const t2 = _E.copy(_S).addScaledVector(_ad, c); swing(lo, end, t2, w) }
+function hold(e, w) { const bn = e.c.bn, gun = bn.Gun; if (!gun || !bn.RightForeArm || !bn.LeftForeArm || !bn.Spine2) return;
+  e.c.root.updateMatrixWorld(true); const sc = (e.D.h || 1.8) / 1.8, f = e.face, fx = Math.sin(f), fz = Math.cos(f), rx = -fz, rz = fx;   /* his forward and his right */
+  bn.Spine2.getWorldPosition(_tw); const g = _G.set(0, 0, 0); _tw.y += 0.06 * sc;   /* just under the shoulders, so the face stays clear above the gun */
+  _up.subVectors(cam.position, _tw); _up.y -= 0.35; _up.normalize();   /* toward the cop's chest */
+  const grip = new V3().copy(_tw).addScaledVector(_up, 0.5 * sc);
+  ik2(bn.RightArm, bn.RightForeArm, bn.RightHand, grip, _pl.set(rx * 0.6, -1, rz * 0.6), w); void g;
+  /* the wrist: barrel along the aim line turned 12 degrees, slide on top */
+  const aim = new V3().copy(_up).applyAxisAngle(UP, TURN);
+  gun.getWorldPosition(_b); _u.set(0, 1, 0).applyQuaternion(gun.getWorldQuaternion(_wq)); _q2.setFromUnitVectors(_u, aim); worldTurn(bn.RightHand, _qi.identity().slerp(_q2, w));
+  gun.getWorldQuaternion(_wq); _gz.set(0, 0, 1).applyQuaternion(_wq); const want = new V3(0, 1, 0).addScaledVector(aim, -aim.y).normalize(); _gz.addScaledVector(aim, -_gz.dot(aim)).normalize();
+  const ang = Math.atan2(new V3().crossVectors(_gz, want).dot(aim), _gz.dot(want)); worldTurn(bn.RightHand, _qi.setFromAxisAngle(aim, ang * w));
+  /* the support hand: under the grip, a little toward his left, its palm up against the right hand */
+  gun.getWorldPosition(_b); const sup = _b.clone().addScaledVector(want, -0.07 * sc).addScaledVector(aim, -0.02 * sc).add(_tw.set(-rx * 0.03 * sc, 0, -rz * 0.03 * sc));
+  ik2(bn.LeftArm, bn.LeftForeArm, bn.LeftHand, sup, _pl.set(-rx * 0.6, -1, -rz * 0.6), w) }
+
 // ---------- each frame ----------
 const _cp = new V3(), _fq = new THREE.Quaternion();
 export function stepCrooks(dt, view) {
   let aiming = 0; for (const e of CR) if (e.state === 'aim') aiming++;
   for (let i = CR.length - 1; i >= 0; i--) { const e = CR[i], c = e.c, a = e.a; e.t += dt;
     const camX = cam.position.x, camZ = cam.position.z, toCam = Math.atan2(camX - e.x, camZ - e.z);
-    if (e.state === 'pop') { e.lift = Math.min(0, e.lift + dt * 4.2); if (e.lift >= 0) { e.state = 'ready'; e.t = 0 } e.face = turn(e.face, toCam, dt * 10) }
+    if (e.state === 'wait') { if (e.t >= 0.35) { e.state = 'enter'; e.t = 0; c.root.visible = true } }
+    else if (e.state === 'pop') { e.lift = Math.min(0, e.lift + dt * 4.2); if (e.lift >= 0) { e.state = 'ready'; e.t = 0 } e.face = turn(e.face, toCam, dt * 10) }
     else if (e.state === 'enter') { const to = a.to, dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz), sp = a.run ? 4.2 : 2.2;
-      if (L < 0.08) { e.x = to[0]; e.z = to[1]; if (e.D.civ) { e.state = a.away ? 'flee' : 'cower'; e.t = 0; if (!a.away) play(c, 'cower', { fade: 0.25 }) } else { e.state = 'ready'; e.t = 0; play(c, idleOf(e), { fade: 0.25 }) } }
+      if (L < 0.08) { e.x = to[0]; e.z = to[1]; e.arrived = true; if (e.D.civ) { e.state = a.away ? 'flee' : 'cower'; e.t = 0; if (!a.away) play(c, 'cower', { fade: 0.25 }) } else { e.state = 'ready'; e.t = 0; play(c, idleOf(e), { fade: 0.25 }) } }
       else { const s = Math.min(L, sp * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); const n = a.run ? runOf(e) : walkOf(e); play(c, n, { ts: strideTs(c, n, sp) }) } }
     else if (e.state === 'ready') { e.face = turn(e.face, toCam, dt * 9);
       /* fair play: a crook only takes aim when the camera can see him (view.seen); hidden too long, he slips away (game.js) */
@@ -204,7 +255,9 @@ export function stepCrooks(dt, view) {
         /* a boss moves to his next mark between volleys */
         if (a.marks && e.shots % 2 === 0) { e.mi = ((e.mi ?? -1) + 1) % a.marks.length; a.to = a.marks[e.mi]; e.state = 'enter'; e.t = 0 }
         else if (a.shots && e.shots >= a.shots && a.from) { e.state = 'leave'; e.t = 0 } else { e.state = 'ready'; e.cool = rnd(0.9, 1.7) * (e.D.boss ? 0.5 : 1); play(c, idleOf(e), { fade: 0.2 }) } } }
-    else if (e.state === 'stagger') { if (e.t > (e.stag || 0.5)) { e.knee = 0; e.state = 'ready'; e.cool = rnd(0.5, 0.9); play(c, idleOf(e), { fade: 0.3 }) } }
+    else if (e.state === 'stagger') { if (e.t > (e.stag || 0.5)) { e.knee = 0; e.cool = rnd(0.5, 0.9);
+        /* 0.3.0: hit while still stepping out (of a door, a gap): he carries on to his mark instead of standing in the doorway */
+        if (!e.arrived && !a.pop && a.to) { e.state = 'enter'; e.t = 0 } else { e.state = 'ready'; play(c, idleOf(e), { fade: 0.3 }) } } }
     else if (e.state === 'leave') { const to = a.from, dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz);
       if (L < 0.1) { e.state = 'gone'; e.alive = false } else { const s = Math.min(L, 3.6 * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); play(c, runOf(e), { ts: strideTs(c, runOf(e), 3.6) }) } }
     else if (e.state === 'cower') { e.face = turn(e.face, toCam, dt * 6); if (c.cur !== c.acts.cower) play(c, 'cower', { fade: 0.25 }); if (e.t > (a.hold || 3.5) && a.away) { e.state = 'flee'; e.t = 0 } }
@@ -214,6 +267,7 @@ export function stepCrooks(dt, view) {
     else if (e.state === 'fall') stepFall(e, dt);
     // the shove from hits, sliding off over a quarter second
     if (e.state !== 'fall') { e.x += e.kb.x * dt * 4; e.z += e.kb.z * dt * 4; e.kb.multiplyScalar(Math.max(0, 1 - dt * 9)) }
+    e.flashU.value = e.flashF > 0 ? 0.88 : 0; if (e.armM) for (const m of e.armM) m.emissive.setScalar(e.flashU.value); if (e.flashF > 0) e.flashF--;
     c.root.position.set(e.x, e.y + e.lift - (e.knee ? 0.22 : 0), e.z);
     c.root.rotation.set(0, e.face, 0);
     if (c.mx) c.mx.update(dt);
@@ -223,8 +277,9 @@ export function stepCrooks(dt, view) {
     const want = e.state === 'aim' ? clamp(e.aimT / (e.D.tell * 0.45), 0, 1) : e.state === 'recoil' ? (e.t < 0.25 ? 1 : 0) : 0;
     e.aw += (want - e.aw) * Math.min(1, dt * (want > e.aw ? 9 : 5));
     if (e.gun && e.alive) { const k = e.aw * e.aw * (3 - 2 * e.aw), s = (e.D.h || 1.8) / 1.8;
-      _tg.set(e.x + Math.sin(e.face) * 1.6 * s, e.y + 0.15, e.z + Math.cos(e.face) * 1.6 * s).lerp(cam.position, k);
-      aimArm(e, _tg, e.state === 'stagger' ? 0.25 : e.state === 'enter' || e.state === 'leave' ? 0.6 : 1) }
+      const wm = e.state === 'stagger' ? 0.25 : e.state === 'enter' || e.state === 'leave' ? 0.6 : 1;
+      _tg.set(e.x + Math.sin(e.face) * 1.6 * s, e.y + 0.15, e.z + Math.cos(e.face) * 1.6 * s);
+      aimArm(e, _tg, wm * (1 - k)); if (k > 0.01) hold(e, k * wm) }
     // the springs on the struck bones (after the clip has posed them)
     for (let j = e.kicks.length - 1; j >= 0; j--) { const k = e.kicks[j]; k.v += (-190 * k.a - 15 * k.v) * dt; k.a += k.v * dt;
       if (Math.abs(k.a) < 0.002 && Math.abs(k.v) < 0.05) { e.kicks.splice(j, 1); continue } k.b.quaternion.multiply(_fq.setFromAxisAngle(k.ax, clamp(k.a, -1.1, 1.1))) }
@@ -238,11 +293,11 @@ export function stepCrooks(dt, view) {
 function turn(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * Math.min(1, k) }
 
 /* the fall plays out its clip; the shove slides the body (friction once down); a thud and a pool when the hips reach the ground;
-   down and still it lies 2.5 s, then sinks away (never removed mid-fall) */
+   down and still it lies 3 s, then sinks away (never removed mid-fall) */
 function stepFall(e, dt) { const f = e.fall, c = e.c; f.t += dt;
   e.x += f.vx * dt; e.z += f.vz * dt; const fr = f.thud ? 6 : 1.5; f.vx *= Math.max(0, 1 - dt * fr); f.vz *= Math.max(0, 1 - dt * fr);
   if (!f.thud && c.hips && f.t > 0.25) { c.hips.getWorldPosition(_cp); if (_cp.y - e.y < 0.32 || f.t > f.dur * 0.8) { f.thud = true; impact('stone', e.x, e.z); shake(0.03); FX.blood && e.y < 0.5 && FX.blood.add(_cp.x, _cp.z, rnd(0.8, 1.2)) } }
-  if (f.t >= f.dur && Math.hypot(f.vx, f.vz) < 0.05) { f.rest += dt; if (f.rest > 2.5) { e.lift -= dt * 0.5; if (e.lift < -0.6) e.state = 'gone' } }
+  if (f.t >= f.dur && Math.hypot(f.vx, f.vz) < 0.05) { f.rest += dt; if (f.rest > 3.0) { e.lift -= dt * 0.6; if (e.lift < -0.6) e.state = 'gone' } }
 }
 
 function fireAt(e) {

@@ -11,7 +11,7 @@ import { W, addBox, levelBuild, regLevel, bake } from './world.js';
 const V3 = THREE.Vector3;
 const TEX = ['quay', 'asphalt', 'paint', 'cont_red', 'cont_blue', 'cont_green', 'cont_yellow', 'cont_grey', 'cont_orange', 'wh_wall', 'roof', 'rdoor', 'window', 'signs', 'decals',
   'hull', 'wheel', 'deck', 'planks', 'pallet', 'brick', 'ysteel', 'steel', 'rust', 'quaywall', 'fence', 'grate', 'conc', 'fac_21a', 'fac_24a', 'fac_012', 'water', 'sky', 'skyline',
-  'crate', 'crate2', 'crate3', 'tank'];
+  'crate', 'crate2', 'crate3', 'tank', 'sdoor'];
 /* CC0 Poly Haven props, decimated to small GLBs with 128-256 px maps (tools: background Blender) */
 const PROPS = ['drum_blue', 'drum_red', 'carton', 'tyre', 'jerry', 'seclight', 'ubox', 'trash', 'pcrate', 'ibc', 'propane', 'shelves', 'handtruck', 'lifebuoy', 'buoy', 'powerbox', 'generator', 'jersey', 'hlamp'];
 const TX = {}, M = {}, MC = {}; let ROOT = null;
@@ -77,6 +77,23 @@ function put(k, x, z, ry = 0, o = {}) { const w = norm(k); if (!w) return null; 
   if (o.box) { w.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(w);
     addBox((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2, (b.max.z - b.min.z) / 2, 0, typeof o.box === 'number' ? o.box : b.max.y) }
   return w }
+/* 0.3.0: real doors. A leaf on a hinge over a dark doorway; it swings out about 0.35 s before a man whose act names it steps through
+   (levels.js: door: id). x, z: the doorway's centre on the wall face; ry: the way the door faces (0 = +z); y0: floor height */
+export const DOORS = {}; const holeM = new THREE.MeshBasicMaterial({ color: 0x0b0a09 });
+function door(id, x, y0, z, ry, w = 1.0, h = 2.1, leafM = null) {
+  const c = Math.cos(ry), s = Math.sin(ry), hole = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.08, h + 0.05), holeM);
+  hole.position.set(x + s * 0.012, y0 + h / 2, z + c * 0.012); hole.rotation.y = ry; hole.userData.dyn = true; ROOT.add(hole);
+  /* the frame: two jambs and a head, steel, proud of the wall */
+  const fm = mat('steel', { c: 0x8a8f94, r: 0.6, m: 0.3 }); for (const [dx, wy, hy, yy] of [[-(w / 2 + 0.05), 0.08, h + 0.08, h / 2 + 0.04], [w / 2 + 0.05, 0.08, h + 0.08, h / 2 + 0.04], [0, w + 0.18, 0.08, h + 0.06]]) {
+    const g = new THREE.BoxGeometry(wy, hy, 0.06); metricUV(g, 1); g.translate(dx, y0 + yy, 0.03); g.rotateY(ry); g.translate(x, 0, z); add(g, fm, false) }
+  const piv = new THREE.Group(); piv.position.set(x - c * w / 2 + s * 0.035, y0, z + s * w / 2 + c * 0.035); piv.rotation.y = ry;
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(w - 0.02, h - 0.02, 0.05), leafM || mat('sdoor', { r: 0.55, m: 0.25 })); leaf.position.set(w / 2, h / 2, 0); leaf.castShadow = true; leaf.receiveShadow = true; leaf.userData.dyn = true; piv.add(leaf); ROOT.add(piv);
+  DOORS[id] = { piv, ry, open: 0, want: 0, t: 0 } }
+export function openDoor(id) { const d = DOORS[id]; if (d) { d.want = 1; d.t = 0 } }
+export function resetDoors() { for (const d of Object.values(DOORS)) { d.open = d.want = 0; d.piv.rotation.y = d.ry } }
+/* doors swing out fast (about 0.3 s, eased), stand open 3 s, then swing shut */
+export function stepDoors(dt) { for (const d of Object.values(DOORS)) { if (d.want) { d.t += dt; if (d.t > 3.3) d.want = 0 }
+  const k = d.want ? 1 - Math.exp(-dt * 9) : 1 - Math.exp(-dt * 3); const o = d.open + ((d.want ? 1 : 0) - d.open) * k; if (Math.abs(o - d.open) < 1e-5) continue; d.open = o; d.piv.rotation.y = d.ry - o * 1.75 } }
 let SEED = 7; const rnd = () => { SEED = (SEED * 16807) % 2147483647; return (SEED - 1) / 2147483646 };
 /* a crate of side s (cover), its six faces the stencilled crate texture */
 function crate(x, z, s, y0 = 0, kind = 'crate', col = true, ry = 0) { const g = new THREE.BoxGeometry(s, s, s); place(g, mat(kind), x, y0 + s / 2, z, ry); if (col && !y0) addBox(x, z, s / 2, s / 2, ry, s) }
@@ -249,7 +266,7 @@ export async function buildHarbor() {
     for (let z = -10; z > -30; z -= 4.6) for (const s of [-1, 1]) { put('shelves', s * 13.3, z, s * Math.PI / 2, { h: 2.6, cast: false }); for (let k = 0; k < 2; k++) put('carton', s * 13.3 + (k - 0.5) * 0.1, z + (k - 0.5) * 0.9, k * 0.4, { y: 0.06 + k * 1.3, s: 1.2, cast: false }) }
     // crates and pallets: cover for the warehouse fight (same spots and sizes as before)
     const CK = ['crate', 'crate3', 'crate2'];
-    [[-6, -14, 1.4], [-7.4, -14.2, 1.1], [5.5, -12, 1.4], [7, -12.4, 1.2], [6.2, -12.2, 1.1], [-5, -22, 1.05], [4.5, -24, 1.05], [-9, -26, 1.2], [9, -27, 1.4], [-2.8, -19, 1]].forEach(([x, z, s], i) => {
+    [[-6, -14, 1.4], [-7.4, -14.2, 1.1], [5.5, -12, 1.4], [7, -12.4, 1.2], [6.2, -12.2, 1.1], [-5, -22, 1.05], [4.5, -24, 1.05], [-9, -26, 1.2], [9, -27, 1.4], [-2.6, -21.4, 1]].forEach(([x, z, s], i) => {
       const y0 = (x === 6.2) ? 1.401 : 0; crate(x, z, s, y0, CK[i % 3], true, (i % 3 - 1) * 0.06) });
     pallet(-9.4, -18, 0.4); put('drum_blue', -9.6, -18.2, 0, { y: 0.135 }); put('drum_blue', -9.0, -17.8, 0, { y: 0.135 }); pallet(9.6, -20.5, -0.2); put('ibc', 9.6, -20.5, 0.1, { y: 0.135, s: 1.6 });
     /* stock stacked under the back catwalk, and the company board over the back door */
@@ -354,6 +371,24 @@ export async function buildHarbor() {
         body.onBeforeRender = () => { const t = performance.now() / 1000, a = t * w + ph; G.position.set(c[0] + Math.cos(a) * r, c[1] + Math.sin(t * 0.7 + i) * 1.2, c[2] + Math.sin(a) * r); G.rotation.y = -a + (w > 0 ? 0 : Math.PI);
           const f = Math.sin(t * (6 + i % 3) + ph); L.rotation.z = f * 0.55; Rw.rotation.z = -f * 0.55; G.updateMatrixWorld(true) };
         ROOT.add(G) } }
+
+    // ---------- 0.3.0: doors every gunman can be seen coming out of ----------
+    /* the guard hut by the gate lane (the gatehouse proper stands beside the gate, out of the first stop's view): a brick booth, a door facing the rail */
+    { const x0 = 4.8, x1 = 7.2, z0 = 25.4, z1 = 27.8, Hh = 2.6;
+      mbox(x0, x1, 0, Hh, z0, z0 + 0.15, white, 3); mbox(x0, x0 + 0.15, 0, Hh, z0, z1, white, 3); mbox(x1 - 0.15, x1, 0, Hh, z0, z1, white, 3);
+      mbox(x0, 5.5, 0, Hh, z1 - 0.15, z1, white, 3); mbox(6.5, x1, 0, Hh, z1 - 0.15, z1, white, 3); mbox(5.5, 6.5, 2.1, Hh, z1 - 0.15, z1, white, 3);
+      mbox(x0, x1, 0, 0.5, z0 - 0.01, z1 + 0.01, brick, 2.4, 1.2); mbox(x0 - 0.15, x1 + 0.15, Hh, Hh + 0.18, z0 - 0.15, z1 + 0.15, steel, 2);
+      windowBox(x0 - 0.01, 1.55, 26.6, 1.4, 0.9, -Math.PI / 2); sign('sec', 1.8, 0.45, 6.0, 2.36, z1 + 0.02, 0, 0.04);
+      door('hut', 6.0, 0, z1, 0, 0.9, 2.05); addBox((x0 + x1) / 2, (z0 + z1) / 2, 1.2, 1.2, 0, Hh) }
+    /* the warehouse front: a staff door either side of the roller door */
+    door('wh_fw', -7.4, 0, wz0 + 0.005, 0); door('wh_fe', 7.0, 0, wz0 + 0.005, 0);
+    /* catwalk-level doors: two in the back wall, one at each back corner of the side walls (men step out onto the catwalk, never up from behind its rails) */
+    door('cw_bw', -6, 3.6, wz1 + 0.3, 0, 1.0, 2.05); door('cw_be', 6, 3.6, wz1 + 0.3, 0, 1.0, 2.05);
+    door('cw_w', -15, 3.6, -31.6, Math.PI / 2, 1.0, 2.05); door('cw_e', 15, 3.6, -31.6, -Math.PI / 2, 1.0, 2.05);
+    /* the ship: the wheelhouse door onto the main deck, and the bulwark and deck cargo stop rounds (the hull box alone ended at the deck) */
+    door('wheel', -11.6, 3.05, -71.99, 0, 0.9, 2.0);
+    addBox(-8.09, -64.7, 0.1, 15.3, 0, 4.1); addBox(-8.09, -47.2, 0.1, 0.2, 0, 4.1);
+    for (const [z, n] of [[-45.5, 2], [-52, 1], [-58.5, 2]]) addBox(-15, z, 1.22, 3.03, 0, 3.05 + 2.6 * n);
 
     // the arena's edges
     addBox(0, -150, 200, 5, 0, 9); addBox(0, 75, 200, 5, 0, 9); addBox(-150, 0, 5, 200, 0, 9); addBox(150, 0, 5, 200, 0, 9);

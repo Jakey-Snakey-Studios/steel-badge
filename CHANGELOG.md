@@ -1,5 +1,17 @@
 # Steel Badge Changelog
 
+## 0.3.0 Sharper (Dec 20, 2026)
+- Hit feel on top of the 0.2.0 impacts (bone springs, directional clips, shove, hit-stop, juggles and persistent bodies all kept): a 2-frame white body flash on every hit through a per-crook uniform (his materials are cloned per spawn on one shared program, so nothing compiles mid-fight), and an 8-spike starburst at the hit point for 80-130 ms. Juggle shoves stay on the ground (no vertical launch). Bodies lie 3 s after settling, then sink.
+- HUD: score popups stack under the score (no popups at the crook). The red damage flash and the red low-life vignette are gone: a hit cracks the glass at a screen edge with the recorded hit and a glass crack. Lock-on rings zoom in over 0.15 s, size to the crook, count down cyan to red, with closing diagonal spikes; tell times 1.25-1.6 s (were 0.95-1.6).
+- Rays: shots and sight lines use a 3D cover test (world.js rayCover3) that stops at the nearest box the ray really enters, so a round clearing low cover meets the wall behind it. The ship's bulwark and deck cargo now stop rounds.
+- Performance: a 60 fps cap on a fixed clock with 1/60 s steps; no resolution changes during play (title screen only); the warm-up spawns every cast template, the armour, effects and open doors, draws every mesh once with culling off, compiles, and runs the first shadow pass behind the loading screen. Lights are only made at boot.
+- Doors (harbor.js door/openDoor/stepDoors, levels.js door: id): the guard hut, two warehouse staff doors, four catwalk-level doors and the wheelhouse door swing open 0.35 s before the man steps out. The catwalk crooks no longer pop up behind the see-through rails.
+- Textures: harbour textures regenerated at 1024-2048 px with crisp lettering drawn at full size and full-resolution photo detail (4.1 MB, was 0.74 MB); a new steel staff-door texture. Cast textures up to 1024 px (15.8 MB, was 12.0 MB).
+- Cast (tools/cast/build.py): the mercenary and mafia rigs get 30 finger bones fitted to their hand meshes with weights split from the hand; Mixamo's pistol pack carries only thumb and index tracks, so middle, ring and little fingers now follow the index on every model and hands close on the grip. The head-flip bug is fixed at its source (a HeadTop leaf bone at the world origin pointed the head bone down; such joints are now dropped and big rest corrections are refused). The worker and civ_f1 were affected.
+- Gun hold: a two-hand isosceles hold built from joint positions by two-bone IK: grip at face height on the line to the cop's chest, support hand under the grip, pistol turned 12 degrees so its length shows. Guards wear a helmet and plate carrier; the boss also gets a visor, shoulder and groin plates in gunmetal.
+- First-person pistol: the model's bore is corrected to the hold's axis and the hold turns fully onto the aim point, so the barrel lines up with the crosshair.
+- QA: bot runs step at 1/60 s with a seeded random, time every drawn frame per stop, log enemy screen heights at their marks, and save a frame sequence for a contact sheet.
+
 ## 0.2.0 Rebuilt (Dec 20, 2026)
 - Realistic textured cast (Sketchfab models on one shared skeleton) with directional hit reactions and directional and head-shot deaths.
 - The docks rebuilt and fully textured: container stacks, gantry cranes, the warehouse, the pier and the cargo ship, with our own signage (Halcyon Freight, Kestrel Lines, Sunreach). No more flicker.
