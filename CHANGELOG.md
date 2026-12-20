@@ -1,5 +1,11 @@
 # Steel Badge Changelog
 
+## 0.5.1 Sharp Again (Dec 20, 2026)
+- The 0.4.0 arcade filter is off by default (the user judged the 384-line, low-texture look "absolute garbage"): full resolution and full harbour textures again (?lines=384 still shows it).
+- The Mixamo cast rebuilt at full quality: about 7,000 triangles and 1024 px textures (tools/cast/build.py --mx).
+- No civilians (the user's call): the four civilian acts are gone (removed in 0.5.0's levels.js commit), the civilian templates are no longer loaded, and the help line about dock workers is gone.
+- First-person pistol: "FPS pistol animations" by Cransh (CC BY 4.0), gloved hands with idle, fire and reload clips, drawn in its own pass with a 50 degree camera (core.js POST; game.js buildVM2/stepVM2). Spec-gloss materials converted and textures cut to 1024 px by tools/qa/fp.mjs. Held low and just right of centre, turning a little toward the cursor; the reload clip is timed to the 0.55 s reload. The old code-built arms are retired.
+
 ## 0.5.0 Fair Play (Dec 20, 2026)
 Lessons from the Dead Man's Hand light-gun overhaul (docs/dead-mans-hand-overhaul-notes.md) applied to Steel Badge.
 - Easy mode (title button, remembered; ?easy / ?normal force one): lock-on rings take two thirds longer (tellK 0.6), one crook aims at a time, hit areas 30% bigger (the gun hand unchanged), 2 s safe after a hit, auto reload when empty. Normal is unchanged.

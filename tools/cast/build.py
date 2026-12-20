@@ -208,8 +208,8 @@ CHARS = {
     'civ_f1': ('bizf', r'.', 6500),
     'civ_f2': ('civf_b', r'.', 6500),
 }
-if ARCADE:
-    CHARS = {('mx_' + f[:-4].replace('_nonPBR', '').lower()): (f, r'.', 2600) for f in sorted(os.listdir(MXRAW)) if f.endswith('.fbx')}
+if ARCADE or '--mx' in argv:   # --mx: the Mixamo people at full quality (7,000 tris, 1024 px textures)
+    CHARS = {('mx_' + f[:-4].replace('_nonPBR', '').lower()): (f, r'.', 2600 if ARCADE else 7000) for f in sorted(os.listdir(MXRAW)) if f.endswith('.fbx')}
 
 def pick_armature(objs, rx):
     best, bs = None, -1

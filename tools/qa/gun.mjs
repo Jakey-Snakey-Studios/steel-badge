@@ -16,12 +16,12 @@ pg.on('response', r => { if (r.status() >= 400) f404.push(r.status() + ' ' + r.u
 const tag = `${W}x${H}`, shot = n => pg.screenshot({ path: path.join(OUT, `gun_${tag}_${n}.png`) });
 const step = (secs, d = true) => pg.evaluate(([s, d]) => { const n = Math.max(1, Math.round(s * 60)); for (let i = 0; i < n; i++) __da.tick(1 / 60, d && i === n - 1) }, [secs, d]);
 try {
-  await pg.goto(`http://localhost:${srv.address().port}/index.html`); await pg.waitForFunction(() => window.__ready, null, { timeout: 150000 });
+  await pg.goto(`http://localhost:${srv.address().port}/index.html${process.env.VMQ ? '?vm=' + process.env.VMQ : ''}`); await pg.waitForFunction(() => window.__ready, null, { timeout: 150000 });
   await pg.evaluate(() => { __da.start(0) }); await pg.waitForFunction(() => __da.G.state === 'play'); await pg.evaluate(() => { __da.manual(true); __da.toStop(Number(new URLSearchParams(location.search).get('s') || 0)); __da.P.inv = 999 });
   const aim = (fx, fy) => pg.evaluate(([fx, fy]) => { __da.AIM.x = innerWidth * fx; __da.AIM.y = innerHeight * fy }, [fx, fy]);
   for (const [n, fx, fy] of [['c', 0.5, 0.5], ['l', 0.04, 0.5], ['r', 0.96, 0.5], ['tl', 0.05, 0.06], ['br', 0.95, 0.94], ['bl', 0.05, 0.94], ['t', 0.5, 0.04]]) { await aim(fx, fy); await step(0.8); await shot('aim_' + n);
     /* 0.3.0: how far the bore points off the aim line: angle between the barrel (eject port to muzzle) and the line from the muzzle to the aim point 14 m out */
-    console.log('bore', n, await pg.evaluate(async () => { const T = await import('three'), { VMG, cam, AIM } = __da, v = VMG.pistol, m = new T.Vector3(), e = new T.Vector3();
+    console.log('bore', n, await pg.evaluate(async () => { const T = await import('three'), { VMG, cam, AIM } = __da, v = VMG.pistol, m = new T.Vector3(), e = new T.Vector3(); if (!v) return 'new viewmodel';
       v.tip.getWorldPosition(m); v.eject.getWorldPosition(e); const bore = m.clone().sub(e).normalize(); const rc = new T.Raycaster(); rc.setFromCamera(new T.Vector2(AIM.x / innerWidth * 2 - 1, -(AIM.y / innerHeight) * 2 + 1), cam);
       const tgt = rc.ray.origin.clone().addScaledVector(rc.ray.direction, 14), want = tgt.sub(m).normalize(); return 'off ' + T.MathUtils.radToDeg(bore.angleTo(want)).toFixed(1) + ' deg, rest fix ' + (__da.VIEW.boreFix || 0).toFixed(1) + ' deg' })) }
   await aim(0.5, 0.45); await step(0.6);

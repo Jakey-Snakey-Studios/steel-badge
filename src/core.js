@@ -20,7 +20,7 @@ export const ARENA = 40;
 
 // ---------- renderer ----------
 /* 0.4.0 arcade look: the 3D view draws at 384 lines (a mid-90s arcade board's height) and is blown up with hard pixels; ?lines=0 for full res */
-export const LINES = Q.has('lines') ? +Q.get('lines') : 384;
+export const LINES = Q.has('lines') ? +Q.get('lines') : 0;   /* 0.4.1: off by default (the user called the 384-line look garbage) */
 export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH && !LINES, powerPreference: 'high-performance' });
 export let PR = LINES ? LINES / innerHeight : (+Q.get('pr') || Math.min(devicePixelRatio, 1.25)); // one sharpness rule for every device
 if (LINES) $('c').style.imageRendering = 'pixelated';
@@ -33,7 +33,8 @@ R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; // one shadow
 export const S = new THREE.Scene();
 S.background = new THREE.Color(0x070b12); S.fog = new THREE.FogExp2(0x070b12, 0.0065); // 0.30.0: darker night, lit by the street lights
 export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 200);
-export const draw = () => R.render(S, cam);
+export const POST = { f: null };   /* 0.4.1: a second pass after the world (the first-person viewmodel) */
+export const draw = () => { R.render(S, cam); if (POST.f) POST.f() };
 export function fitView() {
   if (LINES) { PR = LINES / innerHeight; R.setPixelRatio(PR) }
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;

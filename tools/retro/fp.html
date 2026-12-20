@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#556;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"../../lib/three.module.min.js","three/addons/":"../../lib/jsm/"}}</script></head>
+<body><script type="module">
+/* First-person viewmodel prep: ?src=..&tex=1024&clip=..&t=..&mode=probe|export. probe: measures the gun and renders the view from the origin (-Z ahead);
+   export: textures cut to ?tex px, result in window.__glb (base64) */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFExporter } from './lib/GLTFExporter.js';
+const P = new URLSearchParams(location.search), mode = P.get('mode') || 'probe';
+const g = await new GLTFLoader().loadAsync(P.get('src')); const root = g.scene;
+/* spec-gloss materials (KHR_materials_pbrSpecularGlossiness, dropped by three.js): diffuse -> colour map, plain roughness */
+{ const J = g.parser.json, mats = new Set(); root.traverse(o => { if (o.material) [].concat(o.material).forEach(m => mats.add(m)) });
+  for (const m of mats) { const as = g.parser.associations.get(m); const md = as && J.materials[as.materials]; const sg = md && md.extensions && md.extensions.KHR_materials_pbrSpecularGlossiness;
+    if (!sg) continue; if (sg.diffuseTexture) { const t = await g.parser.getDependency('texture', sg.diffuseTexture.index); t.colorSpace = THREE.SRGBColorSpace; m.map = t; m.color.setRGB(1, 1, 1) }
+    m.metalness = md.name === 'arms' ? 0 : 0.6; m.roughness = md.name === 'arms' ? 0.8 : 0.45; m.needsUpdate = true } }
+const info = { clips: g.animations.map(a => a.name + ':' + a.duration.toFixed(2)) };
+if (mode === 'export') {
+  const lim = +(P.get('tex') || 1024), done = new Set();
+  root.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) { const t = m[k]; if (!t || done.has(t)) continue; done.add(t);
+    if (k !== 'map' && k !== 'normalMap') { m[k] = null; continue }   /* keep colour and normal maps only */
+    const im = t.image, sc = Math.min(1, lim / Math.max(im.width, im.height)); if (sc < 1) { const cv = document.createElement('canvas'); cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); t.image = cv } } });
+  const glb = await new GLTFExporter().parseAsync(root, { binary: true, animations: g.animations });
+  let s = ''; const u8 = new Uint8Array(glb); for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  window.__glb = btoa(s); window.__info = info; window.__ready = true;
+} else {
+  const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+  const s = new THREE.Scene(); s.background = new THREE.Color(0x556070); s.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2)); const d = new THREE.DirectionalLight(0xffffff, 2); d.position.set(1, 2, 1); s.add(d); s.add(root);
+  const mx = new THREE.AnimationMixer(root); const c = g.animations.find(a => a.name.includes(P.get('clip') || 'Idle')) || g.animations[0]; mx.clipAction(c).play(); mx.update(+(P.get('t') || 0.3));
+  root.updateMatrixWorld(true);
+  const bb = (re) => { const b = new THREE.Box3(); root.traverse(o => { if (o.isMesh && re.test(o.name + ' ' + (o.material && o.material.name))) b.expandByObject(o, true) }); return b };
+  const arms = bb(/arms/), gun = bb(/Material$|Object_(8|9)|frame/); info.arms = [arms.min.toArray(), arms.max.toArray()].map(v => v.map(x => +x.toFixed(3))); info.gun = [gun.min.toArray(), gun.max.toArray()].map(v => v.map(x => +x.toFixed(3)));
+  const cam = new THREE.PerspectiveCamera(+(P.get('fov') || 60), innerWidth / innerHeight, 0.01, 100); const cp = JSON.parse(P.get('cam') || '[0,0,0,0,0,-1]'); cam.position.set(cp[0], cp[1], cp[2]); cam.lookAt(cp[3], cp[4], cp[5]);
+  r.render(s, cam); window.__info = info; window.__ready = true;
+}
+</script></body></html>
