@@ -3,7 +3,7 @@
 // the cursor (mouse, light gun, touch or pad) is the aim. Crooks step out of cover, a lock-on ring closes before each
 // one fires, hits land where they strike (crooks.js). This file is the rail, the cop's pistol and the arcade layer.
 // Built on the studio's light-gun engine (core, world, fx, audio, cast); the level is harbor.js, the episode levels.js.
-import { THREE, $, S, R, cam, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes } from './core.js';
+import { THREE, $, S, R, cam, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, TOUCH, SHADOW } from './core.js';
 import { loadSfx, snd, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight } from './fx.js';
 import { LEVELS } from './levels.js';
@@ -11,8 +11,10 @@ import { W, LV, useLevel, lights, rayCover, stepWorld } from './world.js';
 import { play } from './cast.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks } from './crooks.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 export const CHANGES = [
+  ['0.2.0 PC First', 'Built for the PC: a desktop browser now gets the high graphics tier (full screen sharpness, 4096 sun shadows redrawn every frame, sharper textures at an angle), including touchscreen laptops',
+    'Steady 60 fps cap on high-refresh screens', 'Enter or Space starts from the title, continues and skips the tally; R reloads, Esc or P pauses', 'The HUD and menus scale up at 2560x1440', 'Phones and tablets keep their touch tier'],
   ['0.1.0 Harbor Run', 'Episode 1: Harbor Run. Detectives Mara Vance and Theo Ruiz of the Port Halcyon Task Force break up a Black Meridian gun deal at the docks: the gate, the container stacks, the loading bay, the warehouse, the pier and the cargo ship',
     'Six stops on the rail. Crooks step out of doors and gaps, pop up from behind containers and crates, and take aim from the stacks, the catwalk and the ship\'s deck',
     'A lock-on ring closes on every crook about to fire, green to yellow to red. Hit him first and the shot is broken',
@@ -66,6 +68,9 @@ addEventListener('auxclick', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (e.repeat) return; const k = e.key.toLowerCase();
   if (k === 'escape' || k === 'p') { if (G.state === 'play') G.paused ? resume() : pause(); return }
+  /* 0.2.0 PC first: Enter or Space starts from the title, continues, and moves on from the tally */
+  if ((k === 'enter' || k === ' ') && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('button'))) { if (G.state === 'title' && $('bPlay').style.display !== 'none' && !$('changes').classList.contains('on')) { e.preventDefault(); unlock(); start(0); return }
+    if (G.state === 'cont') { e.preventDefault(); doContinue(); return } if (G.state === 'tally') { e.preventDefault(); nextLevel(); return } }
   if (G.state !== 'play' || G.paused) return;
   if (k === 'r') startReload();
 });
@@ -157,7 +162,7 @@ function fpGroup(scene, grip = 0.3, roll = 0) {
 function buildVM() {
   S.add(cam); cam.add(VM); VM.add(VMH); VMH.rotation.order = 'YXZ'; VMH.rotation.y = Math.PI / 2;  /* the gun is built barrel-along +X; this turns it to face -Z */
   if (FPG.pistol) { const o = fpGroup(FPG.pistol, 0.22), g = o.g; g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = 5; m.material = m.material.clone(); Object.assign(m.material, { flatShading: true, transparent: false, opacity: 1, alphaTest: 0 }); m.material.needsUpdate = true } });
-    const b = new THREE.Box3().setFromObject(g), L = b.max.x - b.min.x; if (L > 0) g.scale.multiplyScalar(0.2 / L); g.rotation.y = Math.PI;   /* fpGroup reads this model's grip end as the muzzle: turn it barrel-forward (checked on screen) */
+    const b = new THREE.Box3().setFromObject(g), L = b.max.x - b.min.x; if (L > 0) g.scale.multiplyScalar(0.2 / L); g.rotation.set(Math.PI, Math.PI, 0);   /* 0.1.1: turned barrel-forward AND rolled upright (0.1.0 showed it upside down). fpGroup reads this model's grip end as the muzzle: turn it barrel-forward (checked on screen) */
     VMH.add(g); VMG.pistol = { g, tip: o.tip } }
   vmFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLASHT, color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false }));
   vmFlash.renderOrder = 9; vmFlash.visible = false; vmFlash.userData.t = 0; VM.add(vmFlash);
@@ -374,7 +379,7 @@ function toTitle() { G.state = 'title'; G.paused = false; clearCrooks(); clearFX
 function dayLook() {
   const L = LV.all[LV.cur], m = L && L.mood; if (!m || !m.day) return;
   if (W.hemi) { W.hemi.color.setHex(0xbcd6f2); W.hemi.groundColor.setHex(0x8a7b62) }
-  if (W.moon) { W.moon.color.setHex(0xfff0d6); const sc = W.moon.shadow.camera; Object.assign(sc, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 }); sc.updateProjectionMatrix(); W.moon.shadow.mapSize.setScalar(2048); if (W.moon.shadow.map) { W.moon.shadow.map.dispose(); W.moon.shadow.map = null } }
+  if (W.moon) { W.moon.color.setHex(0xfff0d6); const sc = W.moon.shadow.camera; Object.assign(sc, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 }); sc.updateProjectionMatrix(); W.moon.shadow.mapSize.setScalar(SHADOW); if (W.moon.shadow.map) { W.moon.shadow.map.dispose(); W.moon.shadow.map = null } }
   if (W.torch) { W.torch.visible = false; W.torch.intensity = 0 } if (W.heroL) W.heroL.intensity = 0;
   S.background = new THREE.Color(m.fog); S.fog = new THREE.Fog(m.fog, 34, 120); R.toneMappingExposure = 1.05;
 }
@@ -443,12 +448,14 @@ function tick(rdt, doDraw = true) {
   stepWorld(sdt, VIEW.x + VIEW.tx * 10, VIEW.z + VIEW.tz * 10); stepFX(sdt);
   if (G.state === 'play') stepAmbience(sdt, W.fires, [-999, -999]);
   stepXH(rdt); stepLocks();
-  if (doDraw) { if (CLOCK.f & 1 || !R.shadowMap.enabled) R.shadowMap.needsUpdate = true; draw() }
+  if (doDraw) { if (!TOUCH || CLOCK.f & 1 || !R.shadowMap.enabled) R.shadowMap.needsUpdate = true; draw() }  /* 0.2.0: the PC redraws the sun's shadows every frame; touch every other frame */
 }
 /* the title screen: a slow look in through the dock gate */
 function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 3 + Math.sin(t) * 1.2; VIEW.z = 44; VIEW.tx = 0; VIEW.tz = -1;
   cam.position.set(VIEW.x, EYE + 0.6, VIEW.z); cam.lookAt(Math.sin(t * 0.7) * 5, 2, 18); cam.updateMatrixWorld(); CAM.x = VIEW.x; CAM.z = VIEW.z; VM.visible = false }
-function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const raw = (now - last) / 1000; last = now; stepPad(raw); if (G.paused) return;
+/* 0.2.0 PC first: a 60 fps cap (high-refresh laptop screens otherwise run the game at 120-165 fps) */
+let nextF = 0;
+function frame(now) { requestAnimationFrame(frame); if (G.manual) return; if (now < nextF - 1) return; nextF = Math.max(nextF + 1000 / 60, now - 1000 / 60); const raw = (now - last) / 1000; last = now; stepPad(raw); if (G.paused) return;
   const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 30) - 0.01))), st = Math.min(raw, 4 / 30) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
   if (G.state === 'play') { VM.visible = !SET.lg && !P.dead; perfT += raw; perfN++; if (perfT > 3) { if (perfT / perfN > 1 / 45) lowerRes(); perfT = perfN = 0 } } }
 
@@ -487,7 +494,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
   $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; $('lvRow').style.display = 'flex';
   G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
   if (SHOWCASE) start();
-})().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup \u00b7 Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
+})().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup \u00b7 ' + (TOUCH ? 'Tap' : 'Click') + ' To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 
 // ---------- test hook ----------
 window.__da = { G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, get ROUTE() { return ROUTE }, get STOPS() { return STOPS }, LEVELS, LV, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, startReload, spawnCrook, crookRay, hitCrook, startStop, seen,

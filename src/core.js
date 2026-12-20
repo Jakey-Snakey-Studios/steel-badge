@@ -8,7 +8,11 @@ export { THREE };
 export const $ = id => document.getElementById(id);
 // ?tier=touch|phone|desktop forces a device tier (testing the iPad budget on a laptop); ?pr= forces the pixel ratio
 const Q = new URLSearchParams(location.search), TIER = Q.get('tier');
-export const TOUCH = TIER ? TIER !== 'desktop' : matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+/* 0.2.0 PC first: the touch tier is phones and tablets only. A touchscreen laptop (a fine primary pointer plus touch events) is a PC
+   and gets the desktop high tier; iPads that report a Mac platform still count as touch. */
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const TOUCH = TIER ? TIER !== 'desktop' : IOS || matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && !matchMedia('(any-pointer:fine)').matches);
+export const DESKTOP = !TOUCH;
 export const PHONE = TIER ? TIER === 'phone' : TOUCH && Math.min(screen.width, screen.height) <= 500;
 export const SHOWCASE = /showcase/.test(location.hash);
 document.documentElement.classList.toggle('touch', TOUCH);
@@ -20,8 +24,10 @@ export const ARENA = 40;
 
 // ---------- renderer ----------
 export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH, powerPreference: 'high-performance' });
-export let PR = +Q.get('pr') || Math.min(devicePixelRatio, 1.25); // one sharpness rule for every device
+/* 0.2.0: the PC renders at the screen's full pixel ratio (up to 2); the touch tier keeps its 1.25 cap */
+export let PR = +Q.get('pr') || Math.min(devicePixelRatio, TOUCH ? 1.25 : 2);
 const PR_MIN = TOUCH ? 0.85 : 1.0;
+export const SHADOW = TOUCH ? 2048 : 4096; /* sun shadow map size per tier */
 R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
 // One light stack on every device (Dead Man's Hand recipe): AgX tone mapping, exponential fog, PMREM environment,
 // a warm sodium key and a cold blue hemisphere fill. No desktop-only post look.
@@ -69,7 +75,7 @@ export const opt = (p, keepN) => load(p, keepN).catch(e => { console.warn('optio
 export function tex(n, rep = [1, 1], srgb = false) {
   LOAD.req++;
   const t = TL.load('assets/tex/' + (TOUCH ? 's/' : '') + n + '.webp', () => { LOAD.done++; prog() }, undefined, () => { LOAD.done++; prog() });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = TOUCH ? 2 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = TOUCH ? 2 : Math.min(16, R.capabilities.getMaxAnisotropy()); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 export function fxTex(p) { const t = TL.load(p); t.colorSpace = THREE.SRGBColorSpace; return t }
 export const PBR = (n, rep, o = {}) => new THREE.MeshStandardMaterial({ map: tex(n + '_c', rep, true), normalMap: null /* no normal maps on any device: they don't read from this camera and cost fill rate */, roughness: o.rough ?? 0.9, metalness: o.metal ?? 0, color: o.col ?? 0xffffff });
