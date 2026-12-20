@@ -19,8 +19,11 @@ export const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 export const ARENA = 40;
 
 // ---------- renderer ----------
-export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH, powerPreference: 'high-performance' });
-export let PR = +Q.get('pr') || Math.min(devicePixelRatio, 1.25); // one sharpness rule for every device
+/* 0.4.0 arcade look: the 3D view draws at 384 lines (a mid-90s arcade board's height) and is blown up with hard pixels; ?lines=0 for full res */
+export const LINES = Q.has('lines') ? +Q.get('lines') : 384;
+export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH && !LINES, powerPreference: 'high-performance' });
+export let PR = LINES ? LINES / innerHeight : (+Q.get('pr') || Math.min(devicePixelRatio, 1.25)); // one sharpness rule for every device
+if (LINES) $('c').style.imageRendering = 'pixelated';
 const PR_MIN = TOUCH ? 0.85 : 1.0;
 R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
 // One light stack on every device (Dead Man's Hand recipe): AgX tone mapping, exponential fog, PMREM environment,
@@ -32,6 +35,7 @@ S.background = new THREE.Color(0x070b12); S.fog = new THREE.FogExp2(0x070b12, 0.
 export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 200);
 export const draw = () => R.render(S, cam);
 export function fitView() {
+  if (LINES) { PR = LINES / innerHeight; R.setPixelRatio(PR) }
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
   // keep about 34 m of street across the short axis whatever the screen shape
   cam.fov = clamp(27 * (1.5 / Math.max(1.2, cam.aspect)) ** 0.35, 22, 33); // 0.22.0: higher and narrower (less lean on tall props)
@@ -39,7 +43,7 @@ export function fitView() {
 }
 addEventListener('resize', fitView); fitView();
 // last resort only: the cost is cut elsewhere first, and it never drops below a sharp floor
-export function lowerRes() { if (PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR) } }
+export function lowerRes() { if (!LINES && PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR) } }
 
 // ---------- game clock timers (never setTimeout for gameplay) ----------
 export const CLOCK = { t: 0 };
@@ -103,4 +107,15 @@ export function stepCam(dt, px, pz, ax, az) {
   const x = clamp(CAM.x, -ARENA + 8, ARENA - 8) + CAM.kx + sx, z = clamp(CAM.z, -ARENA + 4, ARENA - 6) + CAM.kz + sz;
   const zk = 1 - CAM.zoom * 0.22; cam.position.set(x, CAM.h * zk, z + CAM.back * zk); cam.lookAt(x, 0.6 * CAM.zoom, z - 1.2);
   cam.rotation.z += s * 0.02 * Math.sin(t * 2.3);
+}
+
+/* 0.4.0 retro pass: cut every texture under root down to arcade size (tiling 256 px, atlases and signs 512 px) with hard-pixel magnification */
+const RETRO_DONE = new WeakSet();
+export function retroTextures(root, { tile = 256, atlas = 512 } = {}) {
+  if (!LINES) return; const KEYS = ['map', 'emissiveMap'];
+  root.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k of KEYS) { const t = m[k]; if (!t || RETRO_DONE.has(t)) continue; RETRO_DONE.add(t);
+    const im = t.image; if (!im || !im.width) continue; const lim = t.wrapS === THREE.RepeatWrapping ? tile : atlas, sc = Math.min(1, lim / Math.max(im.width, im.height));
+    if (sc < 1) { const cv = document.createElement('canvas'); cv.width = Math.max(4, Math.round(im.width * sc)); cv.height = Math.max(4, Math.round(im.height * sc));
+      const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, cv.width, cv.height); t.image = cv }
+    t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 1; t.needsUpdate = true } });
 }

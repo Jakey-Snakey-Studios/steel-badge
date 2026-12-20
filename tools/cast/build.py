@@ -12,6 +12,8 @@ argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 for a_ in argv:
     if a_.startswith('--out='): OUTD = a_[6:]
 KEEPRES = '--keepres' in argv
+ARCADE = '--arcade' in argv   # 0.4.0: Mixamo people cut to an arcade budget (tris from CHARS, textures 256 px)
+MXRAW = r"C:\Users\jayda\Downloads\Game Assets\Mixamo\Steel Badge\raw"
 ONLY = set(argv[0].split(',')) if argv and argv[0] != 'all' else None
 RENDER = '--norender' not in argv
 CLIPONLY = None
@@ -206,6 +208,8 @@ CHARS = {
     'civ_f1': ('bizf', r'.', 6500),
     'civ_f2': ('civf_b', r'.', 6500),
 }
+if ARCADE:
+    CHARS = {('mx_' + f[:-4].replace('_nonPBR', '').lower()): (f, r'.', 2600) for f in sorted(os.listdir(MXRAW)) if f.endswith('.fbx')}
 
 def pick_armature(objs, rx):
     best, bs = None, -1
@@ -422,9 +426,13 @@ def auto_rig(objs, rx):
 
 def build_char(key, blend, rx, budget, clips):
     clear_scene()
-    with bpy.data.libraries.load(os.path.join(SRC, blend + '.blend')) as (s, d): d.objects = s.objects
-    for o in d.objects: bpy.context.scene.collection.objects.link(o)
-    objs = list(d.objects)
+    if blend.endswith('.fbx'):
+        before = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=os.path.join(MXRAW, blend), use_anim=False)
+        objs = [o for o in bpy.data.objects if o not in before]
+    else:
+        with bpy.data.libraries.load(os.path.join(SRC, blend + '.blend')) as (s, d): d.objects = s.objects
+        for o in d.objects: bpy.context.scene.collection.objects.link(o)
+        objs = list(d.objects)
     if AUTO.get(key):
         A, _m, objs = auto_rig(objs, rx)
     else: A = pick_armature(objs, rx)
@@ -574,7 +582,7 @@ def build_char(key, blend, rx, budget, clips):
         if m.node_tree:
             for n in m.node_tree.nodes:
                 if n.type == 'TEX_IMAGE' and n.image and n.image.size[0] > 0 and n.image.name not in seen:
-                    seen.add(n.image.name); lim = 512 if cls in ('hair', 'eyes') else (2048 if KEEPRES else 1024)
+                    seen.add(n.image.name); lim = 256 if ARCADE else (512 if cls in ('hair', 'eyes') else (2048 if KEEPRES else 1024))
                     w, hh = n.image.size; TEXLOG.setdefault(key, []).append('%s:%s %dx%d->%d' % (cls, n.image.name[:18], w, hh, min(lim, max(w, hh))))
                     if max(w, hh) > lim: n.image.scale(max(1, int(w * lim / max(w, hh))), max(1, int(hh * lim / max(w, hh))))
                 if n.type == 'BSDF_PRINCIPLED':

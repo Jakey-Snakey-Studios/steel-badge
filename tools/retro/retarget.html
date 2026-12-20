@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"../../lib/three.module.min.js","three/addons/":"../../lib/jsm/"}}</script></head>
+<body><script type="module">
+/* Retarget the cast's clips (source GLB, full Mixamo-style rig) onto a PSX People rig (Hips, Spine, Head, arms, legs),
+   add the HeadTop and Gun bones the crook code needs, and export a binary GLB. ?src=..&tgt=.. ; result in window.__glb (base64) */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFExporter } from './lib/GLTFExporter.js';
+const P = new URLSearchParams(location.search), L = new GLTFLoader();
+const [S, T] = await Promise.all([L.loadAsync(P.get('src')), L.loadAsync(P.get('tgt'))]);
+const V = THREE.Vector3, Q = THREE.Quaternion;
+const bones = (root) => { const m = {}; root.traverse(o => { if (o.isBone) m[o.name] = o }); return m };
+const sb = bones(S.scene), tb = bones(T.scene);
+S.scene.updateMatrixWorld(true); T.scene.updateMatrixWorld(true);
+const wq = b => b.getWorldQuaternion(new Q()), wp = b => b.getWorldPosition(new V());
+const MAP = { Hips: 'Hips', Spine: 'Spine2', Head: 'Head', LeftArm: 'LeftArm', LeftForeArm: 'LeftForeArm', LeftHand: 'LeftHand', RightArm: 'RightArm', RightForeArm: 'RightForeArm', RightHand: 'RightHand',
+  LeftUpLeg: 'LeftUpLeg', LeftLeg: 'LeftLeg', LeftFoot: 'LeftFoot', RightUpLeg: 'RightUpLeg', RightLeg: 'RightLeg', RightFoot: 'RightFoot' };
+/* direction pairs used to line up the two rest poses (A-pose vs T-pose): [target from,to], [source from,to] */
+const DIR = { LeftArm: [['LeftArm', 'LeftForeArm'], ['LeftArm', 'LeftForeArm']], LeftForeArm: [['LeftForeArm', 'LeftHand'], ['LeftForeArm', 'LeftHand']],
+  RightArm: [['RightArm', 'RightForeArm'], ['RightArm', 'RightForeArm']], RightForeArm: [['RightForeArm', 'RightHand'], ['RightForeArm', 'RightHand']],
+  LeftUpLeg: [['LeftUpLeg', 'LeftLeg'], ['LeftUpLeg', 'LeftLeg']], LeftLeg: [['LeftLeg', 'LeftFoot'], ['LeftLeg', 'LeftFoot']],
+  RightUpLeg: [['RightUpLeg', 'RightLeg'], ['RightUpLeg', 'RightLeg']], RightLeg: [['RightLeg', 'RightFoot'], ['RightLeg', 'RightFoot']],
+  Spine: [['Spine', 'Head'], ['Spine2', 'Head']] };
+DIR.LeftHand = DIR.LeftForeArm; DIR.RightHand = DIR.RightForeArm; DIR.LeftFoot = DIR.LeftLeg; DIR.RightFoot = DIR.RightLeg;
+const C = {}, Ci = {}, tRest = {}, sRest = {};
+for (const n in MAP) { const s = sb[MAP[n]], t = tb[n]; if (!s || !t) throw new Error('missing ' + n);
+  tRest[n] = wq(t); sRest[n] = wq(s); C[n] = new Q();
+  const d = DIR[n]; if (d) { const dt = wp(tb[d[0][1]]).sub(wp(tb[d[0][0]])).normalize(), ds = wp(sb[d[1][1]]).sub(wp(sb[d[1][0]])).normalize(); C[n].setFromUnitVectors(ds, dt) }
+  Ci[n] = C[n].clone().invert() }
+const hipT0 = wp(tb.Hips), hipS0 = wp(sb.Hips), ratio = hipT0.y / Math.max(1e-4, hipS0.y);
+/* the order to solve: parents first */
+const order = []; T.scene.traverse(o => { if (o.isBone && MAP[o.name]) order.push(o.name) });
+/* new bones: HeadTop above the head, Gun in the right palm (copied from the source's socket, lined up the same way as the hand) */
+const skin = []; T.scene.traverse(o => { if (o.isSkinnedMesh) skin.push(o) });
+const box = new THREE.Box3().setFromObject(T.scene);
+function addBone(name, parent, wpos, wquat) { const b = new THREE.Bone(); b.name = name; parent.add(b); parent.updateMatrixWorld(true);
+  const pinv = parent.matrixWorld.clone().invert(); const m = new THREE.Matrix4().compose(wpos, wquat, new V(1, 1, 1)).premultiply(pinv);
+  const sc = new V(); m.decompose(b.position, b.quaternion, sc); b.updateMatrixWorld(true);
+  for (const s of skin) { s.skeleton.bones.push(b); s.skeleton.boneInverses.push(b.matrixWorld.clone().invert()) } tb[name] = b; return b }
+{ const h = wp(tb.Head); addBone('HeadTop', tb.Head, new V(h.x, box.max.y, h.z), wq(tb.Head)) }
+if (sb.Gun) { const hs = wp(sb.RightHand), gs = wp(sb.Gun), off = gs.sub(hs).multiplyScalar(ratio).applyQuaternion(C.RightHand);
+  addBone('Gun', tb.RightHand, wp(tb.RightHand).add(off), C.RightHand.clone().multiply(wq(sb.Gun))) }
+/* sample every source clip at 30 fps */
+const mx = new THREE.AnimationMixer(S.scene), out = [], FPS = 30;
+for (const clip of S.animations) {
+  const name = clip.name.split('|').pop(); mx.stopAllAction(); const a = mx.clipAction(clip); a.play();
+  const n = Math.max(2, Math.round(clip.duration * FPS) + 1), times = [], rot = {}, hip = [];
+  for (const b of order) rot[b] = [];
+  for (let i = 0; i < n; i++) { const t = Math.min(clip.duration, i / FPS); times.push(t); mx.setTime(t); S.scene.updateMatrixWorld(true);
+    for (const b of order) { const D = wq(sb[MAP[b]]).multiply(sRest[b].clone().invert()); const want = D.multiply(Ci[b]).multiply(tRest[b]);
+      const tbn = tb[b]; const pq = tbn.parent.getWorldQuaternion(new Q()).invert(); tbn.quaternion.copy(pq.multiply(want)); tbn.updateMatrixWorld(true);
+      rot[b].push(...tbn.quaternion.toArray()) }
+    const dp = wp(sb.Hips).sub(hipS0).multiplyScalar(ratio); const w = hipT0.clone().add(dp); const lp = tb.Hips.parent.worldToLocal(w.clone()); tb.Hips.position.copy(lp); tb.Hips.updateMatrixWorld(true); hip.push(lp.x, lp.y, lp.z) }
+  a.stop();
+  const tracks = order.map(b => new THREE.QuaternionKeyframeTrack(b + '.quaternion', times, rot[b]));
+  tracks.push(new THREE.VectorKeyframeTrack('Hips.position', times, hip));
+  out.push(new THREE.AnimationClip(name, clip.duration, tracks)) }
+/* back to rest before export */
+for (const b of order) { tb[b].quaternion.copy(tb[b].parent.getWorldQuaternion(new Q()).invert().multiply(tRest[b])) }
+T.scene.updateMatrixWorld(true);
+const glb = await new GLTFExporter().parseAsync(T.scene, { binary: true, animations: out });
+let s = ''; const u8 = new Uint8Array(glb); for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+window.__glb = btoa(s); window.__info = { clips: out.length, ratio, bones: Object.keys(tb).length }; window.__ready = true;
+</script></body></html>

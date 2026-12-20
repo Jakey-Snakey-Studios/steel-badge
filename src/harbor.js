@@ -5,7 +5,7 @@
 // 0.2.0 rebuild: every surface is texture-mapped (assets/harbor/tex, built by tools/harbor_tex.py from CC0 photo
 // maps plus our own painted signage); props are CC0 Poly Haven models (assets/harbor/props). No two faces share a
 // plane: markings sit 2-3 cm proud with polygon offset, panels and boards stand proud of the walls they hang on.
-import { THREE, S, cam, opt } from './core.js';
+import { THREE, S, cam, opt, retroTextures } from './core.js';
 import { W, addBox, levelBuild, regLevel, bake } from './world.js';
 
 const V3 = THREE.Vector3;
@@ -394,7 +394,7 @@ export async function buildHarbor() {
     addBox(0, -150, 200, 5, 0, 9); addBox(0, 75, 200, 5, 0, 9); addBox(-150, 0, 5, 200, 0, 9); addBox(150, 0, 5, 200, 0, 9);
     return ROOT;
   });
-  bake(out, 60); out.visible = false; S.add(out);
+  retroTextures(out); bake(out, 60); out.visible = false; S.add(out);
   /* hard afternoon sun from the south-west, a bright sky fill, a pale sea haze matched to the sky's horizon */
   regLevel('harbor', out, st, { hemi: 1.15, moon: 2.7, fog: 0xc0d4e2, lamp: { I: 0, R: 1, col: [1, 1, 1] }, day: true });
   return out;

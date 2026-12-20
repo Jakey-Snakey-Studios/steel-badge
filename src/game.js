@@ -12,8 +12,10 @@ import { W, LV, useLevel, lights, rayCover3, stepWorld } from './world.js';
 import { play } from './cast.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks } from './crooks.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 export const CHANGES = [
+  ['0.4.0 Arcade', 'A new cast: suited gunmen, dock thugs, SWAT-armoured guards, a hi-vis dock boss and five different hostages',
+    'The mid-90s arcade look: the scene draws at 384 lines with hard pixels and sharp low-resolution textures'],
   ['0.3.0 Sharper', 'Every hit now flashes the crook white for an instant and throws a small bright starburst where the round lands. Juggles still jolt and shove a falling body, with no launch into the air, and bodies stay about 3 seconds before they sink away',
     'Points pop up in a short list under your score instead of over the crooks',
     'No more red screen when you are shot: the glass cracks at the edge of the screen and you hear the hit',
@@ -526,7 +528,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
   /* 0.3.0 warm-up, behind the loading screen: every cast model (each template, the armoured guard and the boss), every effect, the doors
      open, and EVERY mesh drawn once with frustum culling off (textures reach the GPU on first draw, shaders compile on first use: either is
      a stall mid-fight), then the first shadow pass. Lights are made once at boot and never added or removed after */
-  const warm = [['thug', 'merc_a'], ['thug', 'merc_b'], ['thug', 'merc_c'], ['thug', 'merc_d'], ['suit', 'suit'], ['suit', 'mafia'], ['guard', 'merc_d'], ['civ', 'worker'], ['civ', 'civ_f1'], ['civ', 'civ_f2'], ['boss', 'merc_b']]
+  const warm = [['thug', 'thug_leonard'], ['thug', 'thug_david'], ['thug', 'thug_alex'], ['suit', 'suit_joe'], ['suit', 'suit_josh'], ['guard', 'guard_swat'], ['guard', 'guard_mask'], ['civ', 'civ_brian'], ['civ', 'civ_lewis'], ['civ', 'civ_roth'], ['civ', 'civ_kate'], ['civ', 'civ_megan'], ['boss', 'boss_pete']]
     .map(([k, tpl], i) => spawnCrook({ k, tpl, to: [-6 + i * 1.2, 30] }));
   for (const e of warm) { e.flashU.value = 0.5; if (e.armM) for (const m of e.armM) m.emissive.setScalar(0.5) }
   if (VMG.pistol) VMG.pistol.g.visible = true; vmFlash.visible = true; sparks(0, 1, 30, 4); burst(0, 1.4, 30, 0.5); for (const id in DOORS) openDoor(id); stepDoors(0.5);

@@ -1,5 +1,10 @@
 # Steel Badge Changelog
 
+## 0.4.0 Arcade (Dec 20, 2026)
+- New cast from Adobe Mixamo characters (13: Joe and Josh as syndicate suits; Leonard, David and Alex as thugs; Swat and Swat Guy as armoured guards; Pete as Brick Halloran, the dock boss; Brian, Lewis, Roth, Kate and Megan as hostages), built by tools/cast/build.py --arcade (about 2,600 triangles, 256 px textures, the same 29 retargeted clips, finger grips and HeadTop/Gun bones). The guards and the boss wear their own armour, so the code-built vest is skipped (ownArmour); their damage resistance is unchanged.
+- Arcade look: the 3D view renders at 384 lines and is scaled up with hard pixels (core.js LINES; ?lines=0 for full resolution). Every harbour texture is cut to 256 px (tiling) or 512 px (atlases and signs) with nearest-pixel magnification (core.js retroTextures).
+- Tools: tools/qa/look.mjs (a headless lookbook for any GLB row), tools/qa/retarget.mjs with tools/retro/retarget.html (clip retargeting onto a simpler rig in the browser), tools/retro/people_variants.py. A PS1 asset test (PSX People demo) was tried and rejected; its files moved to the Game Assets library.
+
 ## 0.3.0 Sharper (Dec 20, 2026)
 - Hit feel on top of the 0.2.0 impacts (bone springs, directional clips, shove, hit-stop, juggles and persistent bodies all kept): a 2-frame white body flash on every hit through a per-crook uniform (his materials are cloned per spawn on one shared program, so nothing compiles mid-fight), and an 8-spike starburst at the hit point for 80-130 ms. Juggle shoves stay on the ground (no vertical launch). Bodies lie 3 s after settling, then sink.
 - HUD: score popups stack under the score (no popups at the crook). The red damage flash and the red low-life vignette are gone: a hit cracks the glass at a screen edge with the recorded hit and a glass crack. Lock-on rings zoom in over 0.15 s, size to the crook, count down cyan to red, with closing diagonal spikes; tell times 1.25-1.6 s (were 0.95-1.6).

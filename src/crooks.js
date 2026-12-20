@@ -11,13 +11,15 @@ import { sparks, FX, muzzleLight, burst } from './fx.js';
 const V3 = THREE.Vector3;
 /* who is who: model variants, hits to drop, lock-on time (s; 0.3.0: all inside the genre's measured 1.2-1.7 s), score. armour halves torso damage. tint: clothing colour variants */
 export const DEF = {
-  thug:  { tpl: ['merc_a', 'merc_b', 'merc_c', 'merc_d'], hp: 3, tell: 1.6, score: 300, gun: 'pistol' },
-  suit:  { tpl: ['suit', 'mafia'], hp: 3, tell: 1.4, score: 500, gun: 'revolver' },
-  guard: { tpl: ['merc_b', 'merc_d'], hp: 5, tell: 1.25, score: 800, gun: 'pistol', armour: true },
-  civ:   { tpl: ['worker', 'civ_f1', 'civ_f2'], hp: 1, tell: 0, score: 0, civ: true },
-  boss:  { tpl: ['merc_b'], hp: 40, tell: 1.2, score: 20000, gun: 'revolver', armour: true, boss: true, h: 2.25 }
+  thug:  { tpl: ['thug_leonard', 'thug_david', 'thug_alex'], hp: 3, tell: 1.6, score: 300, gun: 'pistol' },
+  suit:  { tpl: ['suit_joe', 'suit_josh'], hp: 3, tell: 1.4, score: 500, gun: 'revolver' },
+  guard: { tpl: ['guard_swat', 'guard_mask'], ownArmour: true, hp: 5, tell: 1.25, score: 800, gun: 'pistol', armour: true },
+  civ:   { tpl: ['civ_brian', 'civ_lewis', 'civ_roth', 'civ_kate', 'civ_megan'], hp: 1, tell: 0, score: 0, civ: true },
+  boss:  { tpl: ['boss_pete'], ownArmour: true, hp: 40, tell: 1.2, score: 20000, gun: 'revolver', armour: true, boss: true, h: 2.25 }
 };
-const FILES = ['merc_a', 'merc_b', 'merc_c', 'merc_d', 'suit', 'mafia', 'worker', 'civ_f1', 'civ_f2'];
+/* 0.4.0: the arcade cast: Adobe Mixamo characters cut to ~2,600 tris and 256 px textures by tools/cast/build.py --arcade */
+const FILES = ['suit_joe', 'suit_josh', 'thug_leonard', 'thug_david', 'thug_alex', 'guard_swat', 'guard_mask', 'boss_pete', 'civ_brian', 'civ_lewis', 'civ_roth', 'civ_kate', 'civ_megan'];
+const PIXEL = sc => sc.traverse(o => { if (o.isMesh && o.material.map) { const t = o.material.map; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; t.anisotropy = 1; t.needsUpdate = true } });
 /* clothing tints, multiplied over the texture (the textures carry the detail; the tint keeps a crowd from repeating) */
 const TINT = {
   thug:  [[1, 1, 1], [0.86, 0.9, 1.0], [1.04, 0.95, 0.84], [0.88, 0.96, 0.86], [0.78, 0.78, 0.8]],
@@ -39,7 +41,7 @@ let HOOK = {}; export const crookHooks = h => HOOK = h;
 const GUNM = {};
 
 export async function loadCrooks() {
-  await Promise.all(FILES.map(k => template(k, 'assets/cast/' + k + '.glb', 1.8, { rim: [0.1, 0.1, 0.12] })));
+  await Promise.all(FILES.map(k => template(k, 'assets/cast/mx/' + k + '.glb', 1.8, { rim: [0.1, 0.1, 0.12], prepare: PIXEL })));
   const [p, r] = await Promise.all([opt('assets/people/pistol_1.glb'), opt('assets/people/revolver_1.glb')]);
   GUNM.pistol = p && p.scene; GUNM.revolver = r && r.scene;
   for (const g of Object.values(GUNM)) if (g) g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.material.flatShading = true; m.material.transparent = false; m.material.opacity = 1; m.material.alphaTest = 0; m.material.needsUpdate = true } });
@@ -86,18 +88,21 @@ export function spawnCrook(a) {
   const D = DEF[a.k], key = a.tpl || D.tpl[(Math.random() * D.tpl.length) | 0], c = rig(TPL[key]), flashU = { value: 0 };
   tint(c, a.k, flashU);
   c.bn = {}; c.m.traverse(o => { if (o.isBone) c.bn[o.name] = o }); c.m.updateMatrixWorld(true);
+  /* the retro rig has one torso bone and no neck: chest and gut both ride the Spine, the neck is the head's base */
+  if (!c.bn.Spine2 && c.bn.Spine) { c.bn.Spine1 = c.bn.Spine2 = c.bn.Spine; if (!c.bn.Neck) c.bn.Neck = c.bn.Head }
+  const named = re => c.bn[re.source.replace(/[\^$]/g, '')];
   /* hit zones: a marker at the middle of each zone's bone, so the ray, the rings and the aim assist all aim at flesh */
   c.zb = {}; c.zbone = {};
-  for (const [n, re, cre] of ZONES) { const b = Object.values(c.bn).find(o => re.test(o.name)); if (!b) continue; c.zbone[n] = b;
+  for (const [n, re, cre] of ZONES) { const b = named(re); if (!b) continue; c.zbone[n] = b;
     const mk = new THREE.Object3D(); b.add(mk);
-    const ch = cre && Object.values(c.bn).find(o => cre.test(o.name)); if (ch) { ch.getWorldPosition(_c); mk.position.copy(b.worldToLocal(_c)).multiplyScalar(0.5) }
+    const ch = cre && named(cre); if (ch === b) { const h = c.bn.Head; if (h) { h.getWorldPosition(_c); mk.position.copy(b.worldToLocal(_c)).multiplyScalar(n === 'gut' ? 0.2 : 0.55) } } else if (ch) { ch.getWorldPosition(_c); mk.position.copy(b.worldToLocal(_c)).multiplyScalar(0.5) }
     c.zb[n] = mk }
   c.spine = c.zb.chest; c.neck = c.bn.Neck; c.hips = c.bn.Hips; c.hips0 = c.hips ? c.hips.position.clone() : null;
   const from = a.from || a.to, e = { a, D, c, k: a.k, x: from[0], z: from[1], y: a.y || 0, hp: D.hp, max: D.hp, alive: true, state: a.pop ? 'pop' : 'enter', t: 0,
     aimT: 0, aw: 0, flashU, flashF: 0, cool: rnd(0.2, 0.7), shots: 0, gun: null, kicks: [], kb: new V3(), fall: null, juggle: 0, face: 0, lift: a.pop ? -0.95 : 0, dead: 0 };
   if (!D.civ && D.gun) e.gun = arm(c, D.gun);
   if (D.h) c.root.scale.setScalar(D.h / 1.8);
-  if (D.armour) armourUp(e);
+  if (D.armour && !D.ownArmour) armourUp(e);   /* 0.4.0: the SWAT models and the boss wear their own armour */
   c.root.position.set(e.x, e.y + e.lift, e.z); S.add(c.root);
   /* a door act: the door swings open first, he steps through 0.35 s later (hidden in the dark doorway until then) */
   if (a.door) { e.state = 'wait'; c.root.visible = false; HOOK.onDoor && HOOK.onDoor(a.door) }

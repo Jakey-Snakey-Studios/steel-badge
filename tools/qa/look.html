@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block;image-rendering:pixelated}</style>
+<script type="importmap">{"imports":{"three":"../../lib/three.module.min.js","three/addons/":"../../lib/jsm/"}}</script></head>
+<body><script type="module">
+/* Steel Badge lookbook: renders a row of GLBs. URL: ?items=[[path,x,z,rotY,clip],...]&res=480&cam=[x,y,z,tx,ty,tz] */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const P = new URLSearchParams(location.search);
+const items = P.get('src') ? await (await fetch(P.get('src'))).json() : JSON.parse(P.get('items') || '[]'), res = +(P.get('res') || 0), cam = JSON.parse(P.get('cam') || '[0,1.6,6,0,1,0]');
+const W = innerWidth, H = innerHeight;
+const r = new THREE.WebGLRenderer({ antialias: !res }); r.setSize(W, H, false); r.setPixelRatio(1);
+if (res) { r.setSize(Math.round(res * W / H), res, false); r.domElement.style.width = W + 'px'; r.domElement.style.height = H + 'px'; }
+r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(P.get('bg') || '#7d93ad');
+s.add(new THREE.HemisphereLight(0xdfe8ff, 0x50483e, 1.6)); const sun = new THREE.DirectionalLight(0xfff2dd, 2.2); sun.position.set(4, 8, 6); s.add(sun);
+const g = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: 0x55585c })); g.rotation.x = -Math.PI / 2; s.add(g);
+const c = new THREE.PerspectiveCamera(+(P.get('fov') || 40), W / H, 0.05, 200); c.position.set(cam[0], cam[1], cam[2]); c.lookAt(cam[3], cam[4], cam[5]);
+const L = new GLTFLoader(), mixers = [], info = [], aims = [];
+const cache = {}; const fog = P.get('fog'); if (fog) { const f = JSON.parse(fog); s.fog = new THREE.Fog(f[0], f[1], f[2]); }
+if (P.get('noground')) g.visible = false;
+await Promise.all(items.map(async ([p, x, z, ry, clip, sc, y, t, rx, aim]) => {
+  cache[p] = cache[p] || L.loadAsync(p); const gl0 = await cache[p]; const o = (await import('three/addons/utils/SkeletonUtils.js')).clone(gl0.scene); const gl = { scene: o, animations: gl0.animations }; o.position.set(x || 0, y || 0, z || 0); o.rotation.set(rx || 0, ry || 0, 0, 'YXZ'); if (sc) o.scale.setScalar(sc); s.add(o);
+  let tris = 0, tex = new Set(); o.traverse(m => { if (m.isMesh) { tris += m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3; const mt = m.material; if (mt.map) { tex.add(mt.map.image.width + 'x' + mt.map.image.height); mt.map.magFilter = THREE.NearestFilter; mt.map.minFilter = THREE.NearestFilter; mt.map.needsUpdate = true; } } });
+  const bb = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+  if (!info.some(i => i.p === p)) info.push({ p, tris: Math.round(tris), tex: [...tex], size: bb.toArray().map(v => +v.toFixed(2)), clips: gl.animations.map(a => a.name) });
+  if (aim) aims.push([o, aim]);
+  if (gl.animations.length) { const m = new THREE.AnimationMixer(o); const a = gl.animations.find(a => a.name === clip) || gl.animations[0]; const ac = m.clipAction(a); if (t) { ac.setLoop(THREE.LoopOnce); ac.clampWhenFinished = true; } ac.play(); if (t) m.update(t); mixers.push(m); }
+}));
+for (let i = 0; i < 40; i++) mixers.forEach(m => m.update(1 / 60));
+/* aim: point the right arm at a world target and put a pistol in the hand. aim = [tx,ty,tz, gunPath] */
+for (const [o, a] of aims) {
+  const bone = n => { let b; o.traverse(x => { if (x.isBone && x.name.endsWith(n)) b = b || x; }); return b; };
+  const ua = bone('RightArm'), fa = bone('RightForeArm'), hd = bone('RightHand'); if (!ua || !fa || !hd) continue;
+  o.updateMatrixWorld(true); const T = new THREE.Vector3(a[0], a[1], a[2]);
+  const aimBone = (b, child) => { const p = b.getWorldPosition(new THREE.Vector3()), c = child.getWorldPosition(new THREE.Vector3());
+    const cur = c.sub(p).normalize(), want = T.clone().sub(p).normalize(); const q = new THREE.Quaternion().setFromUnitVectors(cur, want);
+    const wq = b.getWorldQuaternion(new THREE.Quaternion()); const pq = b.parent.getWorldQuaternion(new THREE.Quaternion());
+    b.quaternion.copy(pq.invert().multiply(q.multiply(wq))); o.updateMatrixWorld(true); };
+  fa.quaternion.identity(); o.updateMatrixWorld(true); aimBone(ua, hd); aimBone(fa, hd);
+  const lu = bone('LeftArm'), lf = bone('LeftForeArm'), lh = bone('LeftHand');
+  if (a[4] && lu) { aimBone(lu, lh); }
+  const gp = await L.loadAsync(a[3]); const gun = gp.scene; gun.traverse(m => { if (m.isMesh && m.material.map) { m.material.map.magFilter = m.material.map.minFilter = THREE.NearestFilter; } });
+  hd.add(gun); const hp = hd.getWorldPosition(new THREE.Vector3()); const ws = hd.getWorldScale(new THREE.Vector3()).x;
+  gun.scale.setScalar(1 / ws); gun.updateMatrixWorld(true);
+  const wq = hd.getWorldQuaternion(new THREE.Quaternion()).invert(); const look = new THREE.Matrix4().lookAt(T, hp, new THREE.Vector3(0, 1, 0));
+  gun.quaternion.copy(wq.multiply(new THREE.Quaternion().setFromRotationMatrix(look))); gun.position.set(0, 0.06 / ws, 0);
+}
+r.render(s, c); window.__info = info; window.__ready = true;
+</script></body></html>
