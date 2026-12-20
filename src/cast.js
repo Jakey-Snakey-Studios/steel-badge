@@ -79,7 +79,16 @@ export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 
     if (foot) for (const c of g.animations) { if (c.userData && c.userData.speed > 0.2) continue; if (!/walk|run|prowl/i.test(c.name)) continue;
       const a = mx.clipAction(c); a.reset().play(); let lo = 1e9, hi = -1e9; const fp = new THREE.Vector3(), rp = new THREE.Vector3();
       for (let i = 0; i <= 24; i++) { mx.setTime(c.duration * i / 24); probe.updateMatrixWorld(true); foot.getWorldPosition(fp); rootB.getWorldPosition(rp); const d = fp.z - rp.z, e = fp.x - rp.x, f = Math.abs(d) > Math.abs(e) ? d : e; lo = Math.min(lo, f); hi = Math.max(hi, f) }
-      a.stop(); c.userData = c.userData || {}; c.userData.speed = (hi - lo) * k / Math.max(0.05, c.duration / 2) } }
+      a.stop(); c.userData = c.userData || {}; c.userData.speed = (hi - lo) * k / Math.max(0.05, c.duration / 2) }
+    /* 0.4.1 (from Dead Man's Hand): how fast the planted foot slides back in each walk or run clip, in m/s. 40 samples of the left foot
+       against the hips, the lowest 40% of foot heights count as ground contact, the median slide speed is the clip's real ground speed.
+       strideTs plays the clip at ground speed / this, so the feet never skate or run in place. */
+    if (foot) for (const c of g.animations) { if (!/walk|run|prowl/i.test(c.name)) continue;
+      const a = mx.clipAction(c); a.reset().play(); const N = 40, s = [], fp = new THREE.Vector3(), rp = new THREE.Vector3();
+      for (let i = 0; i <= N; i++) { mx.setTime(Math.min(c.duration * i / N, c.duration - 1e-3)); probe.updateMatrixWorld(true); foot.getWorldPosition(fp); rootB.getWorldPosition(rp); s.push([fp.x - rp.x, fp.z - rp.z, fp.y]) }
+      a.stop(); const ys = s.map(q => q[2]).sort((x, y) => x - y), thr = ys[Math.floor(N * 0.4)], v = [], dt = c.duration / N;
+      for (let i = 1; i <= N; i++) if (s[i][2] <= thr && s[i - 1][2] <= thr) v.push(Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]) * k / dt);
+      v.sort((x, y) => x - y); c.userData = c.userData || {}; if (v.length && v[v.length >> 1] > 0.3) c.userData.foot = v[v.length >> 1] } }
   const t = TPL[key] = { scene, clips, k, y: -b.min.y * k, h }; return t;
 }
 // a live character from a template
@@ -98,6 +107,6 @@ export function play(c, name, { fade = 0.15, once = false, ts = 1 } = {}) {
   if (c.cur && c.cur !== a) a.crossFadeFrom(c.cur, fade, false); a.play(); c.cur = a; return true;
 }
 // time scale that matches a looping clip's stride to the actual ground speed (no foot sliding)
-export function strideTs(c, name, speed, lo = 0.35, hi = 2.7) { const a = c.acts[name]; const cs = a && a.getClip().userData && a.getClip().userData.speed; return cs > 0.2 ? clamp(speed / cs, lo, hi) : 1 }
+export function strideTs(c, name, speed, lo = 0.35, hi = 2.7) { const a = c.acts[name], u = a && a.getClip().userData, cs = u && (u.foot || u.speed); return cs > 0.2 ? clamp(speed / cs, lo, hi) : 1 }
 export const clipLen = (c, n) => c.acts[n] ? c.acts[n].getClip().duration : 1;
 export function bone(c, re) { let h = null; c.m.traverse(o => { if (!h && o.isBone && re.test(o.name)) h = o }); return h }
