@@ -1,5 +1,11 @@
 # Steel Badge Changelog
 
+## 0.5.2 Quick Draw (Dec 20, 2026)
+Loading: the live page downloaded 35.4 MB on the wire (GitHub Pages gzips, but PNG textures don't shrink). Now about 27.5 MB.
+- assets/fp/fp_hands.glb: its four 1024 px PNG textures re-encoded as WebP (colour q90, normal maps q95) by the new tools/fp/webp_glb.py, as the pistol and cast already are. 10.46 MB -> 3.85 MB (8.97 MB -> about 3 MB on the wire). Same resolution; a 1920x1080 still of the viewmodel differs by under 0.5 levels on average.
+- music/mars_boss.mp3 (1.9 MB) is no longer fetched at startup (preload none): it streams when the boss stop starts.
+- First-person arms: a near clipping plane cuts anything of the arms closer than 16 cm to the eye, so the open end of the left sleeve no longer swings into view when aiming right; the hold follows the cursor's yaw a little less (0.06, was 0.1).
+
 ## 0.5.1 Sharp Again (Dec 20, 2026)
 - The 0.4.0 arcade filter is off by default (the user judged the 384-line, low-texture look "absolute garbage"): full resolution and full harbour textures again (?lines=384 still shows it).
 - The Mixamo cast rebuilt at full quality: about 7,000 triangles and 1024 px textures (tools/cast/build.py --mx).

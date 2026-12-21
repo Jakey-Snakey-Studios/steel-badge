@@ -19,6 +19,8 @@ Stage: First Playable   Current version: 0.5.0
 - [ ] Bot mode's enemy screen-height log comes back empty (the stops mode still logs it) — Dec 20, 2026
 - [ ] Watch 0.5.0 in motion in a Visual Editor review (blink-out timing, Easy mode feel, runners' feet) — Dec 20, 2026
 
+- [ ] Loading, next step: the 8 cast GLBs are about 2.2 MB each on the wire, half of it the same 30 animation clips stored in every file. Trim redundant animation keys (about 48% of keys are reproducible by interpolation; keep first and last keys so one-shot end poses hold) or share one clip file across the cast, then re-run tools/qa/clips.mjs and the bot — Dec 20, 2026
+
 ## P3 (Polish And Ideas)
 - [ ] Partner Theo Ruiz on screen in cutscene stills between stops
 - [ ] Light gun check (X-Gunner): button map, off-screen reload, calibration screen

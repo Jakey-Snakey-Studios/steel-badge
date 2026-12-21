@@ -12,8 +12,10 @@ import { W, LV, useLevel, lights, rayCover3, stepWorld } from './world.js';
 import { play } from './cast.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.5.1';
+export const VERSION = '0.5.2';
 export const CHANGES = [
+  ['0.5.2 Quick Draw', 'Loads faster: about 8 MB less to download before you can play (the first-person hands are a quarter of the size, same look, and the boss music arrives when the boss does)',
+    'The left sleeve no longer shows when you aim to the right'],
   ['0.5.1 Sharp Again', 'A new first-person pistol: gloved hands with real fire and reload animations, held low so the crosshair stays clear',
     'Full resolution and full-detail textures again, with a sharper cast', 'No more civilians: everyone on the docks is a target'],
   ['0.5.0 Fair Play', 'Easy mode on the title screen: longer lock-on rings, one crook aims at a time, bigger hit areas, longer safety after a hit, and the gun reloads itself',
@@ -164,7 +166,9 @@ function buildVM2(g) {
   const V = VM2; V.S = new THREE.Scene(); V.cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.01, 10);
   V.S.add(new THREE.HemisphereLight(0xdfe8ff, 0x5a5048, 1.5)); const k = new THREE.DirectionalLight(0xfff0dd, 2.4); k.position.set(1.2, 2, 1.5); V.S.add(k);
   V.hold = new THREE.Group(); V.S.add(V.hold); const m = g.scene; m.rotation.y = Math.PI; m.position.set(0, -0.13, -0.1); V.hold.add(m);
-  m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false } });
+  /* 0.5.2: anything of the arms closer than 16 cm to the eye is cut away (the open end of the left sleeve swung into view when aiming right) */
+  R.localClippingEnabled = true; const near = [new THREE.Plane(new THREE.Vector3(0, 0, -1), -0.16)];
+  m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; if (o.material.name === 'arms') { o.material.clippingPlanes = near; o.material.needsUpdate = true } } });
   V.mx = new THREE.AnimationMixer(m); const clip = n => g.animations.find(a => a.name.endsWith(n));
   for (const [k2, n] of [['idle', 'Idle'], ['fire', 'Fire'], ['reload', 'Reload_easy']]) { const c = clip(n); if (!c) continue; const a = V.mx.clipAction(c); if (k2 !== 'idle') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true } V.act[k2] = a }
   if (V.act.idle) V.act.idle.play(); V.mx.addEventListener('finished', e => { if (e.action !== V.act.idle && V.act.idle) { V.act.idle.reset().play(); V.act.idle.crossFadeFrom(e.action, 0.12, false) } });
@@ -178,7 +182,7 @@ function buildVM2(g) {
 }
 function stepVM2(rdt) { const V = VM2; if (!V.on) return; V.mx.update(rdt);
   const nx = clamp(AIM.x / innerWidth * 2 - 1, -1, 1), ny = clamp(1 - AIM.y / innerHeight * 2, -1, 1), k = 1 - Math.exp(-rdt * 10);
-  V.yaw += (0.02 - nx * 0.1 - V.yaw) * k; V.pit += (ny * 0.05 - V.pit) * k;   /* held low right, angled in, turning a little toward the cursor (the centre stays clear) */
+  V.yaw += (0.02 - nx * 0.06 - V.yaw) * k; V.pit += (ny * 0.05 - V.pit) * k;   /* held low right, angled in, turning a little toward the cursor (the centre stays clear) */
   V.hold.rotation.set(V.pit + VIEW.kick * 0.22, V.yaw, -0.04, 'YXZ'); V.hold.position.set(0.028 + nx * 0.01, -0.062 + ny * 0.008 - VIEW.kick * 0.01, 0.0 + VIEW.kick * 0.03);
   if (V.flash.visible && (V.ft -= rdt) <= 0) V.flash.visible = false }
 function vm2Fire() { const V = VM2; if (!V.on) return; if (V.act.fire) { V.act.fire.reset().setEffectiveTimeScale(1.4).play(); if (V.act.idle) V.act.fire.crossFadeFrom(V.act.idle, 0.03, false) }
