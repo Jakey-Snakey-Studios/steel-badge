@@ -12,8 +12,9 @@ import { W, LV, useLevel, lights, rayCover3, stepWorld } from './world.js';
 import { play } from './cast.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.6.2';
+export const VERSION = '0.6.3';
 export const CHANGES = [
+  ['0.6.3', 'The crosshair sits exactly where your shot goes again (since 0.6.1 it drifted away from the aim toward the bottom right)'],
   ['0.6.2', 'The pointer stays visible on menus; it hides only in play once a controller or light gun is used'],
   ['0.6.1 Bigger Targets', 'Crooks stand larger on screen, lock-on rings are bigger with thicker lines, the crosshair is bigger, and far crooks are easier to hit'],
   ['0.6.0 New Faces', 'Four new crooks join the gang: a balaclava robber, a mohawked thug, a tattooed dealer in shades and a masked gangster'],
@@ -489,7 +490,7 @@ const LOCKS = []; function stepLocks() { let n = 0;
     /* the diagonal spikes close in as time runs down */
     for (let q = 0; q < 4; q++) { const a = Math.PI / 4 + q * Math.PI / 2, r = sz * (0.62 - 0.2 * k); el.children[q + 1].style.transform = `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px) rotate(${a}rad)` } }
   for (let i = n; i < LOCKS.length; i++) LOCKS[i].style.display = 'none' }
-function stepXH(dt) { const el = $('xh'); el.style.transform = `translate(${AIM.x}px,${AIM.y}px)`; if (xhT > 0 && (xhT -= dt) <= 0) el.classList.remove('hit', 'kill') }
+function stepXH(dt) { const el = $('xh'); el.style.transform = `translate(${AIM.x}px,${AIM.y}px) scale(var(--xs,1))`;   /* scale after the move, so a bigger crosshair stays centred on the aim (0.6.3) */ if (xhT > 0 && (xhT -= dt) <= 0) el.classList.remove('hit', 'kill') }
 
 // ---------- the showcase bot: takes the crook whose ring is closest to closing (else the nearest), squeezes off a round when on him; never fires at a civilian ----------
 function stepBot(dt) {

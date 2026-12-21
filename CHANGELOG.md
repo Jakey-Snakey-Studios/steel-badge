@@ -1,5 +1,8 @@
 # Steel Badge Changelog
 
+## 0.6.3 (Dec 21, 2026)
+- Fix: shots missed what the crosshair was on. The 0.6.1 bigger crosshair used the CSS `scale` property, which also scaled the crosshair's position, so at 1080p it was drawn 1.25 times as far from the top-left as the real aim point. The scale now comes after the move in the crosshair's transform, so it stays centred on the aim at every size.
+
 ## 0.6.2 (Dec 21, 2026)
 - Pointer stays visible on menus; hides only in play once a controller or light gun is used (Jacob, 21 Dec).
 
