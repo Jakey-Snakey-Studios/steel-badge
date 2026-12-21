@@ -12,8 +12,9 @@ import { W, LV, useLevel, lights, rayCover3, stepWorld } from './world.js';
 import { play } from './cast.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.6.1';
+export const VERSION = '0.6.2';
 export const CHANGES = [
+  ['0.6.2', 'The pointer stays visible on menus; it hides only in play once a controller or light gun is used'],
   ['0.6.1 Bigger Targets', 'Crooks stand larger on screen, lock-on rings are bigger with thicker lines, the crosshair is bigger, and far crooks are easier to hit'],
   ['0.6.0 New Faces', 'Four new crooks join the gang: a balaclava robber, a mohawked thug, a tattooed dealer in shades and a masked gangster'],
   ['0.5.4 Undercover', 'The crooks are back to their 0.5.2 look (the 0.5.3 masks and shades are gone)'],
@@ -607,3 +608,5 @@ window.__da = { G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, V
   /* jump the rail to stop n (0-based) and start its first beat */
   toStop(n) { const ni = STOPS[n]; clearCrooks(); G.acts = []; G.boss = null; $('boss').classList.remove('on'); G.stop = n - 1; G.s = ROUTE[ni].s; startStop(ni); routeAt(G.s, _r); VIEW.x = _r.x; VIEW.z = _r.z; const b = ROUTE[ni].stop.beats[0]; VIEW.lx = b.look[0]; VIEW.lz = b.look[1] },
   shoot(x, y) { AIM.x = x; AIM.y = y; AIM.fresh = true } };
+/* 21 Dec: pointer rule. body.play marks live play (it is dropped on pause, continue, results and title); jss-pad.js hides the pointer only then, and only once a controller or light gun is used. */
+new MutationObserver(() => { window.jssCursor && jssCursor.play(document.body.classList.contains('play')) }).observe(document.body, { attributes: true, attributeFilter: ['class'] });

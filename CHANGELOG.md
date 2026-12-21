@@ -1,5 +1,8 @@
 # Steel Badge Changelog
 
+## 0.6.2 (Dec 21, 2026)
+- Pointer stays visible on menus; hides only in play once a controller or light gun is used (Jacob, 21 Dec).
+
 ## 0.6.1 Bigger Targets (Dec 21, 2026)
 Playtest note: the targets and rings were all very small. Same fix as Dead Man's Hand 0.15.2.
 - View: field of view 56 to 50 degrees at 16:9 (fitFPS in src/game.js), so crooks stand about 14% larger on screen.
