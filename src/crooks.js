@@ -118,13 +118,14 @@ export function clearCrooks() { for (const e of CR) S.remove(e.c.root); CR.lengt
 // ---------- the ray: nearest zone of any crook along o + d t ----------
 const _b = new V3(), _w = new V3();
 /* 0.4.1: hit areas scale (Easy mode makes them 30% bigger; the gun hand stays the same so body shots still land on the body) */
-export const HIT = { k: 1 };
+export const HIT = { k: 1, tf: 0 };   /* tf: tan of half the view angle, set by the game: far crooks' body zones never shrink below about 2.2% of the screen height */
 export function crookRay(o, d, maxT) {
   let best = null;
   for (const e of CR) { if (e.state === 'gone' || e.state === 'wait' || (!e.alive && !e.fall)) continue; if (e.fall && e.lift < -0.05) continue;
     const sc = e.D.h ? e.D.h / 1.8 : 1;
     for (const [n, , , r0] of ZONES) { const b = e.c.zb[n]; if (!b) continue; if (n === 'fist' && !e.gun) continue;
-      b.getWorldPosition(_b); const r = r0 * sc * (e.fall ? 1.25 : 1) * (n === 'fist' ? 1 : HIT.k); _w.subVectors(_b, o); const t = _w.dot(d); if (t < 0.3 || t > maxT) continue;
+      b.getWorldPosition(_b); const r1 = r0 * sc * (e.fall ? 1.25 : 1) * (n === 'fist' ? 1 : HIT.k); _w.subVectors(_b, o); const t = _w.dot(d); if (t < 0.3 || t > maxT) continue;
+      let r = r1; if (HIT.tf && (n === 'chest' || n === 'gut' || n === 'hips' || n === 'head')) r = Math.max(r, t * HIT.tf * 2 * 0.022 * (n === 'head' ? 0.7 : 1));
       const q = _w.lengthSq() - t * t; if (q > r * r) continue; const tin = t - Math.sqrt(r * r - q);
       /* the fist wins only on a near-direct hit, so a body shot past the hand still lands on the body */
       const score = tin - (n === 'fist' ? 0.05 : 0); if (!best || score < best.s) best = { e, zone: n, t: tin, s: score, p: o.clone().addScaledVector(d, tin) } } }

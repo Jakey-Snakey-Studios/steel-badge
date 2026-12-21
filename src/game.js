@@ -12,8 +12,9 @@ import { W, LV, useLevel, lights, rayCover3, stepWorld } from './world.js';
 import { play } from './cast.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.6.1';
 export const CHANGES = [
+  ['0.6.1 Bigger Targets', 'Crooks stand larger on screen, lock-on rings are bigger with thicker lines, the crosshair is bigger, and far crooks are easier to hit'],
   ['0.6.0 New Faces', 'Four new crooks join the gang: a balaclava robber, a mohawked thug, a tattooed dealer in shades and a masked gangster'],
   ['0.5.4 Undercover', 'The crooks are back to their 0.5.2 look (the 0.5.3 masks and shades are gone)'],
   ['0.5.3 Hard Cases', 'The crooks look the part: a black ski mask, a beanie, a red bandana, dark sunglasses and leather gloves across the gang'],
@@ -150,7 +151,9 @@ window.JSS_PAD = {
 
 // ---------- the view: a first-person camera on the rail, the service pistol in hand ----------
 const EYE = 1.62, VIEW = { x: 0, z: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, bob: 0, kick: 0, fov: 60 };
-function fitFPS() { cam.near = 0.04; cam.far = 140; const a = innerWidth / innerHeight; cam.fov = clamp(56 * (1.78 / Math.max(1.2, a)) ** 0.45, 50, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix() }
+function fitFPS() { cam.near = 0.04; cam.far = 140; const a = innerWidth / innerHeight; cam.fov = clamp(50 * (1.78 / Math.max(1.2, a)) ** 0.45, 45, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix();
+  /* 0.6.1 Bigger Targets (from Dead Man's Hand 0.15.2): a tighter view (56 to 50 at 16:9), ring lines and the crosshair grow with the screen, far crooks keep a fair hit area */
+  HIT.tf = Math.tan(VIEW.fov * Math.PI / 360); const ds = document.documentElement.style, lk = Math.max(1, innerHeight / 540); ds.setProperty('--lk', lk.toFixed(3)); ds.setProperty('--xs', (1.25 * Math.max(1, innerHeight / 1080)).toFixed(3)) }
 addEventListener('resize', fitFPS); fitFPS();
 const VMP = [0.1, -0.09, -0.34], VMS = 1;  /* where the grip sits in front of the eye (low right, two hands on the gun); the GLB's Grip node overrides it, since the model is built in the camera frame at true scale */
 const VMTURN = 0.75;   /* 0.4.1 */ const VMH0 = (new URLSearchParams(location.search).get('vm') || '0.42,0.6,1.15,0.07,-0.06').split(',').map(Number), _q2 = new THREE.Quaternion(), _e2 = new THREE.Euler();
@@ -479,7 +482,7 @@ const LOCKS = []; function stepLocks() { let n = 0;
        cyan, green, yellow-green, yellow, orange, red; he fires on red */
     const k = clamp(e.aimT / e.D.tell, 0, 1), zin = clamp(e.aimT / 0.15, 0, 1); let hpx = 60;
     if (e.c.zb.head) { e.c.zb.head.getWorldPosition(_bw); _bw.project(cam); hpx = Math.abs(_bw.y - _sp.y) / 2 * innerHeight }
-    const sz = clamp(hpx * 2.6, 46, 260) * (1 + (1 - zin) * (1 - zin) * 2.2), col = `hsl(${Math.round(190 * (1 - k) * (1 - k * 0.15))},95%,${k > 0.92 ? 50 : 56}%)`;
+    const S = Math.min(innerWidth, innerHeight), sz = clamp(hpx * 3.35, S * 0.18, S * 0.4) * (1 + (1 - zin) * (1 - zin) * 2.2), col = `hsl(${Math.round(190 * (1 - k) * (1 - k * 0.15))},95%,${k > 0.92 ? 50 : 56}%)`;
     el.style.display = 'block'; el.style.width = el.style.height = sz + 'px'; el.style.borderColor = col; el.style.color = col;
     el.style.transform = `translate(${(_sp.x + 1) / 2 * innerWidth - sz / 2}px,${(1 - _sp.y) / 2 * innerHeight - sz / 2}px)`; el.classList.toggle('hot', k > 0.85);
     /* the diagonal spikes close in as time runs down */

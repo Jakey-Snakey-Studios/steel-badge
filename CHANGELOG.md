@@ -1,5 +1,13 @@
 # Steel Badge Changelog
 
+## 0.6.1 Bigger Targets (Dec 21, 2026)
+Playtest note: the targets and rings were all very small. Same fix as Dead Man's Hand 0.15.2.
+- View: field of view 56 to 50 degrees at 16:9 (fitFPS in src/game.js), so crooks stand about 14% larger on screen.
+- Lock-on rings: at least 18% and at most 40% of the short screen side across (was 46 to 260 px), sized to the crook a little larger than before; ring lines, spikes and centre dot grow with the screen (--lk = height / 540).
+- Crosshair: 25% bigger at 1080p, growing with the screen (--xs).
+- Far crooks: head and body hit areas never shrink below about 2.2% of the screen height (head 70% of that), so distant shots are fair (HIT.tf in src/crooks.js).
+- Checked at 1920x1080 on the RTX 4060 (headless Edge, muted): bot run rank S, no standing, gunless, unfair, in-prop or overlapping men, no console errors. Ring stills checked at the Gate and the Warehouse. Not yet watched in motion.
+
 ## 0.6.0 New Faces (Dec 20, 2026)
 The user picked four free Sketchfab characters (CC BY 4.0) to make the crooks look like criminals. Each was cleaned up in background Blender (split from multi-character scenes, guns removed, put in a rest/A pose, dealer's fingers straightened and spread), auto-rigged on Mixamo, given its original textures back by material name, then built by tools/cast/build.py --mx with the usual 29 clips.
 - New thug templates: thug_balaclava, thug_mohawk, thug_dealer, thug_masked (src/crooks.js), alongside Leonard, David and Alex; all warmed up at load.
