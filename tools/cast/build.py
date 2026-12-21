@@ -777,6 +777,72 @@ def render_checks(key, AR, body):
         t.mute = False; snap(nm, fr, 'tq'); t.mute = True
     bpy.data.objects.remove(cam)
 
+
+# ---------------- 0.5.3: criminal dress (ski mask, beanie, bandana, shades, leather gloves) ----------------
+DRESS = {'mx_ch31': ['mask', 'gloves'], 'mx_ch28': ['beanie', 'shades', 'gloves'], 'mx_ch18': ['bandana', 'gloves'],
+         'mx_ch33': ['shades'], 'mx_ch23': ['shades', 'gloves']}
+def _knit(name, base, rib=True):
+    import numpy as np
+    W = 64; im = bpy.data.images.new(name, W, W); y, x = np.mgrid[0:W, 0:W]
+    n = np.random.RandomState(7).rand(W, W) * 0.10
+    r = (0.85 + 0.15 * np.cos(x * np.pi / 2)) if rib else np.ones((W, W))
+    a = np.clip(r - n, 0, 1); px = np.zeros((W, W, 4)); 
+    for i in range(3): px[..., i] = base[i] * a
+    px[..., 3] = 1; im.pixels = px.ravel().tolist(); im.pack(); return im
+def _mat(name, base, rough, rib=True):
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; bs = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = _knit(name + '_tex', base, rib); nt.links.new(tx.outputs['Color'], bs.inputs['Base Color'])
+    bs.inputs['Roughness'].default_value = rough; bs.inputs['Metallic'].default_value = 0; m['cls'] = 'cloth'; return m
+def dress(key, AR, body):
+    opts = DRESS.get(key)
+    if not opts: return
+    import bmesh
+    H = AR.matrix_world @ AR.data.bones['Head'].head_local; T = AR.matrix_world @ AR.data.bones['HeadTop'].head_local; hh = T.z - H.z
+    gi = {g.index: g.name for g in body.vertex_groups}
+    me = body.data; mw = body.matrix_world
+    HEAD = {'Head', 'HeadTop'}; HAND = {n for n in gi.values() if 'Hand' in n}
+    def wsum(v, names): return sum(g.weight for g in v.groups if gi.get(g.group) in names)
+    vh = [wsum(v, HEAD) for v in me.vertices]; vk = [wsum(v, HAND) for v in me.vertices]; co = [mw @ v.co for v in me.vertices]
+    # the face's front at eye height, and the eye line (eyes sit about half way from the head joint to the crown)
+    eyeZ = H.z + 0.47 * hh
+    band = [c for c, w in zip(co, vh) if w > 0.5 and abs(c.z - eyeZ) < 0.025 and abs(c.x - H.x) < 0.035]
+    front = min(c.y for c in band) if band else H.y - 0.09
+    P('dress', key, opts, 'eyeZ %.3f front %.3f hh %.3f' % (eyeZ, front, hh))
+    mats = {}
+    def mi(k, base, rough, rib=True):
+        if k not in mats: me.materials.append(_mat('cloth_' + key + '_' + k, base, rough, rib)); mats[k] = len(me.materials) - 1
+        return mats[k]
+    for p in me.polygons:
+        ids = p.vertices; c = sum((co[i] for i in ids), Vector()) / len(ids); w = sum(vh[i] for i in ids) / len(ids); k = sum(vk[i] for i in ids) / len(ids)
+        rel = (c.z - H.z) / hh; frontish = c.y < H.y - 0.02
+        if 'gloves' in opts and k > 0.5: p.material_index = mi('gloves', (0.05, 0.045, 0.04), 0.45, False); continue
+        if w < 0.5: continue
+        if 'mask' in opts:
+            slit = frontish and abs(c.z - eyeZ) < 0.022 and abs(c.x - H.x) < 0.07
+            if not slit: p.material_index = mi('mask', (0.045, 0.045, 0.05), 0.95)
+        if 'beanie' in opts and (rel > 0.58 or (rel > 0.42 and not frontish)): p.material_index = mi('beanie', (0.2, 0.22, 0.12), 0.95)
+        if 'bandana' in opts and rel < 0.36 and c.y < H.y + 0.03: p.material_index = mi('bandana', (0.42, 0.06, 0.05), 0.9, False)
+    if 'shades' in opts:
+        # two lenses, a bridge and two arms back to the ears (the 0.5.3 first try, one slab, read as a censor bar)
+        bm = bmesh.new()
+        def blob(cx, cy, cz, sx, sy, sz, seg=10):
+            r = bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=6, radius=1.0)
+            for v in r['verts']: v.co = Vector((cx + v.co.x * sx, cy + v.co.y * sy, cz + v.co.z * sz))
+        def bar(c0, c1, t):
+            r = bmesh.ops.create_cube(bm, size=1.0); d = c1 - c0; mid = (c0 + c1) / 2
+            for v in r['verts']: v.co = Vector((mid.x + v.co.x * max(abs(d.x), t), mid.y + v.co.y * max(abs(d.y), t), mid.z + v.co.z * max(abs(d.z), t)))
+        for sx in (-1, 1):
+            blob(sx * 0.031, 0.0, 0.0, 0.026, 0.006, 0.018)
+            bar(Vector((sx * 0.057, 0.002, 0.006)), Vector((sx * 0.07, 0.085, 0.004)), 0.004)
+        bar(Vector((-0.008, -0.002, 0.008)), Vector((0.008, -0.002, 0.008)), 0.004)
+        sh = bpy.data.meshes.new('shades'); bm.to_mesh(sh); bm.free()
+        o = bpy.data.objects.new('shades', sh); bpy.context.scene.collection.objects.link(o)
+        o.location = (H.x, front - 0.004, eyeZ + 0.003)
+        sm = bpy.data.materials.new('shades_' + key); sm.use_nodes = True; bs = next(n for n in sm.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+        bs.inputs['Base Color'].default_value = (0.015, 0.02, 0.03, 1); bs.inputs['Roughness'].default_value = 0.08; bs.inputs['Metallic'].default_value = 0.6; sm['cls'] = 'cloth'
+        sh.materials.append(sm); vg = o.vertex_groups.new(name='Head'); vg.add(list(range(len(sh.vertices))), 1.0, 'REPLACE')
+        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); body.select_set(True); bpy.context.view_layer.objects.active = body; bpy.ops.object.join()
+
 def main():
     os.makedirs(OUTD, exist_ok=True); os.makedirs(os.path.join(D, 'renders'), exist_ok=True)
     clear_scene(); bpy.context.scene.render.fps = 30
@@ -797,6 +863,8 @@ def main():
             r = build_char(key, blend, rx, budget, clips)
             if not r: continue
             AR, body = r
+            try: dress(key, AR, body)
+            except Exception: import traceback; P(key, 'dress failed', traceback.format_exc())
             try: verify(key, AR, body)
             except Exception: import traceback; P(key, 'verify failed', traceback.format_exc())
             if '--handrender' in argv and key in ('merc_a', 'mafia'): render_hand(key, AR, body)

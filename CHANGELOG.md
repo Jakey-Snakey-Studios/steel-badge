@@ -1,5 +1,14 @@
 # Steel Badge Changelog
 
+## 0.5.3 Hard Cases (Dec 20, 2026)
+The user asked for the Mixamo crooks to look more like criminals. tools/cast/build.py gained a dress() step (per-character DRESS list) that recolours parts of the existing mesh by bone weight and adds small props:
+- Leonard: black knit ski mask with an eye slit, leather gloves.
+- David: olive knit beanie, dark sunglasses, gloves.
+- Alex: red bandana over the lower face, gloves (keeps his own cap and aviators).
+- Joe: dark sunglasses. Josh: dark sunglasses, gloves.
+- Sunglasses are two glossy lenses, temples and a bridge, skinned to the head bone. Knit textures are generated. Each file grew by under 40 KB.
+- Bot run: rank S, no console errors or failed requests.
+
 ## 0.5.2 Quick Draw (Dec 20, 2026)
 Loading: the live page downloaded 35.4 MB on the wire (GitHub Pages gzips, but PNG textures don't shrink). Now about 27.5 MB.
 - assets/fp/fp_hands.glb: its four 1024 px PNG textures re-encoded as WebP (colour q90, normal maps q95) by the new tools/fp/webp_glb.py, as the pistol and cast already are. 10.46 MB -> 3.85 MB (8.97 MB -> about 3 MB on the wire). Same resolution; a 1920x1080 still of the viewmodel differs by under 0.5 levels on average.
