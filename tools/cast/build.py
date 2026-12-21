@@ -863,7 +863,9 @@ def main():
             r = build_char(key, blend, rx, budget, clips)
             if not r: continue
             AR, body = r
-            try: dress(key, AR, body)
+            # 0.5.3 dress pass (recoloured polygons and sphere shades) was rejected by the user; opt-in only
+            try:
+                if '--dress' in sys.argv: dress(key, AR, body)
             except Exception: import traceback; P(key, 'dress failed', traceback.format_exc())
             try: verify(key, AR, body)
             except Exception: import traceback; P(key, 'verify failed', traceback.format_exc())

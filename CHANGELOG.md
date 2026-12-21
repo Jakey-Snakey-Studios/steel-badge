@@ -1,5 +1,8 @@
 # Steel Badge Changelog
 
+## 0.5.4 Undercover (Dec 20, 2026)
+- The user judged the 0.5.3 dressing "utterly terrible": the five crook files are restored from 0.5.2. The dress() step in tools/cast/build.py now runs only with --dress.
+
 ## 0.5.3 Hard Cases (Dec 20, 2026)
 The user asked for the Mixamo crooks to look more like criminals. tools/cast/build.py gained a dress() step (per-character DRESS list) that recolours parts of the existing mesh by bone weight and adds small props:
 - Leonard: black knit ski mask with an eye slit, leather gloves.

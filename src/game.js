@@ -12,8 +12,9 @@ import { W, LV, useLevel, lights, rayCover3, stepWorld } from './world.js';
 import { play } from './cast.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.5.3';
+export const VERSION = '0.5.4';
 export const CHANGES = [
+  ['0.5.4 Undercover', 'The crooks are back to their 0.5.2 look (the 0.5.3 masks and shades are gone)'],
   ['0.5.3 Hard Cases', 'The crooks look the part: a black ski mask, a beanie, a red bandana, dark sunglasses and leather gloves across the gang'],
   ['0.5.2 Quick Draw', 'Loads faster: about 8 MB less to download before you can play (the first-person hands are a quarter of the size, same look, and the boss music arrives when the boss does)',
     'The left sleeve no longer shows when you aim to the right'],
