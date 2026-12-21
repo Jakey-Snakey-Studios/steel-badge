@@ -8,6 +8,11 @@ Steel Badge is an original game: its name, characters, story, stages, palette an
 - The guard hut, doors, guard and boss armour (0.3.0) are modelled in code too.
 - The quay, gate, containers, warehouse, cranes, pier and the ship are modelled in code (src/harbor.js) with mapped UVs on those textures.
 - The cast in play (assets/cast/mx, 0.4.0): Adobe Mixamo characters (mixamo.com, royalty-free for games): Joe, Josh, Leonard, David, Alex, Swat, Swat Guy, Pete, Brian, Lewis, Roth, Kate and Megan, cut down by tools/cast/build.py --arcade.
+- New crooks (assets/cast/mx/thug_balaclava, thug_mohawk, thug_dealer, thug_masked, 0.6.0): Sketchfab models, CC BY 4.0, auto-rigged on Mixamo and rebuilt by tools/cast/build.py --mx:
+  - Balaclava robber: "Enemy1" by DJMaesen (@bumstrum), https://sketchfab.com/3d-models/b7fc02917e0348f49f5290aaa34cafdb
+  - Mohawk thug: from "Thugs" by DJMaesen (@bumstrum), https://sketchfab.com/3d-models/ee6139403e5c4840a93c63b66340a781
+  - Tattooed dealer: "Gangster Dealer Musculo" by entropy9ine, https://sketchfab.com/3d-models/1eed0758ec3d45a7ae5613db8b59eb7b
+  - Masked gangster: "Gangster Rigged" by syedabbas0815, https://sketchfab.com/3d-models/50c36a68a24f49b9bf5b85a4b4015fbf
 - The earlier cast (assets/cast, 0.2.0, kept for the tools): Sketchfab models, rebuilt by tools/cast/build.py onto one shared skeleton (decimated to about 2,300 to 7,000 triangles, textures up to 1024 px since 0.3.0, clothing tinted in game). All CC BY 4.0:
   - Crooks and the boss: "RTS Mercenaries 1 (CC0)" by britdawgmasterfunk, https://sketchfab.com/3d-models/280b03056863466798bcd92dd012432f (four mercenaries; rigged by us).
   - Syndicate suits: "Man Dressed In Suit" by 3d-character-br, https://sketchfab.com/3d-models/ae103052b58a450397f42a189aa726b7, and "Boss Mafia Man character" by Ghulam.Rasool.Blouch, https://sketchfab.com/3d-models/3bdb67fd567546f3bf22ada378fe8356 (rigged by us).

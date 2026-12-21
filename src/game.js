@@ -12,8 +12,9 @@ import { W, LV, useLevel, lights, rayCover3, stepWorld } from './world.js';
 import { play } from './cast.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.5.4';
+export const VERSION = '0.6.0';
 export const CHANGES = [
+  ['0.6.0 New Faces', 'Four new crooks join the gang: a balaclava robber, a mohawked thug, a tattooed dealer in shades and a masked gangster'],
   ['0.5.4 Undercover', 'The crooks are back to their 0.5.2 look (the 0.5.3 masks and shades are gone)'],
   ['0.5.3 Hard Cases', 'The crooks look the part: a black ski mask, a beanie, a red bandana, dark sunglasses and leather gloves across the gang'],
   ['0.5.2 Quick Draw', 'Loads faster: about 8 MB less to download before you can play (the first-person hands are a quarter of the size, same look, and the boss music arrives when the boss does)',
@@ -581,7 +582,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
   /* 0.3.0 warm-up, behind the loading screen: every cast model (each template, the armoured guard and the boss), every effect, the doors
      open, and EVERY mesh drawn once with frustum culling off (textures reach the GPU on first draw, shaders compile on first use: either is
      a stall mid-fight), then the first shadow pass. Lights are made once at boot and never added or removed after */
-  const warm = [['thug', 'thug_leonard'], ['thug', 'thug_david'], ['thug', 'thug_alex'], ['suit', 'suit_joe'], ['suit', 'suit_josh'], ['guard', 'guard_swat'], ['guard', 'guard_mask'], ['boss', 'boss_pete']]
+  const warm = [['thug', 'thug_leonard'], ['thug', 'thug_david'], ['thug', 'thug_alex'], ['thug', 'thug_balaclava'], ['thug', 'thug_mohawk'], ['thug', 'thug_dealer'], ['thug', 'thug_masked'], ['suit', 'suit_joe'], ['suit', 'suit_josh'], ['guard', 'guard_swat'], ['guard', 'guard_mask'], ['boss', 'boss_pete']]
     .map(([k, tpl], i) => spawnCrook({ k, tpl, to: [-6 + i * 1.2, 30] }));
   for (const e of warm) { e.flashU.value = 0.5; if (e.armM) for (const m of e.armM) m.emissive.setScalar(0.5) }
   if (VMG.pistol) VMG.pistol.g.visible = true; vmFlash.visible = true; sparks(0, 1, 30, 4); burst(0, 1.4, 30, 0.5); for (const id in DOORS) openDoor(id); stepDoors(0.5);

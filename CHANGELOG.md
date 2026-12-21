@@ -1,5 +1,11 @@
 # Steel Badge Changelog
 
+## 0.6.0 New Faces (Dec 20, 2026)
+The user picked four free Sketchfab characters (CC BY 4.0) to make the crooks look like criminals. Each was cleaned up in background Blender (split from multi-character scenes, guns removed, put in a rest/A pose, dealer's fingers straightened and spread), auto-rigged on Mixamo, given its original textures back by material name, then built by tools/cast/build.py --mx with the usual 29 clips.
+- New thug templates: thug_balaclava, thug_mohawk, thug_dealer, thug_masked (src/crooks.js), alongside Leonard, David and Alex; all warmed up at load.
+- Left out: the second man from the "Thugs" model (cap and beard). His source fingers are fused in a curl, so Mixamo only gives mitten hands; three fixes failed. Kept in the asset library for a later pass.
+- Bot run: rank S, no console errors or failed requests.
+
 ## 0.5.4 Undercover (Dec 20, 2026)
 - The user judged the 0.5.3 dressing "utterly terrible": the five crook files are restored from 0.5.2. The dress() step in tools/cast/build.py now runs only with --dress.
 

@@ -11,14 +11,14 @@ import { sparks, FX, muzzleLight, burst } from './fx.js';
 const V3 = THREE.Vector3;
 /* who is who: model variants, hits to drop, lock-on time (s; 0.3.0: all inside the genre's measured 1.2-1.7 s), score. armour halves torso damage. tint: clothing colour variants */
 export const DEF = {
-  thug:  { tpl: ['thug_leonard', 'thug_david', 'thug_alex'], hp: 3, tell: 1.6, score: 300, gun: 'pistol' },
+  thug:  { tpl: ['thug_leonard', 'thug_david', 'thug_alex', 'thug_balaclava', 'thug_mohawk', 'thug_dealer', 'thug_masked'], hp: 3, tell: 1.6, score: 300, gun: 'pistol' },
   suit:  { tpl: ['suit_joe', 'suit_josh'], hp: 3, tell: 1.4, score: 500, gun: 'revolver' },
   guard: { tpl: ['guard_swat', 'guard_mask'], ownArmour: true, hp: 5, tell: 1.25, score: 800, gun: 'pistol', armour: true },
   civ:   { tpl: ['civ_brian', 'civ_lewis', 'civ_roth', 'civ_kate', 'civ_megan'], hp: 1, tell: 0, score: 0, civ: true },
   boss:  { tpl: ['boss_pete'], ownArmour: true, hp: 40, tell: 1.2, score: 20000, gun: 'revolver', armour: true, boss: true, h: 2.25 }
 };
 /* 0.4.0: the arcade cast: Adobe Mixamo characters cut to ~2,600 tris and 256 px textures by tools/cast/build.py --arcade */
-const FILES = ['suit_joe', 'suit_josh', 'thug_leonard', 'thug_david', 'thug_alex', 'guard_swat', 'guard_mask', 'boss_pete'];   /* 0.4.1: no civilians (the user's call) */
+const FILES = ['suit_joe', 'suit_josh', 'thug_leonard', 'thug_david', 'thug_alex', 'thug_balaclava', 'thug_mohawk', 'thug_dealer', 'thug_masked', 'guard_swat', 'guard_mask', 'boss_pete'];   /* 0.4.1: no civilians (the user's call) */
 const PIXEL = sc => sc.traverse(o => { if (o.isMesh && o.material.map) { const t = o.material.map; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; t.anisotropy = 1; t.needsUpdate = true } });
 /* clothing tints, multiplied over the texture (the textures carry the detail; the tint keeps a crowd from repeating) */
 const TINT = {
