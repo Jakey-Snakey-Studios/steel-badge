@@ -16,7 +16,7 @@ import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, cle
 
 export const VERSION = '0.8.1';
 export const CHANGES = [
-  ['0.8.1', 'A new gun: a big futuristic police sidearm, with no hand or grip in the way', 'No more 60 fps cap: the game draws as fast as your screen does', 'The gun fires on the click itself, clicks made during a reload are kept, and hits no longer hold the trigger', 'The crosshair and gun follow the mouse without lag, and the walk between fights is quicker'],
+  ['0.8.1', 'A new gun: a big futuristic police sidearm, with no hand or grip in the way', 'No more 60 fps cap: the game draws as fast as your screen does', 'The gun fires on the click itself, clicks made during a reload are kept, and hits no longer hold the trigger', 'Police lights and tyre dust look the same at any frame rate', 'The crosshair and gun follow the mouse without lag, and the walk between fights is quicker'],
   ['0.8.0', 'The docks relit: a real afternoon sky, sunlight and deep shadows, wet ground that mirrors the sky, ribbed steel, built crates, moving water, and a warehouse lit by its skylight and lamps',
     'Shoot the scenery: fuel drums and gas bottles blow up and take the crooks beside them, and the load hanging in the warehouse drops on whoever is under it',
     'Firebombers: shoot the bottle out of the air, or out of his hand, before it reaches you',
@@ -592,7 +592,7 @@ let last = performance.now(), perfT = 0, perfN = 0;
 function tick(rdt, doDraw = true) {
   CLOCK.f = (CLOCK.f || 0) + 1;
   let dt = Math.min(0.05, rdt); if (CAM.stop > 0) { CAM.stop -= dt; dt *= 0.08 } const sdt = dt * timeScale();
-  CLOCK.t += sdt; stepLater(); beginFX();
+  CLOCK.t += sdt; CLOCK.k = Math.min(1, sdt * 60); CLOCK.h = Math.min(0.03, sdt * 1.8); stepLater(); beginFX();
   if (G.state === 'play') {
     stepDirector(sdt);
     stepView(sdt, rdt); if (G.bot) stepBot(rdt); stepGun(rdt);   /* 0.8.1: the gun runs on real time: the little freeze on each hit used to hold the trigger too */

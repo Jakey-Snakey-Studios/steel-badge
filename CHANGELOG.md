@@ -5,6 +5,7 @@ Jacob: "something seems a little sluggish on the movement and shooting", "I don'
 - New first-person gun: "Cyberpunk Pistol" by asdasd1211 (assets/fp/lfg.glb, built by tools/gun.mjs). No hand. Spring recoil, a reload dip, glowing parts that pulse on each shot.
 - The 60 fps cap is gone: up to 170 fps, `?fps=60` brings a cap back. Shadows refresh by time, not by frame, with a 3072 map (was 4096).
 - The gun fires on the click itself, not the next frame. A click during a reload or between rounds is kept, not dropped. Hit-stop and slow motion no longer hold the trigger.
+- Effects added every frame (police lights, tyre dust) are scaled by the frame time, so they look the same at 60 and 165 fps (CLOCK.k and CLOCK.h; tools/qa/glowrate.mjs).
 - The crosshair moves with the pointer event; the gun follows the aim faster.
 - Walks between fights are quicker (5.2 to 6 m/s, shorter start) and the camera turns faster.
 - Tools: tools/qa/feel.mjs shoots the gun poses, tests the trigger and times frames.
