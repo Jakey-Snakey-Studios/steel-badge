@@ -1,0 +1,59 @@
+// 0.8.0: the picture. The world is drawn in linear light into a 4x multisampled buffer, soft contact shading (ambient occlusion) is
+// worked out from its depth, and one pass tone maps and grades it onto the screen, writing the depth back as it goes. The sprite effects
+// (hit sparks, tracers, flashes, smoke) and the first-person pistol are then drawn straight onto the screen exactly as before, so nothing
+// about the gunplay's look changes. Phones and tablets keep the plain path.
+import { THREE, S, R, cam, POST, TOUCH, LINES } from './core.js';
+
+const Q = new URLSearchParams(location.search);
+export const FXL = 1;   /* the layer the sprite effects live on */
+export const PIC = { on: !TOUCH && !LINES && Q.get('post') !== '0', ao: 1, view: Q.get('aoview') === '1' ? 1 : 0 };
+cam.layers.enable(FXL);
+if (!PIC.on) { /* the plain path in core.js draws both layers at once */ }
+else {
+  const V2 = THREE.Vector2, size = new V2();
+  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthBuffer: true });
+  rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
+  const mk = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false });
+  const aoA = mk(), aoB = mk();
+  const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const quad = new THREE.Mesh(tri), QS = new THREE.Scene(), QC = new THREE.Camera(); quad.frustumCulled = false; QS.add(quad);
+  const VS = 'varying vec2 vUv;void main(){vUv=position.xy*0.5+0.5;gl_Position=vec4(position.xy,0.0,1.0);}';
+  const U = { tC: { value: rt.texture }, tD: { value: rt.depthTexture }, tA: { value: null }, px: { value: new V2() }, nf: { value: new V2() }, pj: { value: new V2() }, dir: { value: new V2() }, k: { value: 1 }, view: { value: PIC.view }, fogC: { value: new THREE.Color() }, fogR: { value: new V2(34, 120) } };
+  const LIN = 'uniform highp sampler2D tD;uniform vec2 nf;uniform vec2 pj;float lin(vec2 u){float d=texture2D(tD,u).x;return nf.x*nf.y/(nf.y-d*(nf.y-nf.x));}\n';
+  const mat = (fs, o = {}) => new THREE.ShaderMaterial(Object.assign({ vertexShader: VS, fragmentShader: fs, uniforms: U, depthTest: false, depthWrite: false, toneMapped: false }, o));
+  /* contact shading at half size: 14 taps on a turning spiral, radius 0.75 m in the world, held between 6 and 90 pixels */
+  const aoM = mat(LIN + `varying vec2 vUv;uniform vec2 px;
+vec3 pos(vec2 u){float z=lin(u);return vec3((u*2.0-1.0)*pj*z,-z);}
+float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(0.06711056,0.00583715))));}
+void main(){vec3 P=pos(vUv);float z=-P.z;if(z>70.0){gl_FragColor=vec4(1.0,z/140.0,0.0,1.0);return;}
+vec3 a=pos(vUv+vec2(px.x,0.0))-P,b=P-pos(vUv-vec2(px.x,0.0)),c=pos(vUv+vec2(0.0,px.y))-P,d=P-pos(vUv-vec2(0.0,px.y));
+vec3 dx=abs(a.z)<abs(b.z)?a:b,dy=abs(c.z)<abs(d.z)?c:d;vec3 N=normalize(cross(dx,dy));
+const float RAD=0.75;float rs=clamp(RAD/(pj.y*z)*0.5/px.y,6.0,90.0);float ph=ign(gl_FragCoord.xy)*6.2831853,s=0.0;
+for(int i=0;i<14;i++){float t=(float(i)+0.5)/14.0;float an=ph+float(i)*2.3999632;vec2 u=vUv+vec2(cos(an),sin(an))*sqrt(t)*rs*px;
+vec3 v=pos(u)-P;float q=dot(v,v),n=dot(v,N)-0.012-0.0016*z;float f=max(0.0,1.0-q/(RAD*RAD));s+=f*f*max(0.0,n)/sqrt(q+1e-4);}
+float ao=clamp(1.0-s*2.6/14.0,0.0,1.0);gl_FragColor=vec4(mix(ao,1.0,smoothstep(45.0,70.0,z)),z/140.0,0.0,1.0);}`);
+  const blurM = mat(LIN + `varying vec2 vUv;uniform vec2 px;uniform vec2 dir;uniform sampler2D tA;
+void main(){float z=lin(vUv),s=texture2D(tA,vUv).x*0.2,w=0.2;for(int i=1;i<=4;i++){float g=0.18-0.03*float(i);for(int k=-1;k<=1;k+=2){vec2 u=vUv+dir*px*float(i*k);
+float q=lin(u),e=g*max(0.0,1.0-abs(q-z)/(0.04*z+0.05));s+=texture2D(tA,u).x*e;w+=e;}}gl_FragColor=vec4(s/w,0.0,0.0,1.0);}`);
+  /* the grade: shade tinted a little cool, tone mapping, then a gentle contrast curve, warmer lights, cooler darks */
+  const outM = mat(LIN + `varying vec2 vUv;uniform sampler2D tC;uniform sampler2D tA;uniform float k;uniform float view;
+void main(){vec4 c=texture2D(tC,vUv);float d=texture2D(tD,vUv).x,z=lin(vUv);float ao=mix(1.0,texture2D(tA,vUv).x,k);if(d>=1.0)ao=1.0;
+vec3 sh=mix(vec3(0.10,0.12,0.17),vec3(1.0),ao);gl_FragColor=vec4(max(c.rgb,0.0)*mix(vec3(ao),sh,0.6),1.0);
+#include <tonemapping_fragment>
+vec3 g=gl_FragColor.rgb;float l=dot(g,vec3(0.2126,0.7152,0.0722));g=mix(vec3(l),g,1.2);g=max(g,0.0);
+vec3 e=pow(g,vec3(1.0/2.2));e=mix(e,e*e*(3.0-2.0*e),0.42);e=mix(e,e*vec3(1.035,1.0,0.955),smoothstep(0.35,0.95,l));e=mix(e+vec3(-0.004,0.0,0.010),e,smoothstep(0.0,0.35,l));
+g=pow(clamp(e,0.0,1.0),vec3(2.2));if(view>0.5)g=vec3(ao*ao);gl_FragColor=vec4(g,1.0);
+#include <colorspace_fragment>
+gl_FragDepth=d;}`, { toneMapped: true, depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth });
+  const pass = (m, to) => { quad.material = m; R.setRenderTarget(to); R.render(QS, QC) };
+  function fit() { R.getDrawingBufferSize(size); if (rt.width === size.x && rt.height === size.y) return; rt.setSize(size.x, size.y);
+    const w = Math.ceil(size.x / 2), h = Math.ceil(size.y / 2); aoA.setSize(w, h); aoB.setSize(w, h); U.px.value.set(1 / w, 1 / h) }
+  POST.world = () => { fit(); const t = Math.tan(cam.fov * Math.PI / 360); U.pj.value.set(t * cam.aspect, t); U.nf.value.set(cam.near, cam.far); U.k.value = PIC.ao; U.view.value = PIC.view;
+    const ac = R.autoClear, bg = S.background;
+    cam.layers.set(0); R.setRenderTarget(rt); R.render(S, cam);
+    R.autoClear = false; pass(aoM, aoA); U.tA.value = aoA.texture; U.dir.value.set(1, 0); pass(blurM, aoB); U.tA.value = aoB.texture; U.dir.value.set(0, 1); pass(blurM, aoA); U.tA.value = aoA.texture;
+    pass(outM, null);
+    /* the sprites and tracers, over the finished picture, hidden by the same depth */
+    cam.layers.set(FXL); S.background = null; const mw = S.matrixWorldAutoUpdate; S.matrixWorldAutoUpdate = false; R.render(S, cam); S.matrixWorldAutoUpdate = mw;
+    S.background = bg; cam.layers.set(0); cam.layers.enable(FXL); R.autoClear = ac };
+}

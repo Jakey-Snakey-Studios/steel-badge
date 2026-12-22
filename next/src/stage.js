@@ -1,0 +1,82 @@
+// 0.8.0: things in the level that a shot can set off (one trigger: everything here works by shooting it), and the set pieces.
+// Fuel drums and gas bottles blow up and take the crooks beside them; a firebomb can be shot out of the air or out of the thrower's hand;
+// a load on a chain hoist drops on whoever stands under it; first-aid boxes give a life back; the gang's van and car burn when hit enough.
+import { THREE, S, cam, rnd, clamp, glowTex, hitStop, shake, CLOCK } from './core.js';
+import { FX, explosion, carBlast, sparks, flash, shockwave } from './fx.js';
+import { snd, impact } from './audio.js';
+import { blastCrooks, HIT } from './crooks.js';
+import { W } from './world.js';
+
+const V3 = THREE.Vector3;
+export const ST = { items: [], bottles: [], movers: {}, src: null, hook: {}, stats: { blasts: 0 } };
+export const stageHooks = h => ST.hook = h;
+/* harbor.js registers each one once: { kind, o: group, c: centre, h: half size, hp } */
+export function shootable(kind, o, c, h, hp = 1, ex = {}) { const it = Object.assign({ kind, o, c, h, hp, max: hp, on: true, p0: o.position.clone(), r0: o.rotation.clone(), chain: 0 }, ex); ST.items.push(it); return it }
+
+const _i = new V3(), _b = new V3();
+function boxT(o, d, c, h) { let t0 = 0, t1 = 1e9; for (const k of ['x', 'y', 'z']) { if (Math.abs(d[k]) < 1e-6) { if (Math.abs(o[k] - c[k]) > h[k]) return -1; continue }
+  let a = (c[k] - h[k] - o[k]) / d[k], b = (c[k] + h[k] - o[k]) / d[k]; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) return -1 } return t0 }
+/* the nearest shootable along a ray, no further than maxT */
+export function pickStage(o, d, maxT) { let best = null;
+  for (const b of ST.bottles) { if (b.dead) continue; _b.subVectors(b.p, o); const t = _b.dot(d); if (t < 0.2 || t > maxT) continue; const r = Math.max(0.24, t * HIT.tf * 2 * 0.032) * HIT.k; if (_b.lengthSq() - t * t < r * r && (!best || t < best.t)) best = { t, bottle: b } }
+  for (const it of ST.items) { if (!it.on) continue; const t = boxT(o, d, it.c, it.h); if (t > 0.3 && t <= maxT + (it.slack || 0) && (!best || t < best.t)) best = { t, it } }
+  return best }
+export function hitStage(q, o, d) { const x = o.x + d.x * q.t, y = o.y + d.y * q.t, z = o.z + d.z * q.t;
+  if (q.bottle) { burstBottle(q.bottle, true); return }
+  const it = q.it; sparks(x, y, z, 8, [1, 0.85, 0.5], 8); impact('metal', x, z);
+  if (it.kind === 'med') { it.on = false; it.o.visible = false; snd('ping', { vol: 0.6 }); snd('radio', { vol: 0.35, delay: 0.1 }); for (let i = 0; i < 8; i++) FX.glow.add({ x: it.c.x + rnd(-0.2, 0.2), y: it.c.y + rnd(0, 0.3), z: it.c.z + rnd(-0.2, 0.2), vy: rnd(0.8, 1.8), life: rnd(0.4, 0.7), s0: 0.3, s1: 0.05, c: [0.4, 1, 0.55], a0: 0.9, a1: 0 }); ST.hook.onMed && ST.hook.onMed(it); return }
+  if (it.kind === 'load') { it.on = false; it.fall = 0; it.vy = 0; snd('hitmetal', { vol: 0.8 }); sparks(it.c.x, it.c.y + it.h.y, it.c.z, 14, [1, 0.8, 0.4], 9); return }
+  if (--it.hp <= 0) boom(it) }
+function boom(it) { if (!it.on) return; it.on = false; it.hp = 0; const { x, z } = it.c;
+  if (it.kind === 'car') { carBlast(x, z, 1.5); snd('carboom', { vol: 1, x, z }); char(it, true); it.fire = { x, z, y: 1.1, t: 0, acc: 0, s: 1.5, emb: 1, cool: 0 }; W.fires.push(it.fire); shake(0.35); wave(it, 5.0) }
+  else { explosion(x, z, it.kind === 'drum' ? 1.15 : 0.85, { loud: false }); snd('drumboom', { vol: 1, x, z, gap: 0.05 }); snd('sub', { vol: 0.6, x, z, gap: 0.1 }); shockwave(x, z, 4.5); it.o.visible = false; if (it.box) { it.box.on = false; W.dirty = true } wave(it, it.kind === 'drum' ? 3.7 : 2.9) } }
+function wave(it, r) { ST.stats.blasts++; const n = blastCrooks(it.c.x, it.c.y, it.c.z, r); ST.hook.onBlast && ST.hook.onBlast(it, n);
+  for (const o of ST.items) if (o.on && o !== it && o.kind !== 'med' && o.kind !== 'load' && o.c.distanceTo(it.c) < r + 0.4) { if (o.kind === 'car') { o.hp -= 4; if (o.hp <= 0) o.chain = 0.3 } else o.chain = rnd(0.12, 0.28) } }
+/* burnt out: every painted surface goes to soot, and comes back on a restart */
+function char(it, on) { it.o.traverse(m => { if (!m.isMesh) return; if (on) { if (!m.userData.m0) m.userData.m0 = m.material; m.material = [].concat(m.userData.m0)[0].transparent ? SOOTG : SOOT } else if (m.userData.m0) m.material = m.userData.m0 }) }
+const SOOT = new THREE.MeshStandardMaterial({ color: 0x4b423a, roughness: 0.92, metalness: 0.25 }), SOOTG = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.9, transparent: false });
+ST.soot = [SOOT, SOOTG];
+
+// ---------- firebombs ----------
+/* thrown from p at the cop: a slow, high arc (T seconds) that always drops toward the lens, so there is time to shoot it */
+export function throwBottle(p, T = 1.55) { const o = ST.src ? ST.src.clone(true) : new THREE.Object3D(); S.add(o); const right = new V3(1, 0, 0).applyQuaternion(cam.quaternion);
+  const to = cam.position.clone().addScaledVector(right, rnd(-0.35, 0.35)).add(new V3(0, -0.1, 0)); to.addScaledVector(_i.set(p.x - to.x, 0, p.z - to.z).normalize(), 0.7);
+  ST.bottles.push({ o, p: p.clone(), a: p.clone(), b: to, t: 0, T, arc: clamp(p.distanceTo(to) * 0.13, 0.7, 1.7), acc: 0 }); snd('swish', { vol: 0.7, x: p.x, z: p.z }) }
+export const bottlesUp = () => ST.bottles.length;
+function fireball(x, y, z, k = 1) { FX.boom.add({ x, y, z, life: 0.7, s0: 2.6 * k, s1: 3.4 * k, r: rnd(-0.3, 0.3), f0: 0, f1: 25, a0: 1, a1: 0, fade: 0.4 }); FX.glow.add({ x, y, z, life: 0.35, s0: 4.5 * k, s1: 3 * k, c: [1, 0.5, 0.18], a0: 0.6, a1: 0 });
+  for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28), u = rnd(0.5, 3.5); FX.fire.add({ x, y, z, vx: Math.cos(a) * u, vy: rnd(-1.5, 2.5), vz: Math.sin(a) * u, life: rnd(0.35, 0.8), s0: rnd(0.4, 0.9) * k, s1: rnd(0.9, 1.5) * k, c: [1, rnd(0.6, 0.9), 0.5], a0: 1, a1: 0, drag: 2, grav: 3, vr: rnd(-2, 2) }) }
+  sparks(x, y, z, 12, [1, 0.7, 0.3], 8); flash(x, y, z, 7, 0.3, 0xff8a3a, 12); snd('bottle', { vol: 0.8, x, z, gap: 0.03 }); snd('boom', { vol: 0.4, x, z, rate: 1.4, gap: 0.05 }) }
+/* one that gets through breaks at the cop's feet: glass and a lick of flame along the bottom of the view, never a red screen */
+function scorchLens(p) { snd('bottle', { vol: 1 }); snd('boom', { vol: 0.35, rate: 1.4 }); for (let i = 0; i < 16; i++) FX.fire.add({ x: p.x + rnd(-1.1, 1.1), y: p.y - rnd(0.75, 1.1), z: p.z + rnd(-0.4, 0.2), vx: rnd(-.4, .4), vy: rnd(0.6, 1.5), vz: 0, life: rnd(0.3, 0.7), s0: rnd(0.25, 0.4), s1: 0.1, c: [1, rnd(0.6, 0.9), 0.5], a0: 0.8, a1: 0, vr: rnd(-2, 2) }) }
+function burstBottle(b, shot) { if (b.dead) return; b.dead = true; S.remove(b.o); fireball(b.p.x, b.p.y, b.p.z, 1); hitStop(0.05); shake(0.12); const n = blastCrooks(b.p.x, b.p.y, b.p.z, 2.6); if (shot) ST.hook.onBottle && ST.hook.onBottle(n) }
+/* the bottle shot in the thrower's hand */
+export function handBottle(p) { fireball(p.x, p.y, p.z, 1.15); hitStop(0.07); shake(0.15); blastCrooks(p.x, p.y, p.z, 2.8); ST.hook.onBottle && ST.hook.onBottle(1, true) }
+
+// ---------- each frame ----------
+export function stepStage(dt) {
+  for (let i = ST.bottles.length - 1; i >= 0; i--) { const b = ST.bottles[i]; if (b.dead) { ST.bottles.splice(i, 1); continue }
+    b.t += dt; const k = b.t / b.T; if (k >= 1) { b.dead = true; S.remove(b.o); scorchLens(b.p); ST.hook.onBurn && ST.hook.onBurn(); continue }
+    b.p.lerpVectors(b.a, b.b, k); b.p.y += Math.sin(k * Math.PI) * b.arc; b.o.position.copy(b.p); b.o.rotation.set(b.t * 9, 0, b.t * 4);
+    if ((b.acc += dt) > 0.022) { b.acc = 0; FX.fire.add({ x: b.p.x, y: b.p.y, z: b.p.z, vx: rnd(-.2, .2), vy: rnd(0.2, 0.7), vz: rnd(-.2, .2), life: rnd(0.2, 0.38), s0: 0.34, s1: 0.1, c: [1, 0.75, 0.4], a0: 0.95, a1: 0, vr: rnd(-2, 2) }) } }
+  for (const it of ST.items) {
+    if (it.chain > 0 && (it.chain -= dt) <= 0) { it.chain = 0; boom(it) }
+    if (it.kind === 'car' && it.on && it.hp < it.max * 0.6) { it.sm = (it.sm || 0) + dt; if (it.sm > 0.09) { it.sm = 0; FX.smoke.add({ x: it.c.x + (it.nose ? it.nose[0] : 0), y: 1.3, z: it.c.z + (it.nose ? it.nose[1] : 0), vx: rnd(-.2, .2), vy: rnd(1, 1.8), vz: rnd(-.2, .2), life: rnd(1.2, 2), s0: 0.5, s1: 2, c: [0.25, 0.24, 0.24], a0: 0.45, a1: 0, vr: rnd(-.3, .3) }) } }
+    if (it.kind === 'load') { if (it.fall !== undefined && it.fall !== null) { if (!it.down) { it.vy += 16 * dt; it.o.position.y -= it.vy * dt; if (it.o.position.y <= it.floor) { it.o.position.y = it.floor; it.down = true; crash(it) } } }
+      else { it.o.rotation.z = Math.sin(CLOCK.t * 0.9) * 0.025; it.o.rotation.x = Math.sin(CLOCK.t * 0.7 + 1) * 0.02 } } }
+  for (const m of Object.values(ST.movers)) if (m.t >= 0 && m.t < m.T) { const t0 = m.t; m.t = Math.min(m.T, m.t + dt); const k = m.t / m.T, e = 1 - (1 - k) ** 2.2;   /* in fast, hard on the brakes, the tail stepping out */
+      const u = 1 - e; m.o.position.set(m.to[0] * e + m.from[0] * u, 0, m.to[1] * e + m.from[1] * u); m.o.rotation.y = m.ry0 + (m.ry1 - m.ry0) * clamp((k - 0.35) / 0.65, 0, 1) ** 1.6;
+      m.o.rotation.x = Math.sin(clamp((k - 0.5) * 2, 0, 1) * Math.PI) * 0.035;
+      if (k > 0.35) for (let i = 0; i < 2; i++) FX.puff.add({ x: m.o.position.x + rnd(-1, 1), y: 0.2, z: m.o.position.z + rnd(-2, 2), vx: rnd(-.6, .6), vy: rnd(0.3, 0.9), vz: rnd(-.6, .6), life: rnd(0.5, 0.9), s0: 0.4, s1: 1.5, c: [0.75, 0.74, 0.72], a0: 0.32, a1: 0, drag: 2 });
+      if (t0 < m.T * 0.3 && m.t >= m.T * 0.3) snd('skid', { vol: 0.75, x: m.to[0], z: m.to[1] });
+      if (m.t >= m.T) { m.box.on = true; m.it.on = true; W.dirty = true; snd('vandoor', { vol: 0.9, x: m.to[0], z: m.to[1] }) } }
+  for (const o of ST.lights || []) { const ph = (CLOCK.t * 1.7) % 1, red = ph < 0.5, on = (ph % 0.5) < 0.3; if (on) { const c = red ? [1, 0.12, 0.08] : [0.15, 0.35, 1], x = o.x + (red ? -1 : 1) * o.dx, z = o.z + (red ? -1 : 1) * o.dz; FX.glow.add({ x, y: o.y, z, life: 0.03, s0: 1.1, c, a0: 0.9, a1: 0.9 }); FX.glow.add({ x, y: o.y, z, life: 0.03, s0: 3.6, c, a0: 0.16, a1: 0.16 }) } } }
+function crash(it) { const { x, z } = it.c; snd('woodcrash', { vol: 1, x, z }); snd('sub', { vol: 0.6, x, z }); shake(0.4); hitStop(0.06); it.o.rotation.set(0.05, it.r0.y, -0.07);
+  for (let i = 0; i < 22; i++) { const a = rnd(0, 6.28), sp = rnd(2, 6); FX.chunks.add({ x: x + rnd(-.5, .5), y: rnd(0.3, 1.3), z: z + rnd(-.5, .5), vx: Math.cos(a) * sp, vy: rnd(2, 6), vz: Math.sin(a) * sp, s: [rnd(0.05, 0.1), rnd(0.02, 0.04), rnd(0.25, 0.6)], col: WOOD, life: rnd(2.5, 4) }) }
+  for (let i = 0; i < 16; i++) { const a = rnd(0, 6.28); FX.puff.add({ x, y: 0.3, z, vx: Math.cos(a) * rnd(2, 5), vy: rnd(0.3, 1.2), vz: Math.sin(a) * rnd(2, 5), life: rnd(0.8, 1.5), s0: 0.8, s1: 2.8, c: [0.62, 0.56, 0.48], a0: 0.6, a1: 0, drag: 2.5, fade: 0.1 }) }
+  ST.stats.blasts++; const n = blastCrooks(x, 0.8, z, 2.5); ST.hook.onBlast && ST.hook.onBlast(it, n) }
+const WOOD = new THREE.Color(0x9a7346);
+export function sendMover(id) { const m = ST.movers[id]; if (!m || m.t >= 0) return; m.t = 0; m.o.visible = true; m.o.position.set(m.from[0], 0, m.from[1]); m.o.rotation.set(0, m.ry0, 0) }
+export function resetStage() { for (const b of ST.bottles) S.remove(b.o); ST.bottles.length = 0; ST.stats.blasts = 0;
+  for (const it of ST.items) { if (it.fire) { const i = W.fires.indexOf(it.fire); if (i >= 0) W.fires.splice(i, 1); it.fire = null } if (it.kind === 'car') char(it, false);
+    it.on = true; it.hp = it.max; it.chain = 0; it.o.visible = true; it.fall = null; it.down = false; it.o.position.copy(it.p0); it.o.rotation.copy(it.r0); if (it.box) it.box.on = true }
+  for (const m of Object.values(ST.movers)) { m.t = -1; m.o.visible = false; m.box.on = false; m.it.on = false } W.dirty = true }
