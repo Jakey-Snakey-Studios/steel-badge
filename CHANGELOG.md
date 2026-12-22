@@ -1,5 +1,11 @@
 # Steel Badge Changelog
 
+## 0.8.7 (Dec 22, 2026)
+Jacob: "bullet impacts need to be larger, can you screen grab some arcade shooter hits and compare?" and, on the boss's container: "clipping the container into the ground?"
+- Hits: stills of Time Crisis II, Time Crisis 3 and Crisis Zone were scaled to the same man height. Their flash is up to 48% of the man, ours was about 20%. It is now about half, melts from white through yellow to uneven orange points, and throws long white-hot sparks (Crisis Zone). The light on the body is warmer and reaches further.
+- Containers with open doors: the pier's planks ran straight in, so they looked sunk. They now have a 15 cm raised timber floor behind a steel sill, and the men step down off it.
+- Feet: the sole is measured from each character's own shoe mesh, not from joints; the boss hovered several cm over his shadow.
+
 ## 0.8.6 (Dec 22, 2026)
 Jacob on the boss: "walk still looks odd"; on the firebomber: "using explosive as a gun?"
 - Boss: a heavy strut (walk_swagger, already in the library) with the revolver at his side, instead of the stooped pistol walk. His stride is timed for his 2.25 m, and rounds no longer bob him about on the way out.

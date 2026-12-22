@@ -67,7 +67,13 @@ function upright(e) { const g = e.gun, p = g.parent; if (!p) return; p.getWorldQ
 /* 0.8.6: the clips were made for other bodies, so their hips ride too low or high on ours: feet went 20 cm into the floor and hung 9 cm over it
    within one stride. Each frame the lower sole is found from the toe and ankle joints and the man is moved so it rests on the floor. A walk
    always has a foot down, so he is lowered as well as lifted; in a run or a stagger both feet may leave the ground, so he is only lifted. */
-const _fp = new THREE.Vector3();
+const _fp = new THREE.Vector3(), SOLES = {};
+/* 0.8.7: how high the toe and ankle joints sit over the real underside of his shoes: the lowest skinned vertex with the feet flat, before any clip
+   runs. Measured once a character (the bounding box the cast is stood on is off by up to several cm) */
+function soleOf(key, c) { if (SOLES[key]) return SOLES[key]; const b = c.bn; if (!b.LeftToeBase || !b.RightToeBase || !b.LeftFoot || !b.RightFoot) return null; let lo = 1e9; c.root.updateMatrixWorld(true);
+  c.m.traverse(o => { if (!o.isSkinnedMesh) return; o.skeleton.update(); const n = o.geometry.attributes.position.count; for (let i = 0; i < n; i++) { o.getVertexPosition(i, _fp).applyMatrix4(o.matrixWorld); if (_fp.y < lo) lo = _fp.y } });
+  if (key === 'thug_dealer') lo += 0.055;   /* his model stands on its toes at rest: measured against his walk */
+  const y = q => q.getWorldPosition(_fp).y - lo; return SOLES[key] = [(y(b.LeftToeBase) + y(b.RightToeBase)) / 2, (y(b.LeftFoot) + y(b.RightFoot)) / 2] }
 function plant(e) { const c = e.c, b = c.bn; if (!c.sole) return; const s = c.root.scale.y, y = q => q.getWorldPosition(_fp).y; c.root.updateMatrixWorld(true);
   const d = e.y - Math.min(y(b.LeftToeBase) - c.sole[0] * s, y(b.RightToeBase) - c.sole[0] * s, y(b.LeftFoot) - c.sole[1] * s, y(b.RightFoot) - c.sole[1] * s);
   c.root.position.y += d > 0 ? d : e.state === 'enter' && !e.a.run ? Math.max(d, -0.14) : 0 }
@@ -125,12 +131,12 @@ export function spawnCrook(a) {
   if (path[0]) e.face = Math.atan2(path[0][0] - e.x, path[0][1] - e.z);
   if (!D.civ && D.gun) e.gun = a.bomb ? null : arm(c, D.gun);
   if (a.bomb) { e.bomb = true; e.gun = bottleArm(c); e.cool = rnd(0.3, 0.6) }   /* 0.8.0: a firebomber: a lit bottle instead of a pistol */
-  { const b = c.bn, y = q => q.getWorldPosition(_p).y; if (b.LeftToeBase && b.RightToeBase && b.LeftFoot && b.RightFoot) c.sole = [(y(b.LeftToeBase) + y(b.RightToeBase)) / 2, (y(b.LeftFoot) + y(b.RightFoot)) / 2] }   /* toe and ankle heights with the feet flat, before any clip */
+  c.sole = soleOf(key, c);
   if (D.h) c.root.scale.setScalar(D.h / 1.8);
   if (D.armour && !D.ownArmour) armourUp(e);   /* 0.4.0: the SWAT models and the boss wear their own armour */
   c.root.position.set(e.x, e.y + e.lift, e.z); S.add(c.root);
   /* 0.8.3: he walks out of the dark: black at the back of the doorway or the container, full daylight by the time he's out (never sliced by the dark behind him) */
-  if (dr) { e.dr = dr; e.shade = 0; e.dk = [Math.sin(dr.ry), Math.cos(dr.ry), dr.deep ? dr.deep * 0.95 : 0.5, dr.deep || 0] }
+  if (dr) { e.dr = dr; e.shade = 0; e.dk = [Math.sin(dr.ry), Math.cos(dr.ry), dr.deep ? dr.deep * 0.95 : 0.5, dr.deep || 0]; e.y0 = e.y; if (dr.step) e.y += dr.step }
   /* a door act: the door swings open first, he steps through 0.35 s later (hidden in the dark doorway until then) */
   if (a.door) { e.state = 'wait'; c.root.visible = false }
   if (a.rope) { c.root.visible = false; e.face = Math.atan2(cam.position.x - e.x, cam.position.z - e.z) + 0.45; dropRope(e, a.rope); e.rk = 1; if (e.gun) e.gun.visible = false }
@@ -376,6 +382,8 @@ export function stepCrooks(dt, view) {
     if (a.climb && e.fall && e.lift < -0.02 && e.state !== 'gone') { e.lv += 15 * dt; e.lift -= e.lv * dt; if (e.lift < -4) e.state = 'gone' }
     if (e.shade !== undefined && e.shade < 1) { const u = (e.x - e.dr.x) * e.dk[0] + (e.z - e.dr.z) * e.dk[1] + e.dk[3] - 0.12, v = clamp(u / e.dk[2], 0, 1); e.shade = Math.max(e.shade, v * v * (3 - 2 * v)); if (e.gun && !e.bomb) e.gun.visible = e.shade > 0.2 }
     e.flashU.value = e.flashF > 0 ? 0.88 : e.shade < 1 ? e.shade - 1 : 0; if (e.armM) for (const m of e.armM) m.emissive.setScalar(e.flashU.value); if (e.flashF > 0) e.flashF--;
+    /* 0.8.7: out of a container he steps down off its raised floor */
+    if (e.dr && e.dr.step) { const u = clamp(((e.x - e.dr.x) * e.dk[0] + (e.z - e.dr.z) * e.dk[1] - 0.02) / 0.3, 0, 1); e.y = e.y0 + e.dr.step * (1 - u * u * (3 - 2 * u)) }
     c.root.position.set(e.x, e.y + e.lift - (e.knee ? 0.22 : 0), e.z);
     c.root.rotation.set(0, e.face, 0);
     if (e.state === 'rope' && c.acts.rope) c.acts.rope.time = 0.13 + 0.11 * Math.sin(e.t * 3.2);

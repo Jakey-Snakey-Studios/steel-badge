@@ -40,7 +40,7 @@ function look(root, rim, boost) {
     /* 0.3.0: uFlash is each crook's own uniform (his materials are cloned per spawn, the program is shared): the 2-frame white hit flash */
     m.onBeforeCompile = function (sh) { sh.uniforms.rimC = { value: rc }; sh.uniforms.gradeC = { value: GRADE }; sh.uniforms.uFlash = (this.userData && this.userData.flashU) || NOFLASH; sh.uniforms.uHit = HITLIGHT;
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 gradeC;uniform float uFlash;uniform vec4 uHit;\nvoid main() {')
-        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb=uFlash<0.0?gl_FragColor.rgb*(1.0+uFlash):mix(gl_FragColor.rgb,vec3(1.0),uFlash);\nif(uHit.w>0.0){vec3 hd=(viewMatrix*vec4(uHit.xyz,1.0)).xyz+vViewPosition;gl_FragColor.rgb+=(gl_FragColor.rgb+0.03)*vec3(1.5,1.2,0.6)*uHit.w*exp(-7.0*dot(hd,hd));}')
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb=uFlash<0.0?gl_FragColor.rgb*(1.0+uFlash):mix(gl_FragColor.rgb,vec3(1.0),uFlash);\nif(uHit.w>0.0){vec3 hd=(viewMatrix*vec4(uHit.xyz,1.0)).xyz+vViewPosition;gl_FragColor.rgb+=(gl_FragColor.rgb+0.03)*vec3(1.7,1.15,0.45)*uHit.w*exp(-4.5*dot(hd,hd));}')
         .replace('#include <map_fragment>', '#include <map_fragment>\n{float gl=dot(diffuseColor.rgb,vec3(0.299,0.587,0.114));diffuseColor.rgb=mix(diffuseColor.rgb,gl*gradeC,0.14);}')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rf=1.0-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=rimC*rf*rf*rf*rf*0.6;}') };
     m.customProgramCacheKey = () => 'cast6'; m.needsUpdate = true });

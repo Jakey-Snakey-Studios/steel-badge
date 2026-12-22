@@ -189,23 +189,24 @@ function burstTex() { const N = 128, c = document.createElement('canvas'); c.wid
 /* a starburst at a hit point: 80-130 ms, about s metres across */
 export function burst(x, y, z, s = 0.5) { FX.burst.add({ x, y, z, life: rnd(0.08, 0.13), s0: s, s1: s * 1.25, c: [1, 1, 1], a0: 1, a1: 0.3, f0: 0, f1: 0 }) }
 
-/* 0.8.5: the arcade hit star, after Time Crisis II and Virtua Cop 3: a hard white centre with many thin, clean yellow points.
-   Painted solid (not added as light), so it stays a crisp star over any background and never blooms into a fireball. 2x2 variants. */
+/* 0.8.7: the arcade hit, measured against stills of Time Crisis II, Time Crisis 3 and Crisis Zone: a white-hot middle that melts into yellow, then
+   uneven orange-tipped points, about half as wide as the man is tall. Painted solid (not added as light) so it holds up on bright walls. 2x2 variants. */
 function impactTex() { const N = 256, C = 512, c = document.createElement('canvas'); c.width = c.height = C; const g = c.getContext('2d');
-  let sd = 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  const star = (k, h, n, r0, L0, L1, col, a0) => { g.fillStyle = col; g.beginPath();
-    for (let i = 0; i < n; i++) { const a = a0 + i * 6.2832 / n, L = h * (L0 + (L1 - L0) * (i % 2 ? R() * 0.45 : 0.55 + R() * 0.45)), v = a + 3.1416 / n;
-      g.lineTo(k[0] + Math.cos(a) * L, k[1] + Math.sin(a) * L); g.lineTo(k[0] + Math.cos(v) * h * r0, k[1] + Math.sin(v) * h * r0) } g.closePath(); g.fill() };
-  for (let v = 0; v < 4; v++) { const h = N / 2 - 3, k = [(v % 2) * N + N / 2, ((v / 2) | 0) * N + N / 2], n = 18 + v * 2, a0 = R() * 6.28, s0 = sd;
-    star(k, h, n, 0.36, 0.55, 1, '#f7a21b', a0); sd = s0; star(k, h, n, 0.345, 0.5, 0.88, '#ffe23c', a0); sd = s0; star(k, h, n, 0.31, 0.36, 0.56, '#ffffff', a0) }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; return t }
-/* the hit: the star is at full size at once (the hit-stop holds it there two frames), then snaps shut in three; a few red flecks and bright specks fly off.
-   No glow, no smoke: those made it read as an explosion. About as wide as a man's chest, a little more on far men so it still shows. */
+  let sd = 11; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let v = 0; v < 4; v++) { const h = N / 2 - 3, x = (v % 2) * N + N / 2, y = ((v / 2) | 0) * N + N / 2, rad = (r, st) => { const q = g.createRadialGradient(x, y, 0, x, y, h * r); for (const [k, col] of st) q.addColorStop(k, col); return q };
+    const star = (n, r0, L0, L1, fill) => { const a0 = R() * 6.28; g.fillStyle = fill; g.beginPath(); for (let i = 0; i < n; i++) { const a = a0 + (i + (R() - 0.5) * 0.5) * 6.2832 / n, L = h * (L0 + (L1 - L0) * R() ** 1.4), b = a0 + (i + 0.5) * 6.2832 / n;
+      g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.lineTo(x + Math.cos(b) * h * r0, y + Math.sin(b) * h * r0) } g.closePath(); g.fill() };
+    star(17 + v, 0.4, 0.62, 1, rad(1, [[0, '#ffd23a'], [0.5, '#ffc428'], [0.75, 'rgba(255,170,34,0.95)'], [1, 'rgba(255,140,24,0.7)']]));
+    star(15 + v, 0.4, 0.5, 0.86, rad(0.86, [[0, '#fffbe0'], [0.5, '#fff08a'], [0.8, '#ffd83c'], [1, 'rgba(255,190,40,0.8)']]));
+    g.fillStyle = rad(0.6, [[0, '#ffffff'], [0.38, '#ffffff'], [0.65, 'rgba(255,248,180,0.8)'], [1, 'rgba(255,230,90,0)']]); g.beginPath(); g.arc(x, y, h * 0.6, 0, 6.29); g.fill() }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }
+/* the hit: full size at once (the hit-stop holds it two frames), then it snaps shut in three; long white-hot sparks shoot out and fall
+   (Crisis Zone), with a few red flecks. No smoke and no halo: those made it read as an explosion. */
 export function impactHit(x, y, z, dist, head = false, dx = 0, dz = 0) {
-  const s = Math.min(1.15, Math.max(0.5, dist * 0.075)) * (head ? 1.2 : 1), r = rnd(0, 6.28), f0 = (Math.random() * 4) | 0;
-  FX.impact.add({ x, y, z, life: 0.055, s0: s, s1: s * 0.4, a0: 1, a1: 1, r, f0, vr: 6 });
-  const fleck = (n, col, sp, life, w, len) => { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), u = rnd(0.4, 1) * sp; FX.lines.add({ p: [x, y, z], v: [Math.cos(a) * u - dx * u * 0.4, rnd(-0.2, 1) * sp * 0.8, Math.sin(a) * u - dz * u * 0.4], len, grav: 14, life: rnd(0.6, 1) * life, w, c: col }) } };
-  fleck(head ? 12 : 8, [1, 0.1, 0.06], 4.2, 0.3, 0.026, 0.08); fleck(5, [1, 0.92, 0.6], 7, 0.15, 0.014, 0.18);
+  const s = Math.min(1.6, Math.max(1.0, dist * 0.15)) * (head ? 1.12 : 1), r = rnd(0, 6.28), f0 = (Math.random() * 4) | 0;
+  FX.impact.add({ x, y, z, life: 0.06, s0: s, s1: s * 0.4, a0: 1, a1: 1, r, f0, vr: 6 });
+  const fleck = (n, col, sp, life, w, len, up) => { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), u = rnd(0.5, 1) * sp; FX.lines.add({ p: [x - dx * 0.2, y, z - dz * 0.2], v: [Math.cos(a) * u - dx * u * 0.4, rnd(-1, up) * sp * 0.8, Math.sin(a) * u - dz * u * 0.4], len: len * rnd(0.6, 1), grav: 14, life: rnd(0.6, 1) * life, w, c: col }) } };
+  fleck(head ? 12 : 8, [1, 0.1, 0.06], 4.6, 0.32, 0.03, 0.1, 1.2); fleck(head ? 11 : 9, [1, 0.95, 0.78], 8.5, 0.2, 0.024, 0.62, 0.7);
 }
 
 // ---------- recipes ----------

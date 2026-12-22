@@ -14,8 +14,9 @@ import { play } from './cast.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage } from './stage.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.8.6';
+export const VERSION = '0.8.7';
 export const CHANGES = [
+  ['0.8.7', 'Bigger arcade hits with long sparks, sized against Time Crisis; containers get a raised steel and timber floor; every boot stands on the ground'],
   ['0.8.6', 'The dock boss struts out with his feet planted, and the masked firebomber carries his bottle upright and throws it overhand'],
   ['0.8.5', 'Hits now flash a crisp arcade star that lights up the crook, not a fireball, sparks and bullet streaks finally show, and your first shot no longer floods the screen'],
   ['0.8.4', 'The SWAT men slide down their ropes with a real climbing animation, guns away until they land'],
