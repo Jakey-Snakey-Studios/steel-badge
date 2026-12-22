@@ -14,8 +14,9 @@ import { play } from './cast.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage } from './stage.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.8.11';
+export const VERSION = '0.8.12';
 export const CHANGES = [
+  ['0.8.12', 'Smoother: far less wasted work in every frame, same picture'],
   ['0.8.11', 'The tattooed dealer holds his gun properly, with both hands round the grip'],
   ['0.8.10', 'Crooks stand square to you with their elbows out, so their gun arms no longer cut through their chests'],
   ['0.8.9', 'Full sharpness on scaled Windows screens: the game was dropping to two thirds of its pixels as it loaded', 'Every crook grips his gun with closed fingers and a proper support hand, aiming or at the ready'],
@@ -677,6 +678,16 @@ $('bNew').onclick = () => panel('news'); $('bCred').onclick = () => panel('cred'
 $('changes').addEventListener('click', e => { if (e.target.id === 'cClose') $('changes').classList.remove('on') });
 $('ver').textContent = 'v' + VERSION; applySet();
 
+// ---------- steady materials ----------
+/* 0.8.12: three.js re-checks a material in full (its whole shader recipe) whenever something about it looks different from the last draw. Three things
+   made that happen 131 times a frame: lights the effects pass couldn't see, two-sided glass drawn in two goes, and one material shared by meshes with
+   and without tangents. Lights now show on every layer, glass draws in one go, and each kind of mesh gets its own copy */
+function steadyMats(root) { const kinds = new Map();
+  root.traverse(o => { if (o.isLight) o.layers.enableAll(); if (!o.isMesh || !o.material) return;
+    const g = o.geometry.attributes, kind = [o.isSkinnedMesh, o.isInstancedMesh, !!o.instanceColor, !!g.tangent, !!g.color, o.receiveShadow].join();
+    const fix = m => { if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; let k = kinds.get(m); if (!k) kinds.set(m, k = new Map([[kind, m]])); if (!k.has(kind)) { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; /* clone() leaves these behind */ k.set(kind, c) }; return k.get(kind) };
+    o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material) }) }
+
 // ---------- boot ----------
 (async () => {
   W.R = R; LOAD.onProg = k => $('ld').textContent = 'Loading ' + Math.round(k * 100) + '%';
@@ -686,6 +697,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
   useLevel(LEVELS[0].id); dayLook();
   R.shadowMap.autoUpdate = false;  /* the sun's shadows redraw every other frame */
   W.P = P; W.EN = []; buildVM();
+  steadyMats(S);
   /* 0.3.0 warm-up, behind the loading screen: every cast model (each template, the armoured guard and the boss), every effect, the doors
      open, and EVERY mesh drawn once with frustum culling off (textures reach the GPU on first draw, shaders compile on first use: either is
      a stall mid-fight), then the first shadow pass. Lights are made once at boot and never added or removed after */

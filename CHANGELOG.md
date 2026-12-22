@@ -1,5 +1,10 @@
 # Steel Badge Changelog
 
+## 0.8.12 (Dec 22, 2026)
+Jacob: "poor framerate and graphics? how is this possible".
+- three.js was re-checking 131 materials in full every frame; now about 2 (`steadyMats` in src/game.js). Causes: the 0.8.0 effects pass couldn't see the lights, so the light setup seemed to change twice a frame; two-sided glass was drawn in two goes; car parts shared materials between meshes with and without tangents. Stills before and after match.
+- Measured on the RTX 4060 laptop: when the graphics chip passes about 87 C it slows itself from 2670 to 1710 MHz, whatever is drawing.
+
 ## 0.8.11 (Dec 22, 2026)
 Jacob on the tattooed dealer: "this guy is a little strange".
 - His skeleton's wrist joints miss his gloves: the right one sits up the forearm, the left one in the palm. So the gun lay at the heel of his glove, too far out for the other hand, which rolled palm-up. The gun now sits by the knuckles (`gs` in `handsOf`), comes back to arm's length, and the left hand uses his real wrist (`WRIST`).
