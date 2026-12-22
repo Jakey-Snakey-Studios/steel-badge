@@ -99,8 +99,8 @@ export const LEVELS = [
         { look: [-9, -54, 2.0], go: 2.5, acts: [
           { t: 0.3, k: 'thug', to: [-9.2, -48.6], y: 3.05, pop: true },
           { t: 0.9, k: 'thug', to: [-8.9, -51.4], y: 3.05, pop: true },
-          { t: 1.5, k: 'thug', from: [-6.5, -49.8], to: [-3.9, -48.6], climb: true },
-          { t: 2.3, k: 'suit', from: [-6.5, -50.8], via: [[-4.8, -50.6]], to: [-2.2, -49.9], climb: true }] },
+          { t: 1.5, k: 'thug', from: [-6.5, -50.3], via: [[-4.8, -50.1]], to: [-3.5, -48.9], climb: true },
+          { t: 2.3, k: 'suit', from: [-6.5, -51.0], via: [[-4.8, -50.8]], to: [-2.0, -50.0], climb: true }] },
         { look: [0.6, -56], go: 3.0, acts: [
           { t: 0.3, k: 'thug', to: [3.6, -50.0], door: 'pc' },
           { t: 0.8, k: 'thug', to: [2.2, -52.5], pop: true },
