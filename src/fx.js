@@ -56,7 +56,7 @@ class Lines {
     const A = n => new THREE.InstancedBufferAttribute(new Float32Array(cap * n), n).setUsage(THREE.DynamicDrawUsage);
     this.a = A(3); this.b = A(3); this.c = A(4); this.w = A(1);
     g.setAttribute('iA', this.a); g.setAttribute('iB', this.b); g.setAttribute('iCol', this.c); g.setAttribute('iW', this.w);
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: LINE_VS, fragmentShader: LINE_FS, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: LINE_VS, fragmentShader: LINE_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide /* 0.8.5: the quads wind away from the camera: one-sided, no spark or tracer ever showed */, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.mesh.layers.set(1); S.add(this.mesh); this.g = g;
   }
   // a tracer from a to b; or a spark with velocity (len = streak length)
@@ -69,7 +69,7 @@ class Lines {
       let ax, ay, az, bx, by, bz;
       if (l.v) { l.v[1] -= l.grav * dt; l.p[0] += l.v[0] * dt; l.p[1] += l.v[1] * dt; l.p[2] += l.v[2] * dt; if (l.p[1] < 0.03) { l.p[1] = 0.03; l.v[1] *= -0.35; l.v[0] *= 0.5; l.v[2] *= 0.5 }
         const sp = Math.hypot(...l.v) + 1e-4, q = l.len / sp; bx = l.p[0]; by = l.p[1]; bz = l.p[2]; ax = bx - l.v[0] * q; ay = by - l.v[1] * q; az = bz - l.v[2] * q }
-      else { [ax, ay, az] = l.A; [bx, by, bz] = l.B; if (l.slide) { const s = Math.min(1, k * 1.6); ax += (bx - ax) * s } }
+      else { [ax, ay, az] = l.A; [bx, by, bz] = l.B; if (l.slide) { const s = Math.min(1, k * 1.6); ax += (bx - ax) * s; ay += (by - ay) * s; az += (bz - az) * s } }
       this.a.array.set([ax, ay, az], n * 3); this.b.array.set([bx, by, bz], n * 3);
       this.c.array.set([l.c[0], l.c[1], l.c[2], (l.a ?? 1) * (l.hold ? 1 : 1 - k)], n * 4); this.w.array[n] = l.w; n++;
     }
@@ -160,7 +160,7 @@ export function initFX() {
   FX.flashS = sheet('assets/fx/flash.png', 3, 3, true, 60);
   FX.glow = new Sheet(glowTex, 1, 1, true, 200);
   FX.burst = new Sheet(burstTex(), 1, 1, true, 24); FX.burst.mesh.material.depthTest = false; FX.burst.mesh.renderOrder = 8;   /* 0.3.0: the hit starburst, drawn over the body it strikes */
-  FX.impact = new Sheet(impactTex(), 2, 2, true, 32); FX.impact.mesh.material.depthTest = false; FX.impact.mesh.renderOrder = 8;   /* 0.7.0: the arcade hit spark (four jagged variants) */
+  FX.impact = new Sheet(impactTex(), 2, 2, false, 32); FX.impact.mesh.material.depthTest = false; FX.impact.mesh.renderOrder = 8;   /* the arcade hit star (four variants) */
   FX.lines = new Lines(TOUCH ? 160 : 260);
   FX.lasers = new Lines(24);
   FX.scorch = new Decals(fxTex('assets/fx2/scorch_01.webp'), 40, 0x0b0a09, 0.92);
@@ -189,29 +189,23 @@ function burstTex() { const N = 128, c = document.createElement('canvas'); c.wid
 /* a starburst at a hit point: 80-130 ms, about s metres across */
 export function burst(x, y, z, s = 0.5) { FX.burst.add({ x, y, z, life: rnd(0.08, 0.13), s0: s, s1: s * 1.25, c: [1, 1, 1], a0: 1, a1: 0.3, f0: 0, f1: 0 }) }
 
-/* 0.7.0: the arcade hit spark. A 2x2 sheet of jagged starbursts: a white-hot core, long uneven yellow spikes and short
-   orange ones between them, like the hit sparks of 90s light-gun cabinets. Drawn once into a canvas. */
+/* 0.8.5: the arcade hit star, after Time Crisis II and Virtua Cop 3: a hard white centre with many thin, clean yellow points.
+   Painted solid (not added as light), so it stays a crisp star over any background and never blooms into a fireball. 2x2 variants. */
 function impactTex() { const N = 256, C = 512, c = document.createElement('canvas'); c.width = c.height = C; const g = c.getContext('2d');
   let sd = 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  const spikes = (h, k, n, L0, L1, w, col) => { g.fillStyle = col; const a0 = R() * 6.28;
-    for (let i = 0; i < n; i++) { const a = a0 + i * 6.2832 / n + (R() - 0.5) * 0.35, L = h * (L0 + (L1 - L0) * R()), ww = w * (0.7 + R() * 0.6);
-      g.beginPath(); g.moveTo(k[0] + Math.cos(a - ww) * h * 0.1, k[1] + Math.sin(a - ww) * h * 0.1); g.lineTo(k[0] + Math.cos(a) * L, k[1] + Math.sin(a) * L); g.lineTo(k[0] + Math.cos(a + ww) * h * 0.1, k[1] + Math.sin(a + ww) * h * 0.1); g.closePath(); g.fill() } };
-  for (let v = 0; v < 4; v++) { const h = N / 2, k = [(v % 2) * N + h, ((v / 2) | 0) * N + h];
-    const r = g.createRadialGradient(k[0], k[1], 0, k[0], k[1], h * 0.62); r.addColorStop(0, 'rgba(255,170,60,0.55)'); r.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = r; g.beginPath(); g.arc(k[0], k[1], h * 0.62, 0, 6.29); g.fill();
-    spikes(h, k, 9 + v, 0.45, 0.7, 0.2, 'rgba(255,110,30,0.9)');
-    spikes(h, k, 6 + (v & 1), 0.62, 0.97, 0.13, 'rgba(255,215,80,1)');
-    spikes(h, k, 6 + (v & 1), 0.3, 0.5, 0.11, 'rgba(255,250,215,1)');
-    const w = g.createRadialGradient(k[0], k[1], 0, k[0], k[1], h * 0.26); w.addColorStop(0, 'rgba(255,255,255,1)'); w.addColorStop(0.55, 'rgba(255,245,200,0.95)'); w.addColorStop(1, 'rgba(255,200,90,0)'); g.fillStyle = w; g.beginPath(); g.arc(k[0], k[1], h * 0.26, 0, 6.29); g.fill() }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }
-/* 0.7.0: the hit itself, sized from its distance so it reads the same anywhere on screen (about 12% of the screen height):
-   the spark pops open and fades in ~110 ms, a warm halo under it, a spray of hot sparks and a little blood mist. */
+  const star = (k, h, n, r0, L0, L1, col, a0) => { g.fillStyle = col; g.beginPath();
+    for (let i = 0; i < n; i++) { const a = a0 + i * 6.2832 / n, L = h * (L0 + (L1 - L0) * (i % 2 ? R() * 0.45 : 0.55 + R() * 0.45)), v = a + 3.1416 / n;
+      g.lineTo(k[0] + Math.cos(a) * L, k[1] + Math.sin(a) * L); g.lineTo(k[0] + Math.cos(v) * h * r0, k[1] + Math.sin(v) * h * r0) } g.closePath(); g.fill() };
+  for (let v = 0; v < 4; v++) { const h = N / 2 - 3, k = [(v % 2) * N + N / 2, ((v / 2) | 0) * N + N / 2], n = 18 + v * 2, a0 = R() * 6.28, s0 = sd;
+    star(k, h, n, 0.36, 0.55, 1, '#f7a21b', a0); sd = s0; star(k, h, n, 0.345, 0.5, 0.88, '#ffe23c', a0); sd = s0; star(k, h, n, 0.31, 0.36, 0.56, '#ffffff', a0) }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; return t }
+/* the hit: the star is at full size at once (the hit-stop holds it there two frames), then snaps shut in three; a few red flecks and bright specks fly off.
+   No glow, no smoke: those made it read as an explosion. About as wide as a man's chest, a little more on far men so it still shows. */
 export function impactHit(x, y, z, dist, head = false, dx = 0, dz = 0) {
-  const s = Math.max(0.6, dist * (head ? 0.2 : 0.18));
-  FX.impact.add({ x, y, z, life: 0.11, s0: s * 0.55, s1: s * 1.15, c: [1, 1, 1], a0: 1, a1: 0, f0: (Math.random() * 4) | 0, vr: rnd(-3, 3) });
-  FX.impact.add({ x, y, z, life: 0.06, s0: s * 0.35, s1: s * 0.5, c: [1, 1, 1], a0: 1, a1: 0.4, f0: (Math.random() * 4) | 0 });
-  FX.glow.add({ x, y, z, life: 0.14, s0: s * 1.1, s1: s * 1.5, c: [1, 0.55, 0.2], a0: 0.5, a1: 0 });
-  sparks(x, y, z, head ? 7 : 5, [1, 0.85, 0.45], 8);
-  for (let i = 0; i < (head ? 4 : 3); i++) FX.puff.add({ x, y, z, vx: -dx * rnd(0.5, 2) + rnd(-0.8, 0.8), vy: rnd(0.2, 1.5), vz: -dz * rnd(0.5, 2) + rnd(-0.8, 0.8), life: rnd(0.22, 0.4), s0: s * 0.25, s1: s * 0.6, c: [0.5, 0.05, 0.04], a0: 0.85, a1: 0, grav: 4, drag: 3 });
+  const s = Math.min(1.15, Math.max(0.5, dist * 0.075)) * (head ? 1.2 : 1), r = rnd(0, 6.28), f0 = (Math.random() * 4) | 0;
+  FX.impact.add({ x, y, z, life: 0.055, s0: s, s1: s * 0.4, a0: 1, a1: 1, r, f0, vr: 6 });
+  const fleck = (n, col, sp, life, w, len) => { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), u = rnd(0.4, 1) * sp; FX.lines.add({ p: [x, y, z], v: [Math.cos(a) * u - dx * u * 0.4, rnd(-0.2, 1) * sp * 0.8, Math.sin(a) * u - dz * u * 0.4], len, grav: 14, life: rnd(0.6, 1) * life, w, c: col }) } };
+  fleck(head ? 12 : 8, [1, 0.1, 0.06], 4.2, 0.3, 0.026, 0.08); fleck(5, [1, 0.92, 0.6], 7, 0.15, 0.014, 0.18);
 }
 
 // ---------- recipes ----------
@@ -225,7 +219,7 @@ export function tracer(ax, ay, az, bx, by, bz, enemy = false) {
   FX.lines.add({ A: [ax, ay, az], B: [bx, by, bz], life: enemy ? 0.09 : 0.06, w: enemy ? 0.16 : 0.09, c: enemy ? [1, 0.25, 0.18] : [1, 0.85, 0.55], slide: true });
 }
 export function sparks(x, y, z, n, col = [1, 0.75, 0.4], sp = 9) {
-  for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), u = rnd(0.2, 1); FX.lines.add({ p: [x, y, z], v: [Math.cos(a) * sp * u, rnd(1, 6), Math.sin(a) * sp * u], len: 0.25, grav: 16, life: rnd(0.2, 0.45), w: 0.05, c: col }) }
+  for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), u = rnd(0.2, 1); FX.lines.add({ p: [x, y, z], v: [Math.cos(a) * sp * u, rnd(1, 6), Math.sin(a) * sp * u], len: 0.2, grav: 16, life: rnd(0.2, 0.45), w: 0.02, c: col }) }
 }
 // impact on a body: blood (red) or ichor (alien green), a puff, a drop on the ground
 export function hitFX(x, y, z, dx, dz, alien, big = false) {

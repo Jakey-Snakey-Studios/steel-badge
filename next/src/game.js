@@ -14,8 +14,9 @@ import { play } from './cast.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage } from './stage.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.8.4';
+export const VERSION = '0.8.5';
 export const CHANGES = [
+  ['0.8.5', 'Hits now flash a crisp arcade star that lights up the crook, not a fireball, sparks and bullet streaks finally show, and your first shot no longer floods the screen'],
   ['0.8.4', 'The SWAT men slide down their ropes with a real climbing animation, guns away until they land'],
   ['0.8.3', 'Brick Halloran strides out of his container without a stutter, out of real shadow', 'Only the SWAT men come down on ropes, with a better grip',
     'Fights are closer again at the stacks, the warehouse and the pier', 'Crooks no longer walk through each other, and bodies no longer lie through crates'],
@@ -229,6 +230,9 @@ function stepVM2(rdt) { const V = VM2; if (!V.on) return; poseGun(rdt);
   const nx = clamp(AIM.x / innerWidth * 2 - 1, -1, 1), ny = clamp(1 - AIM.y / innerHeight * 2, -1, 1), k = 1 - Math.exp(-rdt * 26);   /* 0.8.1: was 10, which trailed the crosshair by a tenth of a second */
   V.yaw += (0.01 - nx * 0.15 - V.yaw) * k; V.pit += ((ny > 0 ? ny * 0.035 : ny * 0.05) - V.pit) * k;   /* held low right, angled in, turning a little toward the cursor (the centre stays clear) */
   V.hold.rotation.set(V.pit, V.yaw, 0, 'YXZ'); V.hold.position.set(nx * 0.022, ny * 0.004 + Math.sin(VIEW.bob * 2) * 0.003 * G.speedK, 0);
+  stepFlash(rdt) }
+/* 0.8.5: also run as the shot is fired: a first shot fired after the gun's step was drawn one frame at the sprites' own size, a metre wide */
+function stepFlash(rdt) { const V = VM2;
   if (V.flash.visible) { V.ft -= rdt; const k = Math.max(0, V.ft / V.fd), o = 1 - k;   /* k runs 1 to 0 over the flash */
     V.star.material.opacity = Math.min(1, k * 1.6); V.star.scale.setScalar(V.fs * (0.85 + o * 0.45));
     V.core.material.opacity = k; V.core.scale.setScalar(V.fs * 0.45 * (1 - o * 0.5));
@@ -238,7 +242,7 @@ function stepVM2(rdt) { const V = VM2; if (!V.on) return; poseGun(rdt);
 function vm2Fire() { const V = VM2; if (!V.on) return; V.rv += 26;
   V.flash.visible = true; V.fd = V.ft = rnd(0.05, 0.065); V.fs = rnd(0.06, 0.075); V.star.material.rotation = rnd(0, 6.28); V.cone.rotation.z = rnd(0, 1.57);
   { const f = (Math.random() * 15) | 0; V.st.offset.set((f % 4) * 0.25, 0.75 - ((f / 4) | 0) * 0.25) }   /* a fresh star each shot (frame 16 is the thin one, left out) */
-  V.star.position.set(0, 0, -0.012); V.cone.position.set(0, 0, 0) }
+  V.star.position.set(0, 0, -0.012); V.cone.position.set(0, 0, 0); stepFlash(0) }
 function vm2Reload() {}   /* poseGun follows GS.rel */
 const VMR = { slide: null, slide0: null, slideAx: null, mag: null, mag0: null, armL: null, armL0: null, slideT: 0, shells: [], shellGeo: null, shellMat: null };
 function buildVM() {
@@ -318,7 +322,9 @@ function stepView(dt, rdt) {
   if (vmFlash.visible && (vmFlash.userData.t -= rdt) <= 0) vmFlash.visible = false;
   stepVM2(rdt);
 }
-function muzzleWorld(out) { const v = VMG[GS.w]; if (!v || !VM.visible) return out.copy(cam.position).addScaledVector(_d, 0.6).setY(cam.position.y - 0.2); v.tip.updateMatrixWorld(true); return v.tip.getWorldPosition(out) }
+/* 0.8.5: the gun on screen has its own scene and camera: its barrel tip is carried over to the same screen spot, 1.3 m into the world */
+function muzzleWorld(out) { if (VM2.on && VM2.flash) { VM2.flash.updateWorldMatrix(true, false); VM2.cam.updateMatrixWorld(true); VM2.flash.getWorldPosition(out).project(VM2.cam); out.z = 0.5; cam.updateMatrixWorld(true); out.unproject(cam).sub(cam.position).normalize(); return out.multiplyScalar(1.3).add(cam.position) }
+  const v = VMG[GS.w]; if (!v || !VM.visible) return out.copy(cam.position).addScaledVector(_d, 0.6).setY(cam.position.y - 0.2); v.tip.updateMatrixWorld(true); return v.tip.getWorldPosition(out) }
 
 // ---------- shooting: hitscan from the camera through the cursor onto the crooks' hit zones; a light aim assist ----------
 const _o = new THREE.Vector3(), _dir = new THREE.Vector3(), _mz = new THREE.Vector3(), _sp = new THREE.Vector3(), _bw = new THREE.Vector3();
@@ -364,7 +370,7 @@ function scan(o, d, tracerOn, strike, surfaceOnly = false) {
     if (tracerOn && Math.random() < 0.5) tracer(o, d, stopT) }
   return null;
 }
-function tracer(o, d, t) { t = Math.min(t, 60); FX.lines.add({ A: [_mz.x, _mz.y, _mz.z], B: [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t], life: 0.04, w: 0.03, c: [1, 0.88, 0.6], slide: true }) }
+function tracer(o, d, t) { t = Math.min(t, 60); FX.lines.add({ A: [_mz.x, _mz.y, _mz.z], B: [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t], life: 0.05, w: 0.018, c: [1, 0.88, 0.6], slide: true }) }
 function startReload() { if (GS.rel > 0 || GS.mag === GUN[GS.w].mag || P.dead) return; GS.rel = GUN[GS.w].reload; vm2Reload(GS.rel); snd('reload', { vol: 0.8 }); hudAmmo() }
 function stepGun(dt) {
   GS.cd -= dt;

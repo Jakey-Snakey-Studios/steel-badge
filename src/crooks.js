@@ -4,7 +4,7 @@
 // 0.3.0: the cast is realistic-proportion textured people on one shared skeleton (assets/cast, tools/cast), every clip
 // retargeted from the Mixamo library: pistol idle/walk/run, directional hit reactions, directional and head-shot deaths.
 import { THREE, S, cam, rnd, clamp, opt, hitStop, shake, CLOCK } from './core.js';
-import { template, rig, play, TPL, strideTs, clipLen } from './cast.js';
+import { template, rig, play, TPL, strideTs, clipLen, HITLIGHT } from './cast.js';
 import { snd, impact } from './audio.js';
 import { W } from './world.js';
 import { sparks, FX, muzzleLight, burst, impactHit } from './fx.js';
@@ -207,11 +207,11 @@ function jolt(e, dir, side, z, power, p) { const f = e.fall; if (!f) return;
 export function hitCrook(h, d, dmg = 1, power = 1) {
   const e = h.e, z = h.zone, boss = !!e.D.boss, dir = new V3(d.x, 0, d.z).normalize(), side = _ax.crossVectors(UP, dir).normalize().clone();
   const p = h.p, zb = e.c.zbone;
-  /* 0.7.0 (Jacob, 21 Dec 2026): no more white body flash. Every hit, juggles included, throws an arcade hit spark at the point it strikes */
-  impactHit(p.x, p.y, p.z, cam.position.distanceTo(p), z === 'head', dir.x, dir.z);
+  /* 0.7.0 (Jacob, 21 Dec 2026): no more white body flash. Every hit, juggles included, throws an arcade hit star at the point it strikes, and lights the body round it */
+  impactHit(p.x, p.y, p.z, cam.position.distanceTo(p), z === 'head', dir.x, dir.z); HITLIGHT.value.set(p.x, p.y, p.z, 1);
   // the strike at the hit point
   if (z === 'fist') { sparks(p.x, p.y, p.z, 8, [1, 0.85, 0.45], 7); snd('rico' + (1 + ((Math.random() * 3) | 0)), { vol: 0.5, x: p.x, z: p.z }); impact('metal', p.x, p.z) }
-  else { sparks(p.x, p.y, p.z, z === 'head' ? 9 : 5, [0.55, 0.04, 0.03], z === 'head' ? 6 : 4); sparks(p.x, p.y, p.z, 2, [1, 0.9, 0.7], 9); impact('flesh', p.x, p.z) }
+  else impact('flesh', p.x, p.z);
   if (e.D.civ) { if (e.alive) { e.alive = false; die(e, dir, side, z); HOOK.onCivilian && HOOK.onCivilian(e) } else jolt(e, dir, side, z, power, p); return }
   // already falling or lying: every round jolts the body again and scores a juggle
   if (!e.alive) { jolt(e, dir, side, z, power, p); return }
@@ -308,6 +308,7 @@ function hold(e, w) { const bn = e.c.bn, gun = bn.Gun; if (!gun || !bn.RightFore
 // ---------- each frame ----------
 const _cp = new V3(), _fq = new THREE.Quaternion();
 export function stepCrooks(dt, view) {
+  HITLIGHT.value.w = Math.max(0, HITLIGHT.value.w - dt * 9);   /* gone in about 110 ms */
   let aiming = 0; for (const e of CR) if (e.state === 'aim') aiming++;
   for (let i = CR.length - 1; i >= 0; i--) { const e = CR[i], c = e.c, a = e.a; e.t += dt;
     const camX = cam.position.x, camZ = cam.position.z, toCam = Math.atan2(camX - e.x, camZ - e.z);

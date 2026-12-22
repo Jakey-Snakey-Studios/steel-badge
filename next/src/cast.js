@@ -15,6 +15,8 @@ const LUMC = {};
 function texLum(t) { const im = t && t.image; if (!im || !im.width) return 0.35; if (LUMC[t.uuid]) return LUMC[t.uuid];
   try { const cv = document.createElement('canvas'); cv.width = cv.height = 24; const g = cv.getContext('2d'); g.drawImage(im, 0, 0, 24, 24); const d = g.getImageData(0, 0, 24, 24).data; let s = 0, n = 0;
     for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 10) continue; const l = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255; if (l < 0.02) continue; s += l; n++ } return LUMC[t.uuid] = n ? s / n : 0.35 } catch (e) { return 0.35 } }
+/* 0.8.5: the light a hit throws on the body round it: world position, strength (one for the whole cast: the newest hit) */
+export const HITLIGHT = { value: new THREE.Vector4(0, 0, 0, 0) };
 const GRADE = new THREE.Color(0.93, 0.95, 1.0), NOFLASH = { value: 0 };
 // one material response for the world (0.17.0): no bright outliers (jersey barriers and crates glowed against the night street),
 // no mirror-smooth or chrome props, same no-normal-map policy as the cast. Albedo x colour is capped at the cast's level.
@@ -36,12 +38,12 @@ function look(root, rim, boost) {
     const cut = m.map && (m.transparent || m.alphaTest > 0) && /^hair|^eyes/.test(m.name || '');
     m.transparent = false; m.depthWrite = true; m.opacity = 1; m.alphaTest = cut ? 0.5 : 0; m.side = cut ? THREE.DoubleSide : THREE.FrontSide;
     /* 0.3.0: uFlash is each crook's own uniform (his materials are cloned per spawn, the program is shared): the 2-frame white hit flash */
-    m.onBeforeCompile = function (sh) { sh.uniforms.rimC = { value: rc }; sh.uniforms.gradeC = { value: GRADE }; sh.uniforms.uFlash = (this.userData && this.userData.flashU) || NOFLASH;
-      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 gradeC;uniform float uFlash;\nvoid main() {')
-        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb=uFlash<0.0?gl_FragColor.rgb*(1.0+uFlash):mix(gl_FragColor.rgb,vec3(1.0),uFlash);')
+    m.onBeforeCompile = function (sh) { sh.uniforms.rimC = { value: rc }; sh.uniforms.gradeC = { value: GRADE }; sh.uniforms.uFlash = (this.userData && this.userData.flashU) || NOFLASH; sh.uniforms.uHit = HITLIGHT;
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 gradeC;uniform float uFlash;uniform vec4 uHit;\nvoid main() {')
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb=uFlash<0.0?gl_FragColor.rgb*(1.0+uFlash):mix(gl_FragColor.rgb,vec3(1.0),uFlash);\nif(uHit.w>0.0){vec3 hd=(viewMatrix*vec4(uHit.xyz,1.0)).xyz+vViewPosition;gl_FragColor.rgb+=(gl_FragColor.rgb+0.03)*vec3(1.5,1.2,0.6)*uHit.w*exp(-7.0*dot(hd,hd));}')
         .replace('#include <map_fragment>', '#include <map_fragment>\n{float gl=dot(diffuseColor.rgb,vec3(0.299,0.587,0.114));diffuseColor.rgb=mix(diffuseColor.rgb,gl*gradeC,0.14);}')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rf=1.0-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=rimC*rf*rf*rf*rf*0.6;}') };
-    m.customProgramCacheKey = () => 'cast5'; m.needsUpdate = true });
+    m.customProgramCacheKey = () => 'cast6'; m.needsUpdate = true });
 }
 // load a model, measure it in its first pose and remember the scale for height h
 // which local axis of a bone's parent points up in the world (0 x, 1 y, 2 z)

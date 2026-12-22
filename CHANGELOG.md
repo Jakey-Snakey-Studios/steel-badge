@@ -1,5 +1,13 @@
 # Steel Badge Changelog
 
+## 0.8.5 (Dec 22, 2026)
+Jacob on the hits: "it looks like an explosion, can it look more like it does on the arcade shooters?" Looked at stills of Time Crisis II and Virtua Cop 3.
+- The hit is a hard white star with thin yellow points, about chest-wide, painted solid instead of added as light. Full size at once, held by the hit-stop, then snaps shut in three frames. The orange halo, the smoke puffs and the second star are gone.
+- The hit lights the body round it (`HITLIGHT` in src/cast.js), and small red flecks and bright specks fly off.
+- Fixed: `Lines` quads were wound away from the camera and culled, so no spark, ember or tracer had ever been drawn. They are now, and thinner, and your bullet streaks leave the barrel of the gun you see.
+- Fixed: a first shot fired after the gun's step drew its muzzle flash a metre wide for one frame, filling half the screen.
+- tools/qa/impact.mjs photographs hits frame by frame.
+
 ## 0.8.4 (Dec 22, 2026)
 Jacob on the rope men: "looks weird, is there an animation or pose online for this?"
 - Mixamo's "Climbing A Rope" (With Hands And Feet), moved onto the SWAT skeleton by tools/cast/build.py and cut out by tools/cast/rope.py into assets/cast/mx/rope.json. It loads as an extra clip, so the cast files are unchanged.
