@@ -5,7 +5,7 @@
 // Built on the studio's light-gun engine (core, world, fx, audio, cast); the level is harbor.js, the episode levels.js.
 import { TOUCH, THREE, $, S, R, cam, glowTex, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, POST } from './core.js';
 import { loadSfx, snd, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
-import { initFX, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight, burst } from './fx.js';
+import { initFX, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight, burst, armourHit } from './fx.js';
 import { LEVELS } from './levels.js';
 import { openDoor, resetDoors, stepDoors, DOORS } from './harbor.js';
 import { PIC } from './post.js';
@@ -14,8 +14,19 @@ import { play } from './cast.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage } from './stage.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.8.1';
+export const VERSION = '0.8.8';
 export const CHANGES = [
+  ['0.8.8', 'Rounds on SWAT and the boss now burst into white needles and an orange glow that build up the faster you hit them, so you can tell who is armoured'],
+  ['0.8.7', 'Bigger arcade hits with long sparks, sized against Time Crisis; containers get a raised steel and timber floor; every boot stands on the ground'],
+  ['0.8.6', 'The dock boss struts out with his feet planted, and the masked firebomber carries his bottle upright and throws it overhand'],
+  ['0.8.5', 'Hits now flash a crisp arcade star that lights up the crook, not a fireball, sparks and bullet streaks finally show, and your first shot no longer floods the screen'],
+  ['0.8.4', 'The SWAT men slide down their ropes with a real climbing animation, guns away until they land'],
+  ['0.8.3', 'Brick Halloran strides out of his container without a stutter, out of real shadow', 'Only the SWAT men come down on ropes, with a better grip',
+    'Fights are closer again at the stacks, the warehouse and the pier', 'Crooks no longer walk through each other, and bodies no longer lie through crates'],
+  ['0.8.2', 'Crooks never appear out of thin air: they come out of doors and open containers, slide down ropes from the warehouse roof, climb over edges, or step round real cover',
+    'The pier and boss fights are closer: you push right up to them, and Brick Halloran kicks his way out of a container',
+    'Shots go past the van and the car where you can see past them', 'Nobody walks through an open door any more', 'Fixed the flickering brick on the guard hut and the gap in the warehouse roof line',
+    'A new gun: a big futuristic police sidearm, with no hand or grip in the way', 'No more 60 fps cap: the game draws as fast as your screen does', 'The gun fires on the click itself, clicks made during a reload are kept, and hits no longer hold the trigger', 'Police lights and tyre dust look the same at any frame rate', 'The crosshair and gun follow the mouse without lag, and the walk between fights is quicker'],
   ['0.8.1', 'Phones and iPads load smaller pictures, so the game should no longer run out of memory and close', 'PC graphics are unchanged, and a touchscreen PC now gets the full PC picture'],
   ['0.8.0', 'The docks relit: a real afternoon sky, sunlight and deep shadows, wet ground that mirrors the sky, ribbed steel, built crates, moving water, and a warehouse lit by its skylight and lamps',
     'Shoot the scenery: fuel drums and gas bottles blow up and take the crooks beside them, and the load hanging in the warehouse drops on whoever is under it',
@@ -93,14 +104,14 @@ function setGun(w) { GS.w = w; GS.cd = 0.2; GS.rel = 0; GS.mag = GUN[w].mag; hud
 // ---------- input: the cursor IS the aim (mouse, lightgun or touch). Off-screen shots reload ----------
 const AIM = { x: innerWidth / 2, y: innerHeight * 0.55, down: false, out: false, fresh: false };
 const edge = (x, y) => x <= 1 || y <= 1 || x >= innerWidth - 2 || y >= innerHeight - 2;
-addEventListener('pointermove', e => { AIM.x = e.clientX; AIM.y = e.clientY; AIM.out = edge(e.clientX, e.clientY) });
+addEventListener('pointermove', e => { AIM.x = e.clientX; AIM.y = e.clientY; AIM.out = edge(e.clientX, e.clientY); placeXH() });   /* 0.8.1: the crosshair moves with the mouse at the screen's own rate (it waited for the 60 fps game frame) */
 addEventListener('pointerdown', e => {
   unlock(); AIM.x = e.clientX; AIM.y = e.clientY; AIM.out = edge(e.clientX, e.clientY);
   if (G.state === 'cont' && e.button === 0 && !e.target.closest('.btn')) { doContinue(); return }
   if (G.state !== 'play' || G.paused) return;
   if (e.button === 2 || AIM.out) { startReload(); return }
   if (e.button === 1 || e.button === 3 || e.button === 4) { e.preventDefault(); return }
-  if (e.button === 0) { AIM.down = true; AIM.fresh = true }
+  if (e.button === 0) { AIM.down = true; AIM.fresh = true; AIM.at = performance.now(); if (!G.manual) stepGun(0) }   /* 0.8.1: the shot goes off on the click itself, not on the next frame */
 });
 addEventListener('pointerup', e => { if (e.button === 0) AIM.down = false });
 addEventListener('pointercancel', () => AIM.down = false);
@@ -176,31 +187,31 @@ const FLASHT = new THREE.TextureLoader().load('assets/fx3/muzzle_star.webp'); FL
    grip, the gun fitted into the right fist, both arms brought to it with two-bone IK, forearm twist, and the GLB is
    in the camera frame (eye at the origin, -Z ahead, +Y up). Nodes: armR, armL (moves for the reload), frame, slide (recoils), mag (drops),
    Muzzle, Eject, Grip (the pivot: VMH sits there, so recoil and the reload cant turn about the hand) */
-const FPG = {}; const loadFP = () => opt('assets/fp/fp_hands.glb').then(h => { if (h) { FPG.hands = h; return } return opt('assets/fp/fp_pistol.glb').then(g => { if (g) FPG.pistol = g.scene }) });
+const FPG = {}; const loadFP = () => opt('assets/fp/lfg.glb', true).then(h => { if (h) { FPG.hands = h; return } return opt('assets/fp/fp_pistol.glb').then(g => { if (g) FPG.pistol = g.scene }) });
 /* 0.4.1 viewmodel: "FPS pistol animations" by Cransh (CC BY 4.0): gloved hands and a pistol with idle, fire and reload clips.
    Drawn in its own pass with its own 50 degree camera (the game camera is about 30 degrees, far too narrow for hands); the old arms are retired */
 const VM2 = { on: false, S: null, cam: null, hold: null, mx: null, act: {}, flash: null, ft: 0, yaw: 0, pit: 0 };
+/* 0.8.1 (Jacob: "i dont want to see the hand. make the gun look like the lightgun model/judge dredd/big futuristic pistol"): one big sci-fi sidearm and
+   nothing holding it, "Cyberpunk pistol" by asdasd1211 (CC BY 4.0). Still its own scene, camera and pass; recoil and reload are moved in code.
+   GP (?gun=x,y,z,yaw,length): where it's held in front of the eye, how far it turns to show its side, how long it is */
+const GP = (new URLSearchParams(location.search).get('gun') || '0.13,-0.192,-0.35,0.17,0.31').split(',').map(Number);
 function buildVM2(g) {
   const V = VM2; V.S = new THREE.Scene(); V.cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.01, 10);
-  V.S.add(new THREE.HemisphereLight(0xdfe8ff, 0x5a5048, 1.5)); const k = new THREE.DirectionalLight(0xfff0dd, 2.4); k.position.set(1.2, 2, 1.5); V.S.add(k);
-  V.hold = new THREE.Group(); V.S.add(V.hold); const m = g.scene; m.rotation.y = Math.PI; m.position.set(0, -0.13, -0.1); V.hold.add(m);
-  /* 0.5.2: anything of the arms closer than 16 cm to the eye is cut away (the open end of the left sleeve swung into view when aiming right) */
-  R.localClippingEnabled = true; const near = [new THREE.Plane(new THREE.Vector3(0, 0, -1), -0.16)];
-  m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; if (o.material.name === 'arms') { o.material.clippingPlanes = near; o.material.needsUpdate = true } } });
-  V.mx = new THREE.AnimationMixer(m); const clip = n => g.animations.find(a => a.name.endsWith(n));
-  for (const [k2, n] of [['idle', 'Idle'], ['fire', 'Fire'], ['reload', 'Reload_easy']]) { const c = clip(n); if (!c) continue; const a = V.mx.clipAction(c); if (k2 !== 'idle') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true } V.act[k2] = a }
-  if (V.act.idle) V.act.idle.play(); V.mx.addEventListener('finished', e => { if (e.action !== V.act.idle && V.act.idle) { V.act.idle.reset().play(); V.act.idle.crossFadeFrom(e.action, 0.12, false) } });
-  V.mx.update(0); m.updateMatrixWorld(true);
-  /* the muzzle: front of the pistol (the gun's own material is 'Material') */
-  const b = new THREE.Box3(); m.traverse(o => { if (o.isMesh && o.material && o.material.name !== 'arms') b.expandByObject(o, true) });
+  V.S.add(new THREE.HemisphereLight(0xdfe8ff, 0x5a5048, 1.1)); const k = new THREE.DirectionalLight(0xfff0dd, 3.0); k.position.set(-1.2, 2, 1.2); V.S.add(k); const k2 = new THREE.DirectionalLight(0x9fc4ff, 1.1); k2.position.set(1.5, 0.6, -1); V.S.add(k2); if (W.skyEnv) { V.S.environment = W.skyEnv; V.S.environmentIntensity = 0.7 }
+  V.hold = new THREE.Group(); V.S.add(V.hold); const b = new THREE.Box3().setFromObject(g.scene), sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), kk = GP[4] / sz.x;
+  /* the model lies along x with its muzzle at -x; the pivot is the grip, so the muzzle climbs about it */
+  const m = V.gun = new THREE.Group(), tn = new THREE.Group(); g.scene.position.sub(new THREE.Vector3(b.max.x - sz.x * 0.2, c.y, c.z)); tn.add(g.scene); tn.rotation.y = -Math.PI / 2; tn.scale.setScalar(kk); m.add(tn); m.rotation.order = 'YXZ'; V.hold.add(m);
+  V.em = []; m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; if (o.material.emissiveMap) { o.material.emissive.setScalar(1); o.material.emissiveIntensity = 1.6; V.em.push(o.material) } } });
+  V.rec = 0; V.rv = 0; V.S.updateMatrixWorld(true);   /* measured square-on; poseGun holds it from here */
+  b.setFromObject(m, true);
   let mz = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y - (b.max.y - b.min.y) * 0.18, b.min.z - 0.01);
   /* 0.7.0: the bore from the gun's own vertices (the box guess sat halfway down the slide): the front-most 12 mm of the gun, the top half of it */
   { const P = [], v = new THREE.Vector3(); m.traverse(o => { if (!o.isMesh || !o.material || o.material.name === 'arms') return; const n = o.geometry.attributes.position.count; for (let i = 0; i < n; i++) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld); if (v.z < b.min.z + 0.012) P.push(v.clone()) } });
     if (P.length > 3) { let y0 = 1e9, y1 = -1e9, x = 0; for (const p of P) { y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); x += p.x } const top = P.filter(p => p.y > (y0 + y1) / 2); let tx = 0, ty = 0; for (const p of top) { tx += p.x; ty += p.y } mz = new THREE.Vector3(tx / top.length, ty / top.length, b.min.z - 0.004) } }
-  V.hold.worldToLocal(mz); V.mz = mz.clone();
+  m.worldToLocal(mz); V.mz = mz.clone();
   /* 0.7.0 muzzle flash (Jacob: "fix the muzzle flash, make it better"). The old one was one flat star drawn over everything, so from behind
      the gun it sat on the slide like a sticker. Now it is a group at the muzzle: a small star drawn just ahead of the muzzle, a forward flame cone, a white-hot core, a soft warm glow, and a real light on the gloves and gun */
-  const F = V.flash = new THREE.Group(); F.position.copy(mz).add(new THREE.Vector3(0, 0, -0.03));   /* just in front of the muzzle */ F.visible = false; V.hold.add(F);
+  const F = V.flash = new THREE.Group(); F.position.copy(mz).add(new THREE.Vector3(0, 0, -0.03));   /* just in front of the muzzle */ F.visible = false; m.add(F);
   const ST = FLASHT.clone(); ST.needsUpdate = true; ST.repeat.set(0.25, 0.25); V.st = ST;
   const add = (o, ro) => { o.renderOrder = ro; o.frustumCulled = false; F.add(o); return o };
   V.star = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: ST, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, depthTest: false })), 9);
@@ -211,25 +222,32 @@ function buildVM2(g) {
     g.beginPath(); g.moveTo(32, 256); g.bezierCurveTo(-4, 190, 14, 80, 32, 0); g.bezierCurveTo(50, 80, 68, 190, 32, 256); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, depthTest: false }), geo = new THREE.PlaneGeometry(1, 1); geo.translate(0, 0.5, 0); geo.rotateX(-Math.PI / 2);
     V.cone = new THREE.Group(); for (let i = 0; i < 2; i++) { const p = new THREE.Mesh(geo, m); p.rotation.z = i * Math.PI / 2; p.renderOrder = 9; p.frustumCulled = false; V.cone.add(p) } F.add(V.cone) }
-  V.light = new THREE.PointLight(0xffa050, 0, 0.9, 2); V.light.position.copy(mz).add(new THREE.Vector3(0, 0, 0.03));   /* a little behind the muzzle, so it falls on the slide and gloves */ V.hold.add(V.light);   /* always in the scene, so firing never recompiles a shader */
+  V.light = new THREE.PointLight(0xffa050, 0, 0.9, 2); V.light.position.copy(mz).add(new THREE.Vector3(0, 0, 0.03));   /* a little behind the muzzle, so it falls on the slide and gloves */ m.add(V.light); poseGun(0);   /* always in the scene, so firing never recompiles a shader */
   V.on = true;
   POST.f = () => { if (!VM.visible) return; V.cam.aspect = cam.aspect; V.cam.updateProjectionMatrix(); const ac = R.autoClear; R.autoClear = false; R.clearDepth(); R.render(V.S, V.cam); R.autoClear = ac };
 }
-function stepVM2(rdt) { const V = VM2; if (!V.on) return; V.mx.update(rdt);
-  const nx = clamp(AIM.x / innerWidth * 2 - 1, -1, 1), ny = clamp(1 - AIM.y / innerHeight * 2, -1, 1), k = 1 - Math.exp(-rdt * 10);
-  V.yaw += (0.02 - nx * 0.06 - V.yaw) * k; V.pit += (ny * 0.05 - V.pit) * k;   /* held low right, angled in, turning a little toward the cursor (the centre stays clear) */
-  V.hold.rotation.set(V.pit + VIEW.kick * 0.22, V.yaw, -0.04, 'YXZ'); V.hold.position.set(0.028 + nx * 0.01, -0.062 + ny * 0.008 - VIEW.kick * 0.01, 0.0 + VIEW.kick * 0.03);
+/* the gun's pose: kicked back and up by a stiff spring, and on a reload dipped out of the way, rolled over and snapped back */
+function poseGun(rdt) { const V = VM2, m = V.gun; for (let t = rdt; t > 0; t -= 0.004) { const h = Math.min(t, 0.004); V.rv += (-V.rec * 620 - V.rv * 38) * h; V.rec += V.rv * h } const r = V.rec, q = GS.rel > 0 ? clamp(1 - GS.rel / GUN.pistol.reload, 0, 1) : 0, d = Math.sin(Math.min(1, q * 1.25) * Math.PI) ** 0.8;
+  const sl = q > 0.55 && q < 0.8 ? Math.sin((q - 0.55) / 0.25 * Math.PI) : 0;   /* the slap as the fresh magazine goes home */
+  m.position.set(GP[0] - d * 0.02, GP[1] - d * 0.03 + r * 0.012 + sl * 0.012, GP[2] + r * 0.05 + d * 0.03); m.rotation.set(r * 0.3 + d * 0.42, GP[3] + d * 0.4, -r * 0.05 + d * 0.22); for (const e of V.em) e.emissiveIntensity = 1.6 + Math.max(0, r) * 3 }
+function stepVM2(rdt) { const V = VM2; if (!V.on) return; poseGun(rdt);
+  const nx = clamp(AIM.x / innerWidth * 2 - 1, -1, 1), ny = clamp(1 - AIM.y / innerHeight * 2, -1, 1), k = 1 - Math.exp(-rdt * 26);   /* 0.8.1: was 10, which trailed the crosshair by a tenth of a second */
+  V.yaw += (0.01 - nx * 0.15 - V.yaw) * k; V.pit += ((ny > 0 ? ny * 0.035 : ny * 0.05) - V.pit) * k;   /* held low right, angled in, turning a little toward the cursor (the centre stays clear) */
+  V.hold.rotation.set(V.pit, V.yaw, 0, 'YXZ'); V.hold.position.set(nx * 0.022, ny * 0.004 + Math.sin(VIEW.bob * 2) * 0.003 * G.speedK, 0);
+  stepFlash(rdt) }
+/* 0.8.5: also run as the shot is fired: a first shot fired after the gun's step was drawn one frame at the sprites' own size, a metre wide */
+function stepFlash(rdt) { const V = VM2;
   if (V.flash.visible) { V.ft -= rdt; const k = Math.max(0, V.ft / V.fd), o = 1 - k;   /* k runs 1 to 0 over the flash */
     V.star.material.opacity = Math.min(1, k * 1.6); V.star.scale.setScalar(V.fs * (0.85 + o * 0.45));
     V.core.material.opacity = k; V.core.scale.setScalar(V.fs * 0.45 * (1 - o * 0.5));
     V.glow.material.opacity = 0.5 * k; V.glow.scale.setScalar(V.fs * (3 + o));
     V.cone.scale.set(V.fs * 0.55, V.fs * (1.5 + o * 0.8), V.fs * 0.55); V.cone.children.forEach(m => m.material.opacity = k);
     V.light.intensity = 5 * k * k; if (V.ft <= 0) { V.flash.visible = false; V.light.intensity = 0 } } }
-function vm2Fire() { const V = VM2; if (!V.on) return; if (V.act.fire) { V.act.fire.reset().setEffectiveTimeScale(1.4).play(); if (V.act.idle) V.act.fire.crossFadeFrom(V.act.idle, 0.03, false) }
+function vm2Fire() { const V = VM2; if (!V.on) return; V.rv += 26;
   V.flash.visible = true; V.fd = V.ft = rnd(0.05, 0.065); V.fs = rnd(0.06, 0.075); V.star.material.rotation = rnd(0, 6.28); V.cone.rotation.z = rnd(0, 1.57);
   { const f = (Math.random() * 15) | 0; V.st.offset.set((f % 4) * 0.25, 0.75 - ((f / 4) | 0) * 0.25) }   /* a fresh star each shot (frame 16 is the thin one, left out) */
-  V.star.position.set(0, 0, -0.012); V.cone.position.set(0, 0, 0) }
-function vm2Reload(t) { const V = VM2; if (!V.on || !V.act.reload) return; const a = V.act.reload; a.reset().setEffectiveTimeScale(a.getClip().duration / t).play(); a.crossFadeFrom(V.act.fire && V.act.fire.isRunning() ? V.act.fire : V.act.idle, 0.08, false) }
+  V.star.position.set(0, 0, -0.012); V.cone.position.set(0, 0, 0); stepFlash(0) }
+function vm2Reload() {}   /* poseGun follows GS.rel */
 const VMR = { slide: null, slide0: null, slideAx: null, mag: null, mag0: null, armL: null, armL0: null, slideT: 0, shells: [], shellGeo: null, shellMat: null };
 function buildVM() {
   S.add(cam); cam.add(VM); VM.add(VMH); VMH.rotation.order = 'XYZ';
@@ -275,7 +293,7 @@ function stepView(dt, rdt) {
   if (b) { tx = b.look[0]; tz = b.look[1]; ty = b.look[2] || 1.5 } else if (al) { tx = al[0]; tz = al[1] } else { tx = VIEW.x + VIEW.tx * 12; tz = VIEW.z + VIEW.tz * 12 }
   /* 0.8.0: the view leans a little toward the men still standing, slowly enough that it never pulls an aim off */
   if (b || al) { let n = 0, sx2 = 0; for (const e of CR) if (e.alive && !e.D.civ && e.state !== 'wait') { n++; sx2 += Math.atan2(e.x - VIEW.x, Math.max(1, VIEW.z - e.z)) } const L = Math.max(4, VIEW.z - tz), w = n ? clamp(sx2 / n, -0.5, 0.5) * 0.22 * L : 0; VIEW.lean = (VIEW.lean || 0) + (w - (VIEW.lean || 0)) * (1 - Math.exp(-rdt * 1.1)); tx += VIEW.lean } else VIEW.lean = 0;
-  const k = 1 - Math.exp(-rdt * (b ? 2.2 : 3.2)); VIEW.lx += (tx - VIEW.lx) * k; VIEW.ly += (ty - VIEW.ly) * k; VIEW.lz += (tz - VIEW.lz) * k;
+  const k = 1 - Math.exp(-rdt * (b ? 3.4 : 4.2)); VIEW.lx += (tx - VIEW.lx) * k; VIEW.ly += (ty - VIEW.ly) * k; VIEW.lz += (tz - VIEW.lz) * k;
   CAM.trauma = Math.max(0, CAM.trauma - rdt * 1.6); const s = CAM.trauma * CAM.trauma, t = CLOCK.t * 31;
   const sx = s * 0.16 * (Math.sin(t * 1.3) + Math.sin(t * 2.9) * 0.5), sy = s * 0.12 * Math.cos(t * 1.7);
   const by = Math.sin(VIEW.bob * 2) * 0.035 * G.speedK, bx = Math.cos(VIEW.bob) * 0.025 * G.speedK;
@@ -308,7 +326,9 @@ function stepView(dt, rdt) {
   if (vmFlash.visible && (vmFlash.userData.t -= rdt) <= 0) vmFlash.visible = false;
   stepVM2(rdt);
 }
-function muzzleWorld(out) { const v = VMG[GS.w]; if (!v || !VM.visible) return out.copy(cam.position).addScaledVector(_d, 0.6).setY(cam.position.y - 0.2); v.tip.updateMatrixWorld(true); return v.tip.getWorldPosition(out) }
+/* 0.8.5: the gun on screen has its own scene and camera: its barrel tip is carried over to the same screen spot, 1.3 m into the world */
+function muzzleWorld(out) { if (VM2.on && VM2.flash) { VM2.flash.updateWorldMatrix(true, false); VM2.cam.updateMatrixWorld(true); VM2.flash.getWorldPosition(out).project(VM2.cam); out.z = 0.5; cam.updateMatrixWorld(true); out.unproject(cam).sub(cam.position).normalize(); return out.multiplyScalar(1.3).add(cam.position) }
+  const v = VMG[GS.w]; if (!v || !VM.visible) return out.copy(cam.position).addScaledVector(_d, 0.6).setY(cam.position.y - 0.2); v.tip.updateMatrixWorld(true); return v.tip.getWorldPosition(out) }
 
 // ---------- shooting: hitscan from the camera through the cursor onto the crooks' hit zones; a light aim assist ----------
 const _o = new THREE.Vector3(), _dir = new THREE.Vector3(), _mz = new THREE.Vector3(), _sp = new THREE.Vector3(), _bw = new THREE.Vector3();
@@ -354,13 +374,16 @@ function scan(o, d, tracerOn, strike, surfaceOnly = false) {
     if (tracerOn && Math.random() < 0.5) tracer(o, d, stopT) }
   return null;
 }
-function tracer(o, d, t) { t = Math.min(t, 60); FX.lines.add({ A: [_mz.x, _mz.y, _mz.z], B: [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t], life: 0.04, w: 0.03, c: [1, 0.88, 0.6], slide: true }) }
+function tracer(o, d, t) { t = Math.min(t, 60); FX.lines.add({ A: [_mz.x, _mz.y, _mz.z], B: [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t], life: 0.05, w: 0.018, c: [1, 0.88, 0.6], slide: true }) }
 function startReload() { if (GS.rel > 0 || GS.mag === GUN[GS.w].mag || P.dead) return; GS.rel = GUN[GS.w].reload; vm2Reload(GS.rel); snd('reload', { vol: 0.8 }); hudAmmo() }
 function stepGun(dt) {
   GS.cd -= dt;
   if (GS.rel > 0) { GS.rel -= dt; if (GS.rel <= 0) { GS.rel = 0; GS.mag = GUN[GS.w].mag; snd('rack', { vol: 0.5 }); hudAmmo() } }
   /* semi-auto: one round per pull of the trigger (a fresh press), never on a held button */
-  const pull = AIM.fresh || G.botShot; G.botShot = false; AIM.fresh = false;
+  const pull = AIM.fresh || G.botShot; G.botShot = false;
+  /* 0.8.1: a click made while the gun is busy is kept for up to 0.35 s and fires the moment it's ready (it used to be thrown away) */
+  if (AIM.fresh && !P.dead && (GS.cd > 0 || GS.rel > 0) && performance.now() - (AIM.at || 0) < (GS.rel > 0 ? 350 : 200)) return;
+  AIM.fresh = false;
   if (pull && !P.dead && GS.cd <= 0 && GS.rel <= 0) {
     if (GS.mag <= 0) { snd('click', { vol: 0.6, gap: 0.2 }); startReload() }
     else { fire(); GS.cd = GUN[GS.w].cd; GS.mag--; hudAmmo(); if (SET.easy && GS.mag === 0) startReload() }
@@ -384,7 +407,7 @@ crookHooks({
   onSaved(e) { if (G.state !== 'play') return; addScore(500); pop('+500 Civilian Safe', 'big') },
   onThrow(p) { if (G.state === 'play') throwBottle(p, SET.easy ? 2.4 : 1.6) },
   onHandBottle(p) { handBottle(p) },
-  onDoor(id) { openDoor(id); snd('click', { vol: 0.35, gap: 0.1 }) },
+  onDoor(id) { snd('click', { vol: 0.35, gap: 0.1 }); return openDoor(id) },
   onShot(e) { loseLife(false) }
 });
 /* 0.8.0: what the stage pays */
@@ -432,8 +455,8 @@ function stepDirector(dt) {
     const next = ROUTE[STOPS[G.stop + 1]], goal = next ? next.s : ROUTE_LEN;
     /* 0.8.0: ambushes on the move: a route point with amb sends men out as the cop passes; he slows to a walk and holds up 1.5 m on until they're down */
     if (G.ambI === undefined) G.ambI = 0; for (; G.ambI < ROUTE.length && ROUTE[G.ambI].s <= G.s + 0.01; G.ambI++) { const n = ROUTE[G.ambI]; if (n.amb) { G.amb = { s: n.s, look: n.look, t: 0 }; G.ambA = n.amb.slice() } }
-    let cap = 5.2; if (G.amb) { G.amb.t += dt; while (G.ambA.length && G.ambA[0].t <= G.amb.t) spawnCrook(G.ambA.shift()); if (!G.ambA.length && crooksLeft() === 0) { G.amb = null; G.moveT0 = CLOCK.t } else cap = 1.5 * clamp((G.amb.s + 1.5 - G.s) / 0.6, 0, 1) }
-    const left = goal - G.s, want = Math.min(cap, 5.2 * clamp(Math.min(left / 1.5, (CLOCK.t - G.moveT0) / 0.35), 0.25, 1)); G.sp = (G.sp || 0) + (want - (G.sp || 0)) * Math.min(1, dt * 7); const sp = G.sp; G.speedK = sp / 5.2;
+    let cap = 6; if (G.amb) { G.amb.t += dt; while (G.ambA.length && G.ambA[0].t <= G.amb.t) spawnCrook(G.ambA.shift()); if (!G.ambA.length && crooksLeft() === 0) { G.amb = null; G.moveT0 = CLOCK.t } else cap = 1.5 * clamp((G.amb.s + 1.5 - G.s) / 0.6, 0, 1) }
+    const left = goal - G.s, want = Math.min(cap, 6 * clamp(Math.min(left / 1.5, (CLOCK.t - G.moveT0) / 0.25), 0.25, 1)); G.sp = (G.sp || 0) + (want - (G.sp || 0)) * Math.min(1, dt * 7); const sp = G.sp; G.speedK = sp / 5.2;
     G.s = Math.min(goal, G.s + sp * dt); VIEW.bob += dt * sp * 1.5;
     if (G.s >= goal - 0.02 && !G.amb) { if (next) startStop(ROUTE.indexOf(next)); else win() }
   } else if (G.phase === 'stop') {
@@ -517,11 +540,11 @@ function dayLook() {
   if (W.moon) { W.moon.color.setHex(0xfff0d6); const sc = W.moon.shadow.camera; Object.assign(sc, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 130 }); sc.updateProjectionMatrix(); W.moon.shadow.mapSize.setScalar(TOUCH ? 1024 : 2048); if (W.moon.shadow.map) { W.moon.shadow.map.dispose(); W.moon.shadow.map = null } }
   if (W.torch) { W.torch.visible = false; W.torch.intensity = 0 } if (W.heroL) W.heroL.intensity = 0;
   S.background = new THREE.Color(m.fog); S.fog = new THREE.Fog(m.fog, W.skyEnv ? 40 : 34, W.skyEnv ? 230 : 120); R.toneMappingExposure = 1.05;
-  if (W.skyEnv) { S.environment = W.skyEnv; S.environmentIntensity = 0.62; W.moon.color.setHex(0xffe6c0); W.moon.shadow.mapSize.setScalar(4096); W.moon.shadow.bias = -0.0003; W.moon.shadow.normalBias = 0.025; W.sunOff = [-20, 26, 16] }
+  if (W.skyEnv) { S.environment = W.skyEnv; S.environmentIntensity = 0.62; W.moon.color.setHex(0xffe6c0); W.moon.shadow.mapSize.setScalar(3072); W.moon.shadow.bias = -0.0003; W.moon.shadow.normalBias = 0.025; W.sunOff = [-20, 26, 16] }
 }
 
 // ---------- HUD ----------
-let hudN = 0;
+let hudN = 0, shT = 1;
 function hudAmmo() { const g = GUN[GS.w], el = $('amb'); if (el.children.length !== g.mag) el.innerHTML = '<i></i>'.repeat(g.mag);
   for (let i = 0; i < g.mag; i++) el.children[i].classList.toggle('x', GS.rel > 0 || i >= GS.mag);
   $('amw').classList.toggle('empty', GS.mag === 0); $('wn').textContent = g.name; $('rl').classList.toggle('on', GS.mag === 0 && GS.rel <= 0) }
@@ -551,7 +574,8 @@ function stepLocks() { let n = 0;
     el.style.display = 'block'; el.style.width = el.style.height = sz + 'px'; el.style.borderColor = el.style.color = k > 0.6 ? 'hsl(0,95%,52%)' : 'hsl(28,95%,54%)'; el.classList.toggle('hot', k > 0.6);
     el.style.transform = `translate(${(_sp.x + 1) / 2 * innerWidth - sz / 2}px,${(1 - _sp.y) / 2 * innerHeight - sz / 2}px)`; for (let q = 0; q < 4; q++) { const a = Math.PI / 4 + q * Math.PI / 2, r = sz * (0.62 - 0.2 * k); el.children[q + 1].style.transform = `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px) rotate(${a}rad)` } }
   for (let i = n; i < LOCKS.length; i++) LOCKS[i].style.display = 'none' }
-function stepXH(dt) { const el = $('xh'); el.style.transform = `translate(${AIM.x}px,${AIM.y}px) scale(var(--xs,1))`;   /* scale after the move, so a bigger crosshair stays centred on the aim (0.6.3) */ if (xhT > 0 && (xhT -= dt) <= 0) el.classList.remove('hit', 'kill') }
+function placeXH() { $('xh').style.transform = `translate(${AIM.x}px,${AIM.y}px) scale(var(--xs,1))` }
+function stepXH(dt) { const el = $('xh'); placeXH();   /* scale after the move, so a bigger crosshair stays centred on the aim (0.6.3) */ if (xhT > 0 && (xhT -= dt) <= 0) el.classList.remove('hit', 'kill') }
 
 // ---------- the showcase bot: takes the crook whose ring is closest to closing (else the nearest), squeezes off a round when on him; never fires at a civilian ----------
 function stepBot(dt) {
@@ -577,17 +601,18 @@ function seen(e) { for (const b of [e.c.spine, e.c.zb && e.c.zb.head]) { if (!b)
 const VIEWK = { maxAim: 2, tellK: 1, seen, canThrow: () => bottlesUp() < 1 };
 /* the watchdog: a crook stuck out of sight for 4 s slips away (no score, no stall); the boss is moved to his next mark instead */
 function watchCrooks() { for (const e of CR) { if (!e.alive || e.D.civ || (e.hid || 0) < 4) continue; e.hid = 0;
-  if (e.D.boss && e.a.marks) { e.mi = ((e.mi ?? -1) + 1) % e.a.marks.length; e.a.to = e.a.marks[e.mi]; e.state = 'enter'; e.t = 0 } else { e.alive = false; e.state = 'gone'; G.slipped = (G.slipped || 0) + 1 } } }
+  if (e.D.boss && e.a.marks) { e.mi = ((e.mi ?? -1) + 1) % e.a.marks.length; e.a.to = e.a.marks[e.mi]; e.path = [e.a.to]; e.pi = 0; e.state = 'enter'; e.t = 0 } else { e.alive = false; e.state = 'gone'; G.slipped = (G.slipped || 0) + 1 } } }
 
 // ---------- the frame ----------
 let last = performance.now(), perfT = 0, perfN = 0;
 function tick(rdt, doDraw = true) {
   CLOCK.f = (CLOCK.f || 0) + 1;
   let dt = Math.min(0.05, rdt); if (CAM.stop > 0) { CAM.stop -= dt; dt *= 0.08 } const sdt = dt * timeScale();
-  CLOCK.t += sdt; stepLater(); beginFX();
+  CLOCK.t += sdt; CLOCK.k = Math.min(1, sdt * 60); CLOCK.h = Math.min(0.03, sdt * 1.8); stepLater(); beginFX();
   if (G.state === 'play') {
     stepDirector(sdt);
-    stepView(sdt, rdt); if (G.bot) stepBot(rdt); stepGun(sdt);
+    stepView(sdt, rdt); if (G.bot) stepBot(rdt); stepGun(rdt);   /* 0.8.1: the gun runs on real time: the little freeze on each hit used to hold the trigger too */
+   
     stepCrooks(sdt, VIEWK); if ((CLOCK.f & 15) === 0) watchCrooks();
     if ((G.chainT -= sdt) <= 0) { G.chainT = 0; G.chain = 0 }
     if (++hudN % 3 === 0 || G.hpDirty) hud();
@@ -600,18 +625,18 @@ function tick(rdt, doDraw = true) {
   if (G.state === 'play') stepAmbience(sdt, W.fires, [-999, -999]);
   stepXH(rdt); stepLocks();
   stepDoors(sdt); if (G.state === 'play') stepStage(sdt); stepRoom(rdt);
-  if (doDraw) { if (CLOCK.f & 1 || !R.shadowMap.enabled) R.shadowMap.needsUpdate = true; draw() }
+  if (doDraw) { shT += rdt; if (shT > 0.021 || !R.shadowMap.enabled) { shT = 0; R.shadowMap.needsUpdate = true } draw() }
 }
 /* 0.8.0: a warm lamp pool that rides ahead of the cop while he's under the warehouse roof */
 function stepRoom(dt) { if (!W.skyEnv || !W.heroL) return; const z = cam.position.z, on = z < 6 && z > -36 ? 1 : 0; W.heroL.color.setHex(0xffc27a); W.heroL.distance = 24; W.heroL.decay = 1.5; W.heroL.position.set(0, 5.6, clamp(z - 9, -29, -11)); W.heroL.intensity += (on * 11 - W.heroL.intensity) * Math.min(1, dt * 3) }
 /* the title screen: a slow look in through the dock gate */
 function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 3 + Math.sin(t) * 1.2; VIEW.z = 44; VIEW.tx = 0; VIEW.tz = -1;
   cam.position.set(VIEW.x, EYE + 0.6, VIEW.z); cam.lookAt(Math.sin(t * 0.7) * 5, 2, 18); cam.updateMatrixWorld(); CAM.x = VIEW.x; CAM.z = VIEW.z; VM.visible = false }
-/* 0.3.0: a 60 fps cap on a fixed clock (studio rule): slots of 1000/60 ms from the last one, so a 144 or 165 Hz screen still gets an even 60.
-   Simulation steps are 1/60 s. The resolution is settled on the title screen only, never mid-fight (a canvas resize mid-fight is a hitch) */
+/* 0.8.1 (Jacob: 100+ fps): no 60 fps cap in this game. It draws at the screen's own rate, up to 170, on a fixed clock so the frames stay evenly spaced; ?fps=60 brings a cap back. */
 let capAt = 0;
+const FPSCAP = clamp(+(new URLSearchParams(location.search).get('fps') || 170), 30, 360);
 function frame(now) { requestAnimationFrame(frame); if (G.manual) return;
-  if (now < capAt - 1) return; capAt = now - capAt > 100 ? now + 1000 / 60 : capAt + 1000 / 60;
+  if (now < capAt - 1) return; capAt = now - capAt > 100 ? now + 1000 / FPSCAP : capAt + 1000 / FPSCAP;
   const raw = (now - last) / 1000; last = now; stepPad(raw); if (G.paused) return;
   const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 60) - 0.01))), st = Math.min(raw, 4 / 60) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
   if (G.state === 'play') VM.visible = !SET.lg && !P.dead;
@@ -635,7 +660,7 @@ $('lvRow').addEventListener('click', e => { const b = e.target.closest('[data-lv
 $('bNext').onclick = nextLevel; $('bMenu').onclick = toTitle; $('bCont').onclick = doContinue;
 $('pResume').onclick = resume; $('pRestart').onclick = () => { resume(); start(G.lv || 0) }; $('pQuit').onclick = toTitle;
 /* 0.8.0: the artists whose CC BY work is in play (full list with links: CREDITS.md) */
-const CREDITS = [['Characters', 'Adobe Mixamo; DJMaesen; entropy9ine; syedabbas0815'], ['First-Person Pistol', '"FPS Pistol Animations" by Cransh'], ['Vehicles', '"Mercedes Benz Sprinter 2006" by Max; "Range Rover Evoque" by minghauLoh; "Generic Civil Service Vehicles Pack" by Comrade1280'],
+const CREDITS = [['Characters', 'Adobe Mixamo; DJMaesen; entropy9ine; syedabbas0815'], ['First-Person Gun', '"Cyberpunk Pistol" by asdasd1211'], ['Vehicles', '"Mercedes Benz Sprinter 2006" by Max; "Range Rover Evoque" by minghauLoh; "Generic Civil Service Vehicles Pack" by Comrade1280'],
   ['Effects', '"Machine Gun Muzzle Flash Test Effect" by maxi.ariani; Kenney'], ['Props, Sky And Surfaces', 'Poly Haven; ambientCG; Quaternius (CC0)'], ['Sound', 'Sonniss GDC Bundles; audible-edge (CC0)'], ['Music', 'Holst, "Mars", United States Air Force Heritage of America Band']];
 const PANEL = { news: "<h3>What's New</h3>" + CHANGES.map(c => `<h4>${c[0]}</h4><ul>${c.slice(1).map(x => `<li>${x}</li>`).join('')}</ul>`).join(''), cred: '<h3>Credits</h3>' + CREDITS.map(c => `<h4>${c[0]}</h4><ul><li>${c[1]}</li></ul>`).join('') + '<ul><li>Sketchfab models by the named artists are used under CC BY 4.0 (creativecommons.org/licenses/by/4.0), resized and retextured for the game.</li></ul>' };
 let panelOn = ''; const panel = k => { const p = $('changes'), on = !(p.classList.contains('on') && panelOn === k); panelOn = k; p.innerHTML = PANEL[k] + '<button class="btn g" id="cClose">Close</button>'; p.scrollTop = 0; p.classList.toggle('on', on) };
@@ -661,7 +686,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
   /* 0.8.0: the van, a firebomber and the burnt-out paint are drawn once too */
   { const e = spawnCrook({ k: 'thug', bomb: true, to: [7.5, 30] }); warm.push(e) } for (const m of Object.values(ST.movers)) m.o.visible = true; const soot = ST.soot.map(m => { const o = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), m); o.castShadow = o.receiveShadow = true; o.position.set(0, 1, 30); S.add(o); return o });
   if (VMG.pistol) VMG.pistol.g.visible = true; vmFlash.visible = true; const vmOn = VM.visible; if (VM2.on) { VM.visible = true; VM2.flash.visible = true }   /* 0.8.0: the muzzle flash is drawn once here, so the first shot no longer stalls */
-  sparks(0, 1, 30, 4); burst(0, 1.4, 30, 0.5); for (const id in DOORS) openDoor(id); stepDoors(0.5);
+  sparks(0, 1, 30, 4); burst(0, 1.4, 30, 0.5); armourHit(null, 0, 1.4, 30, 8); for (const id in DOORS) openDoor(id); stepDoors(0.5);
   cam.position.set(3, EYE, 44); cam.lookAt(0, 1.4, 18); cam.updateMatrixWorld();
   { const culled = []; S.traverse(o => { if ((o.isMesh || o.isSprite || o.isLine || o.isPoints) && o.frustumCulled) { o.frustumCulled = false; culled.push(o) } });
     R.compile(S, cam); R.shadowMap.needsUpdate = true; draw(); for (const o of culled) o.frustumCulled = true }
@@ -673,10 +698,10 @@ $('ver').textContent = 'v' + VERSION; applySet();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup \u00b7 Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 
 // ---------- test hook ----------
-window.__da = { ST, pickStage, hitStage, sendMover, throwBottle, resetStage, G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, VMR, get ROUTE() { return ROUTE }, get STOPS() { return STOPS }, LEVELS, LV, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, startReload, spawnCrook, crookRay, hitCrook, startStop, seen,
+window.__da = { ST, pickStage, hitStage, sendMover, throwBottle, resetStage, G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, VMR, get ROUTE() { return ROUTE }, get STOPS() { return STOPS }, LEVELS, LV, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, startReload, spawnCrook, crookRay, hitCrook, startStop, seen, THREE, rayCover3, routeAt, stepCrooks, clearCrooks, stepStage,
   manual(on) { G.manual = on },
   /* QA: one 1/60 s step and draw, timed through a 1-pixel read so the GPU's share counts too (ms) */
-  timedTick() { const g = R.getContext(), px = new Uint8Array(4), t0 = performance.now(); tick(1 / 60, true); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t0 }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight },
+  timedTick(dt = 1 / 60) { const g = R.getContext(), px = new Uint8Array(4), t0 = performance.now(); tick(dt, true); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t0 }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight },
   /* jump the rail to stop n (0-based) and start its first beat */
   toStop(n) { const ni = STOPS[n]; clearCrooks(); G.amb = null; G.ambA = []; G.ambI = ni + 1; G.acts = []; G.boss = null; $('boss').classList.remove('on'); G.stop = n - 1; G.s = ROUTE[ni].s; startStop(ni); routeAt(G.s, _r); VIEW.x = _r.x; VIEW.z = _r.z; const b = ROUTE[ni].stop.beats[0]; VIEW.lx = b.look[0]; VIEW.lz = b.look[1] },
   shoot(x, y) { AIM.x = x; AIM.y = y; AIM.fresh = true } };

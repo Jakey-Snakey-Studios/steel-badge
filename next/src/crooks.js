@@ -4,9 +4,10 @@
 // 0.3.0: the cast is realistic-proportion textured people on one shared skeleton (assets/cast, tools/cast), every clip
 // retargeted from the Mixamo library: pistol idle/walk/run, directional hit reactions, directional and head-shot deaths.
 import { THREE, S, cam, rnd, clamp, opt, hitStop, shake, CLOCK } from './core.js';
-import { template, rig, play, TPL, strideTs, clipLen } from './cast.js';
+import { template, rig, play, TPL, strideTs, clipLen, HITLIGHT } from './cast.js';
 import { snd, impact } from './audio.js';
-import { sparks, FX, muzzleLight, burst, impactHit } from './fx.js';
+import { W } from './world.js';
+import { sparks, FX, muzzleLight, burst, impactHit, armourHit } from './fx.js';
 
 const V3 = THREE.Vector3;
 /* who is who: model variants, hits to drop, lock-on time (s; 0.3.0: all inside the genre's measured 1.2-1.7 s), score. armour halves torso damage. tint: clothing colour variants */
@@ -18,6 +19,8 @@ export const DEF = {
   boss:  { tpl: ['boss_pete'], ownArmour: true, hp: 40, tell: 1.2, score: 20000, gun: 'revolver', armour: true, boss: true, h: 2.25 }
 };
 /* 0.4.0: the arcade cast: Adobe Mixamo characters cut to ~2,600 tris and 256 px textures by tools/cast/build.py --arcade */
+/* clips only one man needs, kept out of his GLB (tools/cast/rope.py cuts them) */
+const EXTRA = { guard_swat: 'rope', boss_pete: 'swagger', thug_masked: 'throw' };
 const FILES = ['suit_joe', 'suit_josh', 'thug_leonard', 'thug_david', 'thug_alex', 'thug_balaclava', 'thug_mohawk', 'thug_dealer', 'thug_masked', 'guard_swat', 'guard_mask', 'boss_pete'];   /* 0.4.1: no civilians (the user's call) */
 const PIXEL = sc => sc.traverse(o => { if (o.isMesh && o.material.map) { const t = o.material.map; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; t.anisotropy = 1; t.needsUpdate = true } });
 /* clothing tints, multiplied over the texture (the textures carry the detail; the tint keeps a crowd from repeating) */
@@ -41,7 +44,7 @@ let HOOK = {}; export const crookHooks = h => HOOK = h;
 const GUNM = {};
 
 export async function loadCrooks() {
-  await Promise.all(FILES.map(k => template(k, 'assets/cast/mx/' + k + '.glb', 1.8, { rim: [0.1, 0.1, 0.12], prepare: PIXEL })));
+  await Promise.all(FILES.map(k => template(k, 'assets/cast/mx/' + k + '.glb', 1.8, { rim: [0.1, 0.1, 0.12], prepare: PIXEL, extra: EXTRA[k] ? 'assets/cast/mx/' + EXTRA[k] + '.json' : null })));
   const [p, r] = await Promise.all([opt('assets/people/pistol_1.glb'), opt('assets/people/revolver_1.glb')]);
   GUNM.pistol = p && p.scene; GUNM.revolver = r && r.scene;
   for (const g of Object.values(GUNM)) if (g) g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.material.flatShading = true; m.material.transparent = false; m.material.opacity = 1; m.material.alphaTest = 0; m.material.needsUpdate = true } });
@@ -56,8 +59,24 @@ function arm(c, kind) { const src = GUNM[kind]; const sock = c.bn.Gun; if (!src 
   w.quaternion.setFromRotationMatrix(_gb); sock.add(w); return w }
 
 /* 0.8.0: the firebomber's bottle in his right hand, held upright by the neck */
-let BOTTLE = null; export const setBottle = o => BOTTLE = o;
+let BOTTLE = null; export const setBottle = o => { BOTTLE = o; o.updateMatrixWorld(true); BTOP = new THREE.Box3().setFromObject(o).max.y / o.scale.y };
 function bottleArm(c) { const sock = c.bn.Gun; if (!BOTTLE || !sock) return null; const w = new THREE.Group(); w.add(BOTTLE.clone(true)); c.m.updateMatrixWorld(true); w.scale.setScalar(1 / sock.getWorldScale(new V3()).x); sock.add(w); return w }
+/* 0.8.6: whatever his arm does he holds the bottle neck up, tipped back a little as the arm swings; it lay along his forearm like a cuff */
+let BTOP = 0.24; const _bq = new THREE.Quaternion(), _be = new THREE.Euler();
+function upright(e) { const g = e.gun, p = g.parent; if (!p) return; p.getWorldQuaternion(_bq).invert(); _be.set(e.state === 'throw' ? -0.5 : -0.12, e.face, 0, 'YXZ'); g.quaternion.setFromEuler(_be).premultiply(_bq) }
+/* 0.8.6: the clips were made for other bodies, so their hips ride too low or high on ours: feet went 20 cm into the floor and hung 9 cm over it
+   within one stride. Each frame the lower sole is found from the toe and ankle joints and the man is moved so it rests on the floor. A walk
+   always has a foot down, so he is lowered as well as lifted; in a run or a stagger both feet may leave the ground, so he is only lifted. */
+const _fp = new THREE.Vector3(), SOLES = {};
+/* 0.8.7: how high the toe and ankle joints sit over the real underside of his shoes: the lowest skinned vertex with the feet flat, before any clip
+   runs. Measured once a character (the bounding box the cast is stood on is off by up to several cm) */
+function soleOf(key, c) { if (SOLES[key]) return SOLES[key]; const b = c.bn; if (!b.LeftToeBase || !b.RightToeBase || !b.LeftFoot || !b.RightFoot) return null; let lo = 1e9; c.root.updateMatrixWorld(true);
+  c.m.traverse(o => { if (!o.isSkinnedMesh) return; o.skeleton.update(); const n = o.geometry.attributes.position.count; for (let i = 0; i < n; i++) { o.getVertexPosition(i, _fp).applyMatrix4(o.matrixWorld); if (_fp.y < lo) lo = _fp.y } });
+  if (key === 'thug_dealer') lo += 0.055;   /* his model stands on its toes at rest: measured against his walk */
+  const y = q => q.getWorldPosition(_fp).y - lo; return SOLES[key] = [(y(b.LeftToeBase) + y(b.RightToeBase)) / 2, (y(b.LeftFoot) + y(b.RightFoot)) / 2] }
+function plant(e) { const c = e.c, b = c.bn; if (!c.sole) return; const s = c.root.scale.y, y = q => q.getWorldPosition(_fp).y; c.root.updateMatrixWorld(true);
+  const d = e.y - Math.min(y(b.LeftToeBase) - c.sole[0] * s, y(b.RightToeBase) - c.sole[0] * s, y(b.LeftFoot) - c.sole[1] * s, y(b.RightFoot) - c.sole[1] * s);
+  c.root.position.y += d > 0 ? d : e.state === 'enter' && !e.a.run ? Math.max(d, -0.14) : 0 }
 /* clothing tint per spawn (materials named cloth_* by the cast builder) */
 /* 0.3.0: every material is his own copy (same shader program) carrying his flash uniform, so the white hit flash lights only him */
 function tint(c, k, flashU) { const T = TINT[k] || [[1, 1, 1]], t = T[(Math.random() * T.length) | 0], j = rnd(0.94, 1.06), done = new Map();
@@ -90,7 +109,7 @@ const _p = new V3(), _c = new V3();
 /* 0.8.0: the face seen least among the men out now, so nobody stands beside his twin while other faces are free */
 function freshFace(l) { let best = [], n0 = 1e9; for (const k of l) { let n = 0; for (const e of CR) if (e.tpl === k) n += e.alive ? 10 : 1; if (n < n0) { n0 = n; best = [k] } else if (n === n0) best.push(k) } return best[(Math.random() * best.length) | 0] }
 export function spawnCrook(a) {
-  const D = DEF[a.k], key = a.tpl || freshFace(D.tpl), c = rig(TPL[key]), flashU = { value: 0 };
+  const D = DEF[a.k], key = a.tpl || (a.bomb ? 'thug_masked' : freshFace(D.tpl)), c = rig(TPL[key]), flashU = { value: 0 };
   tint(c, a.k, flashU);
   c.bn = {}; c.m.traverse(o => { if (o.isBone) c.bn[o.name] = o }); c.m.updateMatrixWorld(true);
   /* the retro rig has one torso bone and no neck: chest and gut both ride the Spine, the neck is the head's base */
@@ -103,25 +122,69 @@ export function spawnCrook(a) {
     const ch = cre && named(cre); if (ch === b) { const h = c.bn.Head; if (h) { h.getWorldPosition(_c); mk.position.copy(b.worldToLocal(_c)).multiplyScalar(n === 'gut' ? 0.2 : 0.55) } } else if (ch) { ch.getWorldPosition(_c); mk.position.copy(b.worldToLocal(_c)).multiplyScalar(0.5) }
     c.zb[n] = mk }
   c.spine = c.zb.chest; c.neck = c.bn.Neck; c.hips = c.bn.Hips; c.hips0 = c.hips ? c.hips.position.clone() : null;
-  const from = a.from || a.to, e = { a, D, c, k: a.k, tpl: key, x: from[0], z: from[1], y: a.y || 0, hp: D.hp, max: D.hp, alive: true, state: a.pop ? 'pop' : 'enter', t: 0,
-    aimT: 0, aw: 0, flashU, flashF: 0, cool: rnd(0.2, 0.7), shots: 0, gun: null, kicks: [], kb: new V3(), fall: null, juggle: 0, face: 0, lift: a.pop ? -0.95 : 0, dead: 0 };
+  /* 0.8.2: how he gets there. door: straight out of the doorway past the open leaf, then on to his mark; via: corners he walks round;
+     climb: up over an edge (a container's far side, the pier); rope: down a line from the roof. dr = the door he uses */
+  const dr = a.door && HOOK.onDoor ? HOOK.onDoor(a.door) : null, path = (a.via || []).concat([a.to]); let from = a.from || a.to;
+  if (dr) { const dx = Math.sin(dr.ry), dz = Math.cos(dr.ry); const u = (dr.deep || 0) + (a.k === 'boss' ? 0.8 : 0.6); from = [dr.x - dx * u, dr.z - dz * u]; path.unshift([dr.x + dx * 1.15, dr.z + dz * 1.15]) }
+  const e = { a, D, c, k: a.k, tpl: key, x: from[0], z: from[1], y: a.y || 0, hp: D.hp, max: D.hp, alive: true, state: a.pop ? 'pop' : a.climb ? 'climb' : a.rope ? 'rope' : 'enter', path, pi: 0, lv: 0, t: 0,
+    aimT: 0, aw: 0, flashU, flashF: 0, cool: rnd(0.2, 0.7), shots: 0, gun: null, kicks: [], kb: new V3(), fall: null, juggle: 0, face: 0, lift: a.pop ? -0.95 : a.climb ? -2.05 : a.rope || 0, dead: 0 };
+  if (path[0]) e.face = Math.atan2(path[0][0] - e.x, path[0][1] - e.z);
   if (!D.civ && D.gun) e.gun = a.bomb ? null : arm(c, D.gun);
   if (a.bomb) { e.bomb = true; e.gun = bottleArm(c); e.cool = rnd(0.3, 0.6) }   /* 0.8.0: a firebomber: a lit bottle instead of a pistol */
+  c.sole = soleOf(key, c);
   if (D.h) c.root.scale.setScalar(D.h / 1.8);
   if (D.armour && !D.ownArmour) armourUp(e);   /* 0.4.0: the SWAT models and the boss wear their own armour */
   c.root.position.set(e.x, e.y + e.lift, e.z); S.add(c.root);
+  /* 0.8.3: he walks out of the dark: black at the back of the doorway or the container, full daylight by the time he's out (never sliced by the dark behind him) */
+  if (dr) { e.dr = dr; e.shade = 0; e.dk = [Math.sin(dr.ry), Math.cos(dr.ry), dr.deep ? dr.deep * 0.95 : 0.5, dr.deep || 0]; e.y0 = e.y; if (dr.step) e.y += dr.step }
   /* a door act: the door swings open first, he steps through 0.35 s later (hidden in the dark doorway until then) */
-  if (a.door) { e.state = 'wait'; c.root.visible = false; HOOK.onDoor && HOOK.onDoor(a.door) }
-  play(c, a.pop ? idleOf(e) : walkOf(e), { fade: 0 });
+  if (a.door) { e.state = 'wait'; c.root.visible = false }
+  if (a.rope) { c.root.visible = false; e.face = Math.atan2(cam.position.x - e.x, cam.position.z - e.z) + 0.45; dropRope(e, a.rope); e.rk = 1; if (e.gun) e.gun.visible = false }
+  play(c, a.rope && c.acts.rope ? 'rope' : a.pop || a.climb || a.rope ? idleOf(e) : walkOf(e), { fade: 0, ts: a.rope && c.acts.rope ? 0 : 1 });
   CR.push(e); return e;
 }
-const idleOf = e => e.D.civ ? 'idle_civ' : 'idle', walkOf = e => e.D.civ ? 'walk_civ' : 'walk', runOf = e => e.D.civ ? 'run_civ' : 'run';
+/* 0.8.6: the firebomber has no gun, so he moves with his arms free, not in the pistol hold; the boss struts */
+const idleOf = e => e.D.civ || e.bomb ? 'idle_civ' : 'idle', walkOf = e => e.D.civ || e.bomb ? 'walk_civ' : e.c.acts.swagger ? 'swagger' : 'walk', runOf = e => e.D.civ || e.bomb ? 'run_civ' : 'run';
 
 export const crooksLeft = () => { let n = 0; for (const e of CR) if (e.alive && !e.D.civ && e.state !== 'gone') n++; return n };
 export const busy = () => CR.some(e => e.fall && e.state !== 'gone');
 /* 0.8.0: a man who's gone gives back his bone texture and his own copies of the materials (they piled up over a run) */
 function drop(e) { S.remove(e.c.root); e.c.root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose() }) }
-export function clearCrooks() { for (const e of CR) drop(e); CR.length = 0 }
+export function clearCrooks() { for (const e of CR) drop(e); CR.length = 0; for (const r of ROPES) S.remove(r.m); ROPES.length = 0 }
+/* 0.8.2: a fast-rope: it uncoils from the roof, he slides down it, and it's hauled back up after him */
+const ROPES = []; let ropeG = null, ropeM = null; const ROPEF = 0.24;
+function dropRope(e, h) { if (!ropeG) { ropeG = new THREE.CylinderGeometry(0.02, 0.02, 1, 6); ropeG.translate(0, -0.5, 0); ropeM = new THREE.MeshStandardMaterial({ color: 0x2b2a26, roughness: 0.95 }) }
+  const m = new THREE.Mesh(ropeG, ropeM), top = e.y + h + 2.3; m.castShadow = true; m.frustumCulled = false; m.position.set(e.x + Math.sin(e.face) * ROPEF, top, e.z + Math.cos(e.face) * ROPEF); m.scale.y = 0.05; S.add(m); ROPES.push({ m, e, L: top - e.y - 0.03, t: 0, up: 0 }); snd('swish', { vol: 0.6, x: e.x, z: e.z }) }
+/* 0.8.3: two living men never share a spot: the one still walking steps round the other (or the lighter one gives way) */
+function keepApart(dt) { for (let i = 0; i < CR.length; i++) { const a = CR[i]; if (!a.alive || a.lift || a.state === 'wait') continue;
+    for (let j = i + 1; j < CR.length; j++) { const b = CR[j]; if (!b.alive || b.lift || b.state === 'wait' || Math.abs(a.y - b.y) > 0.5) continue; const R = 0.34 * ((a.D.h || 1.8) + (b.D.h || 1.8)) / 1.8, dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz); if (L >= R) continue;
+      const m = b.state === 'enter' && !b.D.boss ? b : a.state === 'enter' && !a.D.boss ? a : b.D.boss ? a : b, s = m === b ? 1 : -1; let nx = L > 0.02 ? dx / L * s : 1, nz = L > 0.02 ? dz / L * s : 0;
+      if (m.state === 'enter') { const t = m.path[m.pi], hx = t[0] - m.x, hz = t[1] - m.z, h = Math.hypot(hx, hz) || 1, sd = nx * hz - nz * hx >= 0 ? 1 : -1; nx = nx * 0.5 + hz / h * sd; nz = nz * 0.5 - hx / h * sd; const n = Math.hypot(nx, nz) || 1; nx /= n; nz /= n }
+      const p = Math.min(R - L, dt * 3.5); m.x += nx * p; m.z += nz * p } } }
+/* 0.8.3: a falling or lying body is kept out of the crates and walls round it: whichever hand, foot or head has gone in, the whole man slides clear */
+const _k = new V3(), LIMBS = ['Head', 'Hips', 'LeftHand', 'RightHand', 'LeftFoot', 'RightFoot', 'LeftLeg', 'RightLeg', 'Spine2'];
+function clearBody(e, dt) { let px = 0, pz = 0; for (const n of LIMBS) { const bn = e.c.bn[n]; if (!bn) continue; bn.getWorldPosition(_k); const r = n === 'Head' || n === 'Spine2' || n === 'Hips' ? 0.16 : 0.11;
+    for (const b of W.boxes) { if (!b.on || b.h < 0.3 || _k.y > b.h + 0.05) continue; const dx = _k.x - b.cx, dz = _k.z - b.cz, reach = b.hx + b.hz + r; if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
+      const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c, ox = b.hx + r - Math.abs(lx), oz = b.hz + r - Math.abs(lz); if (ox <= 0 || oz <= 0) continue;
+      /* out through the side his hips are on, not the side the limb is nearest */
+      const hx = e.x - b.cx, hz = e.z - b.cz, ax = hx * b.c - hz * b.s, az = hx * b.s + hz * b.c, byX = Math.abs(ax) - b.hx > Math.abs(az) - b.hz; const qx = byX ? Math.sign(ax) * (b.hx + r - lx * Math.sign(ax)) : 0, qz = byX ? 0 : Math.sign(az) * (b.hz + r - lz * Math.sign(az));
+      const wx = qx * b.c + qz * b.s, wz = -qx * b.s + qz * b.c; if (Math.abs(wx) > Math.abs(px)) px = wx; if (Math.abs(wz) > Math.abs(pz)) pz = wz } }
+  const L = Math.hypot(px, pz); if (L < 0.005) return; const s = Math.min(1, dt * 5 / L); e.x += px * s; e.z += pz * s; e.fall.vx *= 0.8; e.fall.vz *= 0.8 }
+const solidAt = (x, z, y) => W.boxes.some(b => { if (!b.on || b.h < y + 0.4) return false; const dx = x - b.cx, dz = z - b.cz; return Math.abs(dx * b.c - dz * b.s) < b.hx + 0.2 && Math.abs(dx * b.s + dz * b.c) < b.hz + 0.2 });
+function stepRopes(dt) { for (let i = ROPES.length - 1; i >= 0; i--) { const r = ROPES[i]; r.t += dt; if (r.e.state !== 'rope') r.up += dt; const k = clamp(r.t / 0.3, 0.02, 1), u = clamp((r.up - 1.0) / 0.7, 0, 1); r.m.scale.y = r.L * k * (1 - u * u);
+  r.m.rotation.z = Math.sin(r.up * 5) * 0.012 * Math.min(1, r.up * 3) * (1 + r.up * 2);   /* 0.8.4: straight while he hangs on it, swings once he lets go */
+  if (u >= 1) { S.remove(r.m); ROPES.splice(i, 1) } } }
+/* 0.8.4: on the rope: Mixamo's "Climbing A Rope" (its hanging part, breathing slowly). He leans back so his boots meet the line his hands are on,
+   and the whole man is moved so that line is the rope; it eases off over a quarter second once he lands, is hit or lets go. rk: how much of it is on */
+const _ht = new V3(), _hp = new V3(), RLEAN = 0.2, RDROP = 0.72;
+/* the middle of the grip, not the wrist: most of the way to the middle finger's base. The raised hand counts most, it is the one you see */
+const _pm = new V3(); function palm(h, o) { let m = h.userData.mid; if (m === undefined) { m = null; h.traverse(b => { if (!m && /HandMiddle1$/.test(b.name)) m = b }); h.userData.mid = m } h.getWorldPosition(o); if (m) o.lerp(m.getWorldPosition(_pm), 0.8); return o }
+function onRope(e, dt) { const c = e.c, bn = c.bn, on = e.state === 'rope', s = (e.D.h || 1.8) / 1.8; if (!on) { e.rk = Math.max(0, e.rk - dt * 4); if (e.gun && !e.gun.visible) e.gun.visible = true }
+  const w = e.rk * e.rk * (3 - 2 * e.rk); c.root.rotation.order = 'YXZ'; c.root.rotation.x = RLEAN * w; c.root.position.y -= RDROP * s * w;
+  if (on && bn.RightHand && bn.LeftHand) { c.root.updateMatrixWorld(true); palm(bn.RightHand, _ht); palm(bn.LeftHand, _hp); _ht.lerp(_hp, 0.2); e.rx = e.x + Math.sin(e.face) * ROPEF - _ht.x; e.rz = e.z + Math.cos(e.face) * ROPEF - _ht.z }
+  c.root.position.x += (e.rx || 0) * w; c.root.position.z += (e.rz || 0) * w }
+function gripEdge(e, w) { const bn = e.c.bn, f = e.face, fx = Math.sin(f), fz = Math.cos(f); if (w < 0.02) return; e.c.root.updateMatrixWorld(true);
+  for (const [A, B, C, k] of [[bn.RightArm, bn.RightForeArm, bn.RightHand, -0.24], [bn.LeftArm, bn.LeftForeArm, bn.LeftHand, 0.24]]) ik2(A, B, C, _ht.set(e.x + fx * 0.38 + fz * k, e.y + 0.08, e.z + fz * 0.38 - fx * k), _hp.set(fz * k * 4, 0.3, -fx * k * 4), w) }
 
 // ---------- the ray: nearest zone of any crook along o + d t ----------
 const _b = new V3(), _w = new V3();
@@ -161,31 +224,37 @@ function jolt(e, dir, side, z, power, p) { const f = e.fall; if (!f) return;
   if (e.y < 0.5) { f.vx += dir.x * 0.9 * power; f.vz += dir.z * 0.9 * power }   /* a shove along the ground only: no upward launch (0.3.0) */
   const zb = e.c.zbone; kick(e, zb[z] || zb.chest, side, 18); kick(e, zb.chest, side, 10); kick(e, zb.head, side, 13); kick(e, zb.hips, UP, rnd(-6, 6));
   f.rest = 0; f.vt = 0; e.c.root.visible = true; e.juggle++; hitStop(0.02); HOOK.onJuggle && HOOK.onJuggle(e, e.juggle, p) }
+let hlFade = 9;
 export function hitCrook(h, d, dmg = 1, power = 1) {
   const e = h.e, z = h.zone, boss = !!e.D.boss, dir = new V3(d.x, 0, d.z).normalize(), side = _ax.crossVectors(UP, dir).normalize().clone();
   const p = h.p, zb = e.c.zbone;
-  /* 0.7.0 (Jacob, 21 Dec 2026): no more white body flash. Every hit, juggles included, throws an arcade hit spark at the point it strikes */
-  impactHit(p.x, p.y, p.z, cam.position.distanceTo(p), z === 'head', dir.x, dir.z);
+  /* 0.7.0 (Jacob, 21 Dec 2026): no more white body flash. Every hit, juggles included, throws an arcade hit star at the point it strikes, and lights the body round it */
+  const far = cam.position.distanceTo(p); let glow = 1; hlFade = 9;
+  if (e.D.armour) { glow = 0.85 + 0.55 * armourHit(e, p.x, p.y, p.z, far, z === 'head'); hlFade = 6 }   /* 0.8.8: SWAT and the boss: needles and a glow that build up under fire */
+  else impactHit(p.x, p.y, p.z, far, z === 'head', dir.x, dir.z);
+  HITLIGHT.value.set(p.x, p.y, p.z, glow);
   // the strike at the hit point
   if (z === 'fist') { sparks(p.x, p.y, p.z, 8, [1, 0.85, 0.45], 7); snd('rico' + (1 + ((Math.random() * 3) | 0)), { vol: 0.5, x: p.x, z: p.z }); impact('metal', p.x, p.z) }
-  else { sparks(p.x, p.y, p.z, z === 'head' ? 9 : 5, [0.55, 0.04, 0.03], z === 'head' ? 6 : 4); sparks(p.x, p.y, p.z, 2, [1, 0.9, 0.7], 9); impact('flesh', p.x, p.z) }
+  else impact('flesh', p.x, p.z);
   if (e.D.civ) { if (e.alive) { e.alive = false; die(e, dir, side, z); HOOK.onCivilian && HOOK.onCivilian(e) } else jolt(e, dir, side, z, power, p); return }
   // already falling or lying: every round jolts the body again and scores a juggle
   if (!e.alive) { jolt(e, dir, side, z, power, p); return }
   // the gun shot out of the hand: the disarm, no damage, hands up
   if (z === 'fist') { disarm(e, dir); return }
   let dmgZ = (ZONES.find(q => q[0] === z) || [0, 0, 0, 0, 1])[4] * dmg; if (e.D.armour && (z === 'chest' || z === 'gut')) dmgZ *= 0.5; if (boss && z === 'head') dmgZ *= 0.6;
-  e.hp -= dmgZ; e.kb.addScaledVector(dir, (boss ? 0.5 : 1.3) * power);
+  const march = boss && !e.arrived;   /* 0.8.3: rounds don't shove him back or freeze the picture while he strides out: that read as a stutter */
+  e.hp -= dmgZ; if (!march) e.kb.addScaledVector(dir, (boss ? 0.5 : 1.3) * power);
   // the reaction lives on the bone that was hit, on top of the clip
   if (z === 'head') { kick(e, zb.head, side, 18); kick(e, zb.chest, side, 5) }
   else if (z === 'chest') { kick(e, zb.chest, side, 11); kick(e, zb.gut, UP, (Math.random() < 0.5 ? -1 : 1) * 7) }
   else if (z === 'gut' || z === 'hips') { kick(e, zb.gut, side, -11); kick(e, zb.head, side, -6) }   /* doubles over */
   else if (/arm/.test(z)) { kick(e, zb[z], side, 22); kick(e, zb.chest, UP, (z.endsWith('R') ? 1 : -1) * 9) }
   else { kick(e, zb[z], side, 15); e.knee = 0.7; kick(e, zb.hips, side, -4) }   /* a leg buckles */
-  hitStop(boss ? 0.02 : 0.035); shake(boss ? 0.04 : 0.06);
+  if (march) { for (const k of e.kicks) k.v *= 0.25;   /* 0.8.6: he shrugs rounds off as he struts; at 0.55 rapid fire had him bobbing */
+    shake(0.03) } else { hitStop(boss ? 0.02 : 0.035); shake(boss ? 0.04 : 0.06) }
   if (e.hp <= 0) { e.alive = false; die(e, dir, side, z); HOOK.onKill && HOOK.onKill(e, z, p); return }
   // a hit always breaks the aim (the genre's rule): the ring resets and he staggers through a directional reaction
-  if (!boss || Math.random() < 0.35) { const nm = hitClip(e, dir, z), ts = boss ? 1.5 : 1.25; e.state = 'stagger'; e.t = 0; e.aimT = 0;
+  if (boss ? e.arrived && Math.random() < 0.35 : true) {   /* 0.8.2: nothing stops the boss on his way out: he can't be pinned in the doorway */ const nm = hitClip(e, dir, z), ts = boss ? 1.5 : 1.25; e.state = 'stagger'; e.t = 0; e.aimT = 0;
     e.stag = clamp(clipLen(e.c, nm) / ts * 0.72, 0.4, 1.1) + (e.knee ? 0.25 : 0); play(e.c, nm, { once: true, fade: 0.06, ts }) }
   HOOK.onHit && HOOK.onHit(e, z, p);
 }
@@ -263,35 +332,42 @@ function hold(e, w) { const bn = e.c.bn, gun = bn.Gun; if (!gun || !bn.RightFore
 
 // ---------- each frame ----------
 const _cp = new V3(), _fq = new THREE.Quaternion();
+/* the firebomber's throw: where the clip starts, its speed, when the bottle leaves his hand and when he is done (seconds) */
+const THROW = { t0: 0.9, ts: 1, go: 0.62, end: 1.35 };
 export function stepCrooks(dt, view) {
+  HITLIGHT.value.w = Math.max(0, HITLIGHT.value.w - dt * hlFade);   /* gone in about 110 ms */
   let aiming = 0; for (const e of CR) if (e.state === 'aim') aiming++;
   for (let i = CR.length - 1; i >= 0; i--) { const e = CR[i], c = e.c, a = e.a; e.t += dt;
     const camX = cam.position.x, camZ = cam.position.z, toCam = Math.atan2(camX - e.x, camZ - e.z);
     if (e.state === 'wait') { if (e.t >= 0.35) { e.state = 'enter'; e.t = 0; c.root.visible = true } }
     else if (e.state === 'pop') { e.lift = Math.min(0, e.lift + dt * 4.2); if (e.lift >= 0) { e.state = 'ready'; e.t = 0 } e.face = turn(e.face, toCam, dt * 10) }
-    else if (e.state === 'enter') { const to = a.to, dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz), sp = a.run ? 4.2 : 2.2;
+    else if (e.state === 'climb') { e.lift = Math.min(0, e.lift + dt * (e.lift < -1.1 ? 3.4 : 2.7)); if (e.lift >= 0) { e.state = 'enter'; e.t = 0; impact('stone', e.x, e.z) } }
+    else if (e.state === 'rope') { if (e.t > 0.3) { c.root.visible = true; e.lift = Math.max(0, e.lift - dt * Math.min(5.6, 1.6 + e.lift * 3.2)) }
+      if (e.lift <= 0.02) { e.lift = 0; e.state = 'enter'; e.t = 0; impact('stone', e.x, e.z); for (let j = 0; j < 6; j++) FX.puff.add({ x: e.x + rnd(-0.2, 0.2), y: 0.1, z: e.z + rnd(-0.2, 0.2), vx: rnd(-1.2, 1.2), vy: rnd(0.1, 0.5), vz: rnd(-1.2, 1.2), life: rnd(0.4, 0.8), s0: 0.25, s1: 0.9, c: [0.7, 0.67, 0.62], a0: 0.3, a1: 0, drag: 3 }) } }
+    else if (e.state === 'enter') { while (e.pi < e.path.length - 1 && Math.hypot(e.path[e.pi][0] - e.x, e.path[e.pi][1] - e.z) < 0.3) e.pi++;
+      const to = e.path[e.pi], dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz), sp = a.run ? 4.2 : 2.2;
       if (L < 0.08) { e.x = to[0]; e.z = to[1]; e.arrived = true; if (e.D.civ) { e.state = a.away ? 'flee' : 'cower'; e.t = 0; if (!a.away) play(c, 'cower', { fade: 0.25 }) } else { e.state = 'ready'; e.t = 0; play(c, idleOf(e), { fade: 0.25 }) } }
-      else { const s = Math.min(L, sp * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); const n = a.run ? runOf(e) : walkOf(e); play(c, n, { ts: strideTs(c, n, sp) }) } }
+      else { const s = Math.min(L, sp * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); const n = a.run ? runOf(e) : walkOf(e); play(c, n, { ts: strideTs(c, n, sp * 1.8 / (e.D.h || 1.8)) * (e.bomb && a.run ? 0.86 : 1), fade: e.rk > 0 ? 0.25 : 0.15 }) } }
     else if (e.state === 'ready') { e.face = turn(e.face, toCam, dt * 9);
       /* fair play: a crook only takes aim when the camera can see him (view.seen); hidden too long, he slips away (game.js) */
       /* 0.4.1 (from Dead Man's Hand): the sight check runs 5 times a second per man, not every frame */
       if ((e.losT = (e.losT || 0) - dt) <= 0) { e.losT = 0.2; e.vis = !view.seen || view.seen(e) }
       const vis = e.vis; e.hid = vis ? 0 : (e.hid || 0) + dt;
       if (e.bomb) { if (e.gun && !e.gun.visible && e.cool < 1.1) e.gun.visible = true;
-        if ((e.cool -= dt) <= 0 && vis && (!view.canThrow || view.canThrow())) { e.state = 'throw'; e.t = 0; e.thrown = false } }
+        if ((e.cool -= dt) <= 0 && vis && (!view.canThrow || view.canThrow())) { e.state = 'throw'; e.t = 0; e.thrown = false; if (c.acts.throw) { play(c, 'throw', { once: true, fade: 0.18, ts: THROW.ts }); c.acts.throw.time = THROW.t0 } } }
       else if ((e.cool -= dt) <= 0 && vis && aiming < (view.maxAim || 2)) { e.state = 'aim'; e.aimT = 0; aiming++; snd('rack', { vol: 0.25, x: e.x, z: e.z, gap: 0.2 }) } }
     else if (e.state === 'throw') { e.face = turn(e.face, toCam, dt * 12);
-      if (!e.thrown && e.t > 0.62) { e.thrown = true; if (e.gun) { e.gun.getWorldPosition(_cp); e.gun.visible = false } HOOK.onThrow && HOOK.onThrow(_cp.clone()) }
-      if (e.t > 1.05) { e.state = 'ready'; e.t = 0; e.cool = rnd(2.4, 3.2) } }
+      if (!e.thrown && e.t > THROW.go) { e.thrown = true; if (e.gun) { e.gun.getWorldPosition(_cp); e.gun.visible = false } HOOK.onThrow && HOOK.onThrow(_cp.clone()) }
+      if (e.t > THROW.end) { e.state = 'ready'; e.t = 0; e.cool = rnd(2.4, 3.2); play(c, idleOf(e), { fade: 0.3 }) } }
     else if (e.state === 'aim') { e.face = turn(e.face, toCam, dt * 12); e.aimT += dt * (view.tellK || 1);
       if (e.aimT >= e.D.tell) fireAt(e) }
     else if (e.state === 'recoil') { if (e.t > 0.4) { e.shots++;
         /* a boss moves to his next mark between volleys */
-        if (a.marks && e.shots % 2 === 0) { e.mi = ((e.mi ?? -1) + 1) % a.marks.length; a.to = a.marks[e.mi]; e.state = 'enter'; e.t = 0 }
+        if (a.marks && e.shots % 2 === 0) { e.mi = ((e.mi ?? -1) + 1) % a.marks.length; a.to = a.marks[e.mi]; e.path = [a.to]; e.pi = 0; e.state = 'enter'; e.t = 0 }
         else if (a.shots && e.shots >= a.shots && a.from) { e.state = 'leave'; e.t = 0 } else { e.state = 'ready'; e.cool = rnd(0.9, 1.7) * (e.D.boss ? 0.5 : 1); play(c, idleOf(e), { fade: 0.2 }) } } }
     else if (e.state === 'stagger') { if (e.t > (e.stag || 0.5)) { e.knee = 0; e.cool = rnd(0.5, 0.9);
         /* 0.3.0: hit while still stepping out (of a door, a gap): he carries on to his mark instead of standing in the doorway */
-        if (!e.arrived && !a.pop && a.to) { e.state = 'enter'; e.t = 0 } else { e.state = 'ready'; play(c, idleOf(e), { fade: 0.3 }) } } }
+        if (!e.arrived && !a.pop && a.to) { e.state = e.lift < -0.02 ? 'climb' : 'enter'; e.t = 0 } else { e.state = 'ready'; play(c, idleOf(e), { fade: 0.3 }) } } }
     else if (e.state === 'leave') { const to = a.from, dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz);
       if (L < 0.1) { e.state = 'gone'; e.alive = false } else { const s = Math.min(L, 3.6 * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); play(c, runOf(e), { ts: strideTs(c, runOf(e), 3.6) }) } }
     else if (e.state === 'cower') { e.face = turn(e.face, toCam, dt * 6); if (c.cur !== c.acts.cower) play(c, 'cower', { fade: 0.25 }); if (e.t > (a.hold || 3.5) && a.away) { e.state = 'flee'; e.t = 0 } }
@@ -300,31 +376,47 @@ export function stepCrooks(dt, view) {
     else if (e.state === 'surrender') { if (e.t > 2.0) vanish(e, e.t - 2.0) }   /* hands up 2 s, then blinks out too */
     else if (e.state === 'fall') stepFall(e, dt);
     // the shove from hits, sliding off over a quarter second
-    if (e.state !== 'fall') { e.x += e.kb.x * dt * 4; e.z += e.kb.z * dt * 4; e.kb.multiplyScalar(Math.max(0, 1 - dt * 9)) }
-    e.flashU.value = e.flashF > 0 ? 0.88 : 0; if (e.armM) for (const m of e.armM) m.emissive.setScalar(e.flashU.value); if (e.flashF > 0) e.flashF--;
+    if (e.state !== 'fall') { const kx = e.x + e.kb.x * dt * 4, kz = e.z + e.kb.z * dt * 4;
+      /* 0.8.3: never shoved more than 0.7 m off his mark, nor into anything solid (the boss could be shot all the way back into his container) */
+      if (!e.arrived || e.state === 'enter' || Math.hypot(kx - a.to[0], kz - a.to[1]) < Math.max(0.7, Math.hypot(e.x - a.to[0], e.z - a.to[1])) && !solidAt(kx, kz, e.y)) { e.x = kx; e.z = kz }
+      e.kb.multiplyScalar(Math.max(0, 1 - dt * 9)) }
+    /* 0.8.2: shot off the rope: he drops the rest of the way */
+    if (e.lift > 0 && e.state !== 'rope') { e.lv += 15 * dt; e.lift = Math.max(0, e.lift - e.lv * dt); if (!e.lift) { e.lv = 0; impact('stone', e.x, e.z); shake(0.05) } }
+    /* shot while climbing: he loses his grip and drops back down out of sight */
+    if (a.climb && e.fall && e.lift < -0.02 && e.state !== 'gone') { e.lv += 15 * dt; e.lift -= e.lv * dt; if (e.lift < -4) e.state = 'gone' }
+    if (e.shade !== undefined && e.shade < 1) { const u = (e.x - e.dr.x) * e.dk[0] + (e.z - e.dr.z) * e.dk[1] + e.dk[3] - 0.12, v = clamp(u / e.dk[2], 0, 1); e.shade = Math.max(e.shade, v * v * (3 - 2 * v)); if (e.gun && !e.bomb) e.gun.visible = e.shade > 0.2 }
+    e.flashU.value = e.flashF > 0 ? 0.88 : e.shade < 1 ? e.shade - 1 : 0; if (e.armM) for (const m of e.armM) m.emissive.setScalar(e.flashU.value); if (e.flashF > 0) e.flashF--;
+    /* 0.8.7: out of a container he steps down off its raised floor */
+    if (e.dr && e.dr.step) { const u = clamp(((e.x - e.dr.x) * e.dk[0] + (e.z - e.dr.z) * e.dk[1] - 0.02) / 0.3, 0, 1); e.y = e.y0 + e.dr.step * (1 - u * u * (3 - 2 * u)) }
     c.root.position.set(e.x, e.y + e.lift - (e.knee ? 0.22 : 0), e.z);
     c.root.rotation.set(0, e.face, 0);
+    if (e.state === 'rope' && c.acts.rope) c.acts.rope.time = 0.13 + 0.11 * Math.sin(e.t * 3.2);
     if (c.mx) c.mx.update(dt);
+    if (e.rk > 0) onRope(e, dt);
+    if (e.alive && !e.lift && e.state !== 'pop') plant(e);
     /* up on a container or the deck: the death clip's travel is shortened so the body stays on its perch */
     if (e.fall && e.y > 0.5 && c.hips && c.hips0) { c.hips.position.x = c.hips0.x + (c.hips.position.x - c.hips0.x) * 0.35; c.hips.position.z = c.hips0.z + (c.hips.position.z - c.hips0.z) * 0.35 }
     // the gun: low ready (muzzle at the ground ahead), raised onto the camera while the ring closes, held through the shot, lowered after
     const want = e.state === 'aim' ? clamp(e.aimT / (e.D.tell * 0.45), 0, 1) : e.state === 'recoil' ? (e.t < 0.25 ? 1 : 0) : 0;
     e.aw += (want - e.aw) * Math.min(1, dt * (want > e.aw ? 9 : 5));
     /* the throw: the arm winds up over the shoulder, then whips forward; between throws it hangs with the clip */
-    if (e.bomb && e.alive) { if (e.state === 'throw' && c.bn.RightArm && c.bn.RightHand) { const f = e.face, u = e.t, up = u < 0.45 ? Math.min(1, u / 0.32) : 1, sw = clamp((u - 0.45) / 0.2, 0, 1), a0 = -0.9 + sw * 2.6, dn = clamp((u - 0.75) / 0.3, 0, 1);
+    if (e.bomb && e.alive) { if (e.state === 'throw' && !c.acts.throw && c.bn.RightArm && c.bn.RightHand) { const f = e.face, u = e.t, up = u < 0.45 ? Math.min(1, u / 0.32) : 1, sw = clamp((u - 0.45) / 0.2, 0, 1), a0 = -0.9 + sw * 2.6, dn = clamp((u - 0.75) / 0.3, 0, 1);
         c.root.updateMatrixWorld(true); c.bn.RightArm.getWorldPosition(_tg); _tg.x += Math.sin(f) * Math.sin(a0) * 2; _tg.z += Math.cos(f) * Math.sin(a0) * 2; _tg.y += Math.cos(a0) * 2;
         swing(c.bn.RightArm, c.bn.RightHand, _tg, up * (1 - dn)); kick2(e, sw) }
-      if (e.gun && e.gun.visible && (e.trT = (e.trT || 0) + dt) > 0.05) { e.trT = 0; e.gun.getWorldPosition(_cp); FX.fire.add({ x: _cp.x, y: _cp.y + 0.24, z: _cp.z, vy: rnd(0.4, 0.8), vx: 0, vz: 0, life: rnd(0.2, 0.35), s0: 0.26, s1: 0.08, c: [1, 0.75, 0.4], a0: 0.95, a1: 0, vr: rnd(-2, 2) }) } }
-    else if (e.gun && e.alive) { const k = e.aw * e.aw * (3 - 2 * e.aw), s = (e.D.h || 1.8) / 1.8;
-      const wm = e.state === 'stagger' ? 0.25 : e.state === 'enter' || e.state === 'leave' ? 0.6 : 1;
+      if (e.gun) upright(e);
+      if (e.gun && e.gun.visible && (e.trT = (e.trT || 0) + dt) > 0.05) { e.trT = 0; _cp.set(0, BTOP, 0); e.gun.children[0].localToWorld(_cp); FX.fire.add({ x: _cp.x, y: _cp.y + 0.05, z: _cp.z, vy: rnd(0.4, 0.8), vx: 0, vz: 0, life: rnd(0.2, 0.35), s0: 0.26, s1: 0.08, c: [1, 0.75, 0.4], a0: 0.95, a1: 0, vr: rnd(-2, 2) }) } }
+    else if (e.gun && e.alive && e.state !== 'rope' && e.state !== 'climb') { const k = e.aw * e.aw * (3 - 2 * e.aw), s = (e.D.h || 1.8) / 1.8;
+      const wt = e.state === 'stagger' ? 0.25 : e.state === 'enter' || e.state === 'leave' ? (c.acts.swagger ? 0 : 0.6) : 1, wm = e.wm = e.wm === undefined || !c.acts.swagger ? wt : e.wm + (wt - e.wm) * Math.min(1, dt * 7);
       _tg.set(e.x + Math.sin(e.face) * 1.6 * s, e.y + 0.15, e.z + Math.cos(e.face) * 1.6 * s);
       aimArm(e, _tg, wm * (1 - k)); if (k > 0.01) hold(e, k * wm) }
+    if (e.state === 'climb') gripEdge(e, clamp(-e.lift / 0.7, 0, 1));
     // the springs on the struck bones (after the clip has posed them)
     for (let j = e.kicks.length - 1; j >= 0; j--) { const k = e.kicks[j]; k.v += (-190 * k.a - 15 * k.v) * dt; k.a += k.v * dt;
       if (Math.abs(k.a) < 0.002 && Math.abs(k.v) < 0.05) { e.kicks.splice(j, 1); continue } k.b.quaternion.multiply(_fq.setFromAxisAngle(k.ax, clamp(k.a, -1.1, 1.1))) }
     // gone: off the list once out of sight or faded
     if (e.state === 'gone') { drop(e); CR.splice(i, 1) }
   }
+  stepRopes(dt); keepApart(dt);
   for (let i = FLY.length - 1; i >= 0; i--) { const f = FLY[i]; f.t += dt; f.vy -= 14 * dt; f.m.position.x += f.vx * dt; f.m.position.y += f.vy * dt; f.m.position.z += f.vz * dt; f.m.rotation.x += f.w * dt; f.m.rotation.z += f.w * 0.6 * dt;
     if (f.m.position.y < 0.05) { f.m.position.y = 0.05; f.vy *= -0.3; f.vx *= 0.5; f.vz *= 0.5; f.w *= 0.4; if (f.t > 0.3 && !f.clink) { f.clink = 1; impact('metal', f.m.position.x, f.m.position.z) } }
     if (f.t > 4) { S.remove(f.m); FLY.splice(i, 1) } }
@@ -337,6 +429,7 @@ function turn(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; wh
    down and still it lies 3 s, then blinks out (never removed mid-fall) */
 function stepFall(e, dt) { const f = e.fall, c = e.c; f.t += dt;
   e.x += f.vx * dt; e.z += f.vz * dt; const fr = f.thud ? 6 : 1.5; f.vx *= Math.max(0, 1 - dt * fr); f.vz *= Math.max(0, 1 - dt * fr);
+  if (e.y < 0.5 && !(e.lift < -0.02) && f.rest < 1) clearBody(e, dt);
   if (!f.thud && c.hips && f.t > 0.25) { c.hips.getWorldPosition(_cp); if (_cp.y - e.y < 0.32 || f.t > f.dur * 0.8) { f.thud = true; impact('stone', e.x, e.z); shake(0.03); FX.blood && e.y < 0.5 && FX.blood.add(_cp.x, _cp.z, rnd(0.8, 1.2)) } }
   if (f.t >= f.dur && Math.hypot(f.vx, f.vz) < 0.05) { f.rest += dt; if (f.rest > 3.0) vanish(e, f.vt = (f.vt || 0) + dt) }
 }
