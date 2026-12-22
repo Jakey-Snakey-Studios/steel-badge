@@ -14,8 +14,9 @@ import { play } from './cast.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage } from './stage.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.8.10';
+export const VERSION = '0.8.11';
 export const CHANGES = [
+  ['0.8.11', 'The tattooed dealer holds his gun properly, with both hands round the grip'],
   ['0.8.10', 'Crooks stand square to you with their elbows out, so their gun arms no longer cut through their chests'],
   ['0.8.9', 'Full sharpness on scaled Windows screens: the game was dropping to two thirds of its pixels as it loaded', 'Every crook grips his gun with closed fingers and a proper support hand, aiming or at the ready'],
   ['0.8.8', 'Rounds on SWAT and the boss now burst into white needles and an orange glow that build up the faster you hit them, so you can tell who is armoured'],

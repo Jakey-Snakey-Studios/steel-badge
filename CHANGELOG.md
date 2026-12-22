@@ -1,5 +1,9 @@
 # Steel Badge Changelog
 
+## 0.8.11 (Dec 22, 2026)
+Jacob on the tattooed dealer: "this guy is a little strange".
+- His skeleton's wrist joints miss his gloves: the right one sits up the forearm, the left one in the palm. So the gun lay at the heel of his glove, too far out for the other hand, which rolled palm-up. The gun now sits by the knuckles (`gs` in `handsOf`), comes back to arm's length, and the left hand uses his real wrist (`WRIST`).
+
 ## 0.8.10 (Dec 22, 2026)
 Jacob on the 0.8.9 holds: "arms are clipping".
 - The idle clips stand about 26 degrees side-on with the gun shoulder back, so the gun arm cut up to 4 cm into the chest. `square` in src/crooks.js turns the body from the hips until the shoulders face the cop, lets the spine take what is left, and turns the neck back so the face stays put.
