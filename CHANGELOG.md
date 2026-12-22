@@ -1,5 +1,11 @@
 # Steel Badge Changelog
 
+## 0.7.0 Impact (Dec 21, 2026)
+Jacob: "fix the muzzle flash, make it better. stop the white flash when hit, replace it with an impact similar to arcade shooters."
+- Muzzle flash: the old one was one big flat star centred halfway down the slide, so it read as a sticker on the gun. The muzzle point is now found from the gun's own front-most vertices (the bounding-box guess sat too low), and the flash is a group just ahead of it: a smaller star (fresh frame each shot), a white-hot core, a forward flame cone, a warm glow, and a real point light that lights the slide and gloves for the shot. 50 to 65 ms, popping open and fading.
+- Hits: the 2-frame white body flash is gone. Every hit throws an arcade hit spark instead (`impactHit` in src/fx.js): a jagged yellow-white starburst with orange spikes (four variants) sized from its distance to about 12% of the screen height, a warm halo, hot sparks and a little blood mist.
+- Checked at 1920x1080 on the RTX 4060 (headless Edge, muted): stills of the flash and of hits near and far, no console errors. Not yet watched in motion.
+
 ## 0.6.3 (Dec 21, 2026)
 - Fix: shots missed what the crosshair was on. The 0.6.1 bigger crosshair used the CSS `scale` property, which also scaled the crosshair's position, so at 1080p it was drawn 1.25 times as far from the top-left as the real aim point. The scale now comes after the move in the crosshair's transform, so it stays centred on the aim at every size.
 

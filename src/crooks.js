@@ -6,7 +6,7 @@
 import { THREE, S, cam, rnd, clamp, opt, hitStop, shake, CLOCK } from './core.js';
 import { template, rig, play, TPL, strideTs, clipLen } from './cast.js';
 import { snd, impact } from './audio.js';
-import { sparks, FX, muzzleLight, burst } from './fx.js';
+import { sparks, FX, muzzleLight, burst, impactHit } from './fx.js';
 
 const V3 = THREE.Vector3;
 /* who is who: model variants, hits to drop, lock-on time (s; 0.3.0: all inside the genre's measured 1.2-1.7 s), score. armour halves torso damage. tint: clothing colour variants */
@@ -156,8 +156,8 @@ function jolt(e, dir, side, z, power, p) { const f = e.fall; if (!f) return;
 export function hitCrook(h, d, dmg = 1, power = 1) {
   const e = h.e, z = h.zone, boss = !!e.D.boss, dir = new V3(d.x, 0, d.z).normalize(), side = _ax.crossVectors(UP, dir).normalize().clone();
   const p = h.p, zb = e.c.zbone;
-  /* 0.3.0 (genre timings): every hit, juggles included, flashes his whole body white for 2 frames and throws a small starburst at the hit point */
-  e.flashF = 2; burst(p.x, p.y, p.z, z === 'head' ? 0.42 : 0.5);
+  /* 0.7.0 (Jacob, 21 Dec 2026): no more white body flash. Every hit, juggles included, throws an arcade hit spark at the point it strikes */
+  impactHit(p.x, p.y, p.z, cam.position.distanceTo(p), z === 'head', dir.x, dir.z);
   // the strike at the hit point
   if (z === 'fist') { sparks(p.x, p.y, p.z, 8, [1, 0.85, 0.45], 7); snd('rico' + (1 + ((Math.random() * 3) | 0)), { vol: 0.5, x: p.x, z: p.z }); impact('metal', p.x, p.z) }
   else { sparks(p.x, p.y, p.z, z === 'head' ? 9 : 5, [0.55, 0.04, 0.03], z === 'head' ? 6 : 4); sparks(p.x, p.y, p.z, 2, [1, 0.9, 0.7], 9); impact('flesh', p.x, p.z) }
