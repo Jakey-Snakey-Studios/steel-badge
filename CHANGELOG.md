@@ -1,6 +1,6 @@
 # Steel Badge Changelog
 
-## 0.8.0 (Dec 21, 2026): test page only until Jacob signs off
+## 0.8.0 (Dec 21, 2026)
 Jacob: "the gunplay is good in steel badge, do a hard graphics and gameplay pass on the first level so we can move to the rest". The gun, its flash and the hit sparks are unchanged.
 - Picture (src/post.js, PC only; touch keeps the old path): ambient occlusion, AgX tone map and grade, 4x MSAA; effects draw on their own layer. `?post=0` turns it off.
 - Docks: photographed sky that also lights the scene, normal and roughness maps on every surface, wet ground and puddles, new sea, a darker warehouse lit by skylight and lamps, built crates, worn road paint, real vehicles.

@@ -2,7 +2,7 @@
 
 Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller where the game has one, 60 fps cap). The iPad mini is no longer the target or the release gate: keep touch play working where it exists, but never trade PC quality for it. Only Scrap Dome stays iPad mini first.
 
-Stage: First Playable   Current version: 0.7.0 live, 0.8.0 on the test page (/next/)
+Stage: First Playable   Current version: 0.8.0
 
 **Lead light gun game (Jacob, Dec 20, 2026).** Steel Badge is the light gun game to finish first, and it is cabinet-first: built for Jacob's 2-player arcade cabinet (two light guns, two joysticks, RTX 3050 desktop, TV), then mouse on PC and touch on iPad. Nobody Leaves Hollis Street and Erebus are paused until Steel Badge reaches 1.0. Cabinet spec: `docs/cabinet-layer.md`.
 
@@ -32,6 +32,7 @@ Stage: First Playable   Current version: 0.7.0 live, 0.8.0 on the test page (/ne
 - [x] A cop pistol viewmodel with hands (the crooks' low-poly pistol stands in) — Dec 20, 2026
 
 - [x] (0.8.0: the first shot compiled the muzzle flash; warmed up now) Frame spikes: the boss stop has 2 frames of 98-124 ms and the run start 210-280 ms in the headless bot (1920x1080, RTX); find what compiles or loads there — Dec 20, 2026
+- [ ] One slow frame (about 110 to 145 ms, RTX) as the results screen appears after the boss; found with tools/qa/hitch.mjs — Dec 21, 2026
 - [ ] (0.8.0 did Episode 1's camera, waves and street dressing; still to watch in motion) Audit against the remaining Dead Man's Hand rulings: camerawork (creep forward in fights, lean toward the action, bank into turns), fuller waves and street dressing, matched asset quality and nothing floating, watched in motion — Dec 20, 2026
 - [x] Bot mode's enemy screen-height log comes back empty (the stops mode still logs it) — Dec 20, 2026 (fills again as of 0.6.1)
 - [ ] Two Warehouse catwalk thugs (-12.4,-30 and 12.4,-30, up 3.6 m) are still only about 12% of the screen tall after 0.6.1's tighter view; the far-hit floor keeps them fair, but bringing their marks closer would read better — Dec 21, 2026
