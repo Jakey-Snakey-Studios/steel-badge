@@ -20,7 +20,8 @@ Steel Badge is an original game: its name, characters, story, stages, palette an
   - Civilians: "Female Business Casual 3D Character Model" by sthaarpit, https://sketchfab.com/3d-models/6bdc7ad99b65409cae25cebacebc18ec, and "avatar-full-body-female-ready-player-me" by yhomi, https://sketchfab.com/3d-models/50ad36d3409c4cea804a3f583e3b3acf.
 - Character animation: Mixamo (Adobe, royalty-free): Pistol Handgun Locomotion Pack, Pistol Extras, Pro Rifle Pack deaths, Pro Magic Pack hit reactions, deaths and civilian locomotion, a boxing head-hit; retargeted onto the cast by tools/cast/build.py. The surrender and cower poses are authored in that script.
 - Pistol and revolver (the crooks' guns): Ultimate Gun Pack by Quaternius, CC0 (assets/people/pistol_1.glb, revolver_1.glb).
-- The cop's hands and pistol in play (assets/fp/fp_hands.glb, 0.5.1): "FPS pistol animations" by Cransh (@ccransh), CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d (textures reduced to 1024 px).
+- The cop's gun in play (assets/fp/lfg.glb, 0.8.1): "Cyberpunk pistol" by asdasd1211, CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/0b48d054203745599033fa2864d1b9bc (resized, textures cut to 1K-2K WebP).
+- The earlier hands and pistol (assets/fp/fp_hands.glb, 0.5.1 to 0.8.0, no longer loaded): "FPS pistol animations" by Cransh (@ccransh), CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d (textures reduced to 1024 px).
 - The earlier cop's pistol (assets/fp/fp_pistol.glb): "M1911 Pistol" by MaX3Dd, CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/6fd5b49b34fe4af796e930401cff15f6 (scaled, textures cut to 1K WebP).
 - The cop's arms and hands: the studio's own avatar (Jacob Character, Meshy scan re-rigged on Mixamo), posed with Mixamo's Pistol Handgun Locomotion Pack idle and fitted to the pistol by tools/fp/build_fp.py.
 

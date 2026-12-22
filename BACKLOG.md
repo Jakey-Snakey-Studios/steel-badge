@@ -10,7 +10,7 @@ Stage: First Playable   Current version: 0.8.0
 - [ ] Episodes 1 to 4 playable start to finish, each with its boss (Harbor Run, Tower Siege, Midnight Line, Meridian Point)
 - [ ] Cabinet layer: two players with drop-in, coin/start keys and Free Play, attract mode, top 10 with initials, calibration and gun-test screen, per-player continues
 - [ ] X-Gunner checked on the cabinet: joystick mode for two guns, button map, off-screen reload
-- [ ] Cop pistol viewmodel with hands
+- [x] First-person gun: big futuristic pistol, no hand (0.8.1)
 - [ ] Licensed music chosen by Jacob (stage, boss, results)
 - [ ] Holds 60 fps on the cabinet's RTX 3050 with no frame spikes at stops or the boss
 - [ ] Mouse play on PC and touch play on iPad still work

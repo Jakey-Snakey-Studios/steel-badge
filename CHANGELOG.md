@@ -1,5 +1,14 @@
 # Steel Badge Changelog
 
+## 0.8.1 (Dec 21, 2026)
+Jacob: "something seems a little sluggish on the movement and shooting", "I don't want to see the hand", "make the gun look like ... a big futuristic pistol", "100+" fps.
+- New first-person gun: "Cyberpunk Pistol" by asdasd1211 (assets/fp/lfg.glb, built by tools/gun.mjs). No hand. Spring recoil, a reload dip, glowing parts that pulse on each shot.
+- The 60 fps cap is gone: up to 170 fps, `?fps=60` brings a cap back. Shadows refresh by time, not by frame, with a 3072 map (was 4096).
+- The gun fires on the click itself, not the next frame. A click during a reload or between rounds is kept, not dropped. Hit-stop and slow motion no longer hold the trigger.
+- The crosshair moves with the pointer event; the gun follows the aim faster.
+- Walks between fights are quicker (5.2 to 6 m/s, shorter start) and the camera turns faster.
+- Tools: tools/qa/feel.mjs shoots the gun poses, tests the trigger and times frames.
+
 ## 0.8.0 (Dec 21, 2026)
 Jacob: "the gunplay is good in steel badge, do a hard graphics and gameplay pass on the first level so we can move to the rest". The gun, its flash and the hit sparks are unchanged.
 - Picture (src/post.js, PC only; touch keeps the old path): ambient occlusion, AgX tone map and grade, 4x MSAA; effects draw on their own layer. `?post=0` turns it off.
