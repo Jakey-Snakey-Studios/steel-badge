@@ -3,7 +3,7 @@
 // the cursor (mouse, light gun, touch or pad) is the aim. Crooks step out of cover, a lock-on ring closes before each
 // one fires, hits land where they strike (crooks.js). This file is the rail, the cop's pistol and the arcade layer.
 // Built on the studio's light-gun engine (core, world, fx, audio, cast); the level is harbor.js, the episode levels.js.
-import { THREE, $, S, R, cam, glowTex, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, POST } from './core.js';
+import { TOUCH, THREE, $, S, R, cam, glowTex, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, POST } from './core.js';
 import { loadSfx, snd, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight, burst } from './fx.js';
 import { LEVELS } from './levels.js';
@@ -14,8 +14,9 @@ import { play } from './cast.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage } from './stage.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.8.1';
 export const CHANGES = [
+  ['0.8.1', 'Phones and iPads load smaller pictures, so the game should no longer run out of memory and close', 'PC graphics are unchanged, and a touchscreen PC now gets the full PC picture'],
   ['0.8.0', 'The docks relit: a real afternoon sky, sunlight and deep shadows, wet ground that mirrors the sky, ribbed steel, built crates, moving water, and a warehouse lit by its skylight and lamps',
     'Shoot the scenery: fuel drums and gas bottles blow up and take the crooks beside them, and the load hanging in the warehouse drops on whoever is under it',
     'Firebombers: shoot the bottle out of the air, or out of his hand, before it reaches you',
@@ -513,7 +514,7 @@ function toTitle() { G.state = 'title'; G.paused = false; clearCrooks(); clearFX
 function dayLook() {
   const L = LV.all[LV.cur], m = L && L.mood; if (!m || !m.day) return;
   if (W.hemi) { W.hemi.color.setHex(0xbcd6f2); W.hemi.groundColor.setHex(0x8a7b62) }
-  if (W.moon) { W.moon.color.setHex(0xfff0d6); const sc = W.moon.shadow.camera; Object.assign(sc, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 130 }); sc.updateProjectionMatrix(); W.moon.shadow.mapSize.setScalar(2048); if (W.moon.shadow.map) { W.moon.shadow.map.dispose(); W.moon.shadow.map = null } }
+  if (W.moon) { W.moon.color.setHex(0xfff0d6); const sc = W.moon.shadow.camera; Object.assign(sc, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 130 }); sc.updateProjectionMatrix(); W.moon.shadow.mapSize.setScalar(TOUCH ? 1024 : 2048); if (W.moon.shadow.map) { W.moon.shadow.map.dispose(); W.moon.shadow.map = null } }
   if (W.torch) { W.torch.visible = false; W.torch.intensity = 0 } if (W.heroL) W.heroL.intensity = 0;
   S.background = new THREE.Color(m.fog); S.fog = new THREE.Fog(m.fog, W.skyEnv ? 40 : 34, W.skyEnv ? 230 : 120); R.toneMappingExposure = 1.05;
   if (W.skyEnv) { S.environment = W.skyEnv; S.environmentIntensity = 0.62; W.moon.color.setHex(0xffe6c0); W.moon.shadow.mapSize.setScalar(4096); W.moon.shadow.bias = -0.0003; W.moon.shadow.normalBias = 0.025; W.sunOff = [-20, 26, 16] }

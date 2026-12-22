@@ -17,6 +17,7 @@ Stage: First Playable   Current version: 0.8.0
 - [ ] Jacob's sign-off on the cabinet
 
 ## P1 (Fix Now)
+- [ ] 0.8.1 phone and iPad memory fix is on the test page: Jacob to try it on his phone and iPad, then promote it live — Dec 22, 2026
 - [ ] Cabinet layer step 1: top 10 high scores with initials, coin/start keys (5/6 coin, 1/2 start), Free Play default — Dec 20, 2026
 - [ ] Cabinet layer step 2: attract mode (bot demo, high-score table, Press Start) after 60 s idle — Dec 20, 2026
 - [ ] Cabinet layer step 3: two-player state, HUD, P2 drop-in (P2 on a gamepad gun), per-player continues — Dec 20, 2026
