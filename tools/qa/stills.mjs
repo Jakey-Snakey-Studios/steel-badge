@@ -1,0 +1,11 @@
+// Stills of chosen moments: node tools/qa/stills.mjs <out dir> stop:beat:sec,sec,... [...]   stop and beat from 0; sec counts from the beat's start; nobody shoots
+import { chromium } from 'playwright-core'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const ROOT = path.resolve(import.meta.dirname, '../..'), OUT = path.resolve(process.argv[2]); fs.mkdirSync(OUT, { recursive: true });
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.png': 'image/png' };
+const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; fs.readFile(path.join(ROOT, p), (e, d) => { if (e) { r.writeHead(404); r.end(); return } r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(d) }) }).listen(0);
+const br = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }), errs = [];
+try { const pg = await br.newPage({ viewport: { width: 1280, height: 720 } }); pg.on('pageerror', e => errs.push(e.message)); await pg.goto(`http://localhost:${srv.address().port}/index.html#showcase`); await pg.waitForFunction(() => window.__ready && __da.G.state === 'play', null, { timeout: 60000 });
+  for (const j of process.argv.slice(3)) { const [st, bt, ts] = j.split(':'); let at = 0;
+    await pg.evaluate(([st, bt]) => { const D = __da; D.manual(true); D.bot(false); D.toStop(+st); D.P.lives = 99; if (+bt) { D.G.beat = +bt; const b = D.G.stopNode.stop.beats[+bt]; D.G.beatT = 0; D.G.acts = b.acts.slice().sort((x, y) => x.t - y.t); D.G.evs = (b.ev || []).slice(); D.G.goal = D.G.stopNode.s + (b.go || 0); D.G.s = D.G.goal; D.VIEW.lx = b.look[0]; D.VIEW.lz = b.look[1] } }, [st, bt]);
+    for (const t of ts.split(',').map(Number)) { await pg.evaluate(([n]) => { for (let i = 0; i < n; i++) { __da.P.lives = 99; __da.tick(1 / 60, i === n - 1) } }, [Math.max(1, Math.round((t - at) * 60))]); at = t; await pg.screenshot({ path: `${OUT}/s${st}b${bt}_${t.toFixed(1)}.jpg`, type: 'jpeg', quality: 85 }) } }
+  console.log('errors', errs) } finally { await br.close(); srv.close() }

@@ -114,20 +114,38 @@ function put(k, x, z, ry = 0, o = {}) { const w = norm(k); if (!w) return null; 
 /* 0.3.0: real doors. A leaf on a hinge over a dark doorway; it swings out about 0.35 s before a man whose act names it steps through
    (levels.js: door: id). x, z: the doorway's centre on the wall face; ry: the way the door faces (0 = +z); y0: floor height */
 export const DOORS = {}; const holeM = new THREE.MeshBasicMaterial({ color: 0x0b0a09 });
-function door(id, x, y0, z, ry, w = 1.0, h = 2.1, leafM = null) {
+/* 0.8.2: o.right hangs the leaf on the other side (the side he isn't walking to); o.geo/o.mat a leaf of its own; o.swing how far it opens; o.bare no frame */
+function door(id, x, y0, z, ry, w = 1.0, h = 2.1, o = {}) {
   const c = Math.cos(ry), s = Math.sin(ry), hole = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.08, h + 0.05), holeM);
-  hole.position.set(x + s * 0.012, y0 + h / 2, z + c * 0.012); hole.rotation.y = ry; hole.userData.dyn = true; ROOT.add(hole);
+  hole.position.set(x + s * (0.012 - (o.deep || 0)), y0 + h / 2, z + c * (0.012 - (o.deep || 0))); hole.rotation.y = ry; hole.userData.dyn = true; ROOT.add(hole);
   /* the frame: two jambs and a head, steel, proud of the wall */
-  const fm = mat('steel', { c: 0x8a8f94, r: 0.6, m: 0.3 }); for (const [dx, wy, hy, yy] of [[-(w / 2 + 0.05), 0.08, h + 0.08, h / 2 + 0.04], [w / 2 + 0.05, 0.08, h + 0.08, h / 2 + 0.04], [0, w + 0.18, 0.08, h + 0.06]]) {
-    const g = new THREE.BoxGeometry(wy, hy, 0.06); metricUV(g, 1); g.translate(dx, y0 + yy, 0.03); g.rotateY(ry); g.translate(x, 0, z); add(g, fm, false) }
-  const piv = new THREE.Group(); piv.position.set(x - c * w / 2 + s * 0.035, y0, z + s * w / 2 + c * 0.035); piv.rotation.y = ry;
-  const leaf = new THREE.Mesh(new THREE.BoxGeometry(w - 0.02, h - 0.02, 0.05), leafM || mat('sdoor', { r: 0.55, m: 0.25 })); leaf.position.set(w / 2, h / 2, 0); leaf.castShadow = true; leaf.receiveShadow = true; leaf.userData.dyn = true; piv.add(leaf); ROOT.add(piv);
-  DOORS[id] = { piv, ry, open: 0, want: 0, t: 0 } }
-export function openDoor(id) { const d = DOORS[id]; if (d) { d.want = 1; d.t = 0 } }
+  if (!o.bare) { const fm = mat('steel', { c: 0x8a8f94, r: 0.6, m: 0.3 }); for (const [dx, wy, hy, yy] of [[-(w / 2 + 0.05), 0.08, h + 0.08, h / 2 + 0.04], [w / 2 + 0.05, 0.08, h + 0.08, h / 2 + 0.04], [0, w + 0.18, 0.08, h + 0.06]]) {
+    const g = new THREE.BoxGeometry(wy, hy, 0.06); metricUV(g, 1); g.translate(dx, y0 + yy, 0.03); g.rotateY(ry); g.translate(x, 0, z); add(g, fm, false) } }
+  const sd = o.right ? -1 : 1, piv = new THREE.Group(); piv.position.set(x - sd * c * w / 2 + s * 0.035, y0, z + sd * s * w / 2 + c * 0.035); piv.rotation.y = ry;
+  const leaf = new THREE.Mesh(o.geo || new THREE.BoxGeometry(w - 0.02, h - 0.02, 0.05), o.mat || mat('sdoor', { r: 0.55, m: 0.25 })); leaf.position.set(sd * w / 2, h / 2, 0); leaf.castShadow = true; leaf.receiveShadow = true; leaf.userData.dyn = true; piv.add(leaf); ROOT.add(piv);
+  DOORS[id] = { piv, ry, x, z, a: sd * (o.swing || 1.75), open: 0, want: 0, t: 0 } }
+/* 0.8.2: an open container (x, z: the middle of its south end): real walls, roof and floor, end doors that swing right back, and a corrugated
+   inside that falls away into the dark, which is where the men come from. Rounds go in through the doorway and stop at the walls */
+const DEEP = 1.8;
+function openBox(id, x, z, ci) { const m = mat('cont_' + CC[ci % 6], { r: 0.7, m: 0.15 }), zc = z - 3.03, part = (w, h, d, lx, y, lz) => { const g = atlasBox(w, h, d, CF); g.translate(lx, y, lz); place(g, m, x, 0, zc, Math.PI / 2) };
+  for (const s of [-1, 1]) part(6.06, 2.59, 0.07, 0, 1.295, s * 1.185); part(6.06, 0.07, 2.3, 0, 2.555, 0); part(0.07, 2.52, 2.3, 2.995, 1.26, 0); part(0.1, 0.12, 2.3, -2.98, 2.46, 0);
+  const P = [], U = [], C = [], q = (a, b, c, d, ua, ub, n) => { for (const [p, u, v] of [[a, 0, 1], [b, ub, 1], [c, ub, 0], [a, 0, 1], [c, ub, 0], [d, 0, 0]]) { P.push(...p); U.push(ua + u, 0.5 + v * 0.5); const k = p[2] < -0.1 ? 0 : n; C.push(k, k, k) } };
+  const w = 1.145, h = 2.51, l = DEEP + 0.02, u = l / 6.06;
+  q([-w, h, 0], [-w, h, -l], [-w, 0.05, -l], [-w, 0.05, 0], 0.02, u, 0.5); q([w, h, 0], [w, h, -l], [w, 0.05, -l], [w, 0.05, 0], 0.02, u, 0.36); q([-w, h, 0], [w, h, 0], [w, h, -l], [-w, h, -l], 0.02, 0.3, 0.16);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  const wall = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: m.map, vertexColors: true, side: THREE.DoubleSide })); wall.position.set(x, 0, z - 0.02);
+  const F = [], FU = [], FC = []; for (const [px, pz] of [[-w, 0], [w, 0], [w, -l], [-w, 0], [w, -l], [-w, -l]]) { F.push(px, 0.05, pz); FU.push(px / 1.6, pz / 1.6); const k = pz < -0.1 ? 0 : 0.55; FC.push(k, k, k) }
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(F, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(FU, 2)); fg.setAttribute('color', new THREE.Float32BufferAttribute(FC, 3));
+  const flr = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ map: mat('planks').map, vertexColors: true, side: THREE.DoubleSide })); flr.position.set(x, 0, z - 0.02);
+  for (const o of [wall, flr]) { o.userData.dyn = true; ROOT.add(o) }
+  addBox(x, z - DEEP - (6.06 - DEEP) / 2, 1.22, (6.06 - DEEP) / 2, 0, 2.6); for (const s of [-1, 1]) addBox(x + s * 1.185, z - DEEP / 2, 0.04, DEEP / 2, 0, 2.6);
+  for (const [k, sd] of [['', -1], ['2', 1]]) { const u0 = sd < 0 ? 0 : 128; door(id + k, x + sd * 0.575, 0.06, z + 0.005, 0, 1.14, 2.45, { bare: true, deep: DEEP, right: sd > 0, swing: 2.5, mat: m, geo: atlasBox(1.13, 2.45, 0.06, { pz: [u0, 256, u0 + 128, 512], nz: [u0, 256, u0 + 128, 512], d: [300, 300, 340, 340] }) }) }
+  Object.assign(DOORS[id], { x, mate: id + '2', deep: DEEP }) }
+export function openDoor(id) { const d = DOORS[id]; if (d) { d.want = 1; d.t = 0; if (d.mate) openDoor(d.mate) } return d }
 export function resetDoors() { for (const d of Object.values(DOORS)) { d.open = d.want = 0; d.piv.rotation.y = d.ry } }
 /* doors swing out fast (about 0.3 s, eased), stand open 3 s, then swing shut */
 export function stepDoors(dt) { for (const d of Object.values(DOORS)) { if (d.want) { d.t += dt; if (d.t > 3.3) d.want = 0 }
-  const k = d.want ? 1 - Math.exp(-dt * 9) : 1 - Math.exp(-dt * 3); const o = d.open + ((d.want ? 1 : 0) - d.open) * k; if (Math.abs(o - d.open) < 1e-5) continue; d.open = o; d.piv.rotation.y = d.ry - o * 1.75 } }
+  const k = d.want ? 1 - Math.exp(-dt * 9) : 1 - Math.exp(-dt * 3); const o = d.open + ((d.want ? 1 : 0) - d.open) * k; if (Math.abs(o - d.open) < 1e-5) continue; d.open = o; d.piv.rotation.y = d.ry - o * d.a } }
 let SEED = 7; const rnd = () => { SEED = (SEED * 16807) % 2147483647; return (SEED - 1) / 2147483646 };
 /* a crate of side s (cover). 0.8.0: a built crate, not a box: the boards sit back behind a proud frame and a diagonal brace, cut exactly where the
    stencilled texture paints them (26 of 256 px of frame, a 14 px half-width brace) */
@@ -150,6 +168,9 @@ function fuel(k, x, z, ry = 0, o = {}) { const w = put(k, x, z, ry, Object.assig
 /* a car: s = its real length in metres */
 function car(k, x, z, ry, len, o = {}) { const w = norm(k, true); if (!w) return null; const s = w.userData.size; w.scale.setScalar(len / Math.max(s.x, s.z)); w.position.set(x, 0, z);   /* measured point by point: a turned part's box reads bigger than the part, which left the wheels off the ground */ w.rotation.y = ry;
   w.traverse(m => { if (m.isMesh) { m.castShadow = !m.material.transparent; m.receiveShadow = true; if (m.material.transparent) { m.material.depthWrite = false } } }); ROOT.add(w); w.userData.k = len / Math.max(s.x, s.z); return w }
+/* 0.8.2: a vehicle's side profile as boxes nose to tail: [from, to (metres along its length, + = nose), height] */
+const SUVP = [[-2.35, -2.1, 1.2], [-2.1, 0.45, 1.6], [0.45, 0.8, 1.44], [0.8, 1.7, 1.24], [1.7, 2.2, 1.05]];
+function profile(x, z, ry, hw, P) { return P.map(([a, b, h]) => addBox(x + Math.sin(ry) * (a + b) / 2, z + Math.cos(ry) * (a + b) / 2, hw, (b - a) / 2, ry, h)) }
 function firstAid(x, y, z, ry = 0) { const w = norm('medbox'); if (!w) return; const o = new THREE.Group(); w.rotation.x = Math.PI / 2 - 0.25; w.scale.setScalar(0.95); w.position.y = 0.24; o.add(w); o.position.set(x, y, z); o.rotation.y = ry; o.traverse(m => { if (m.isMesh) m.castShadow = true }); ROOT.add(dyn(o));
   shootable('med', o, new V3(x, y + 0.25, z), new V3(0.36, 0.3, 0.2)) }
 /* a wooden pallet (1.2 x 1.0 x 0.14): three runners and a deck of five boards */
@@ -317,6 +338,8 @@ mapN.xy*=normalScale*mix(1.0,0.35,smoothstep(20.0,90.0,length(vViewPosition)));n
     for (let z = -10; z > -32; z -= 6) for (const s of [-1, 1]) { windowBox(s * 15.335, 6.2, z, 3, 1.3, s * Math.PI / 2); windowBox(s * 14.965, 6.2, z, 3, 1.3, -s * Math.PI / 2) }
     /* roof in two halves with a skylight run down the middle; steel trusses under it */
     mbox(-15.45, -2, H, H + 0.3, wz1 - 0.25, wz0 + 0.25, mat('roof'), 4); mbox(2, 15.45, H, H + 0.3, wz1 - 0.25, wz0 + 0.25, mat('roof'), 4);
+    /* 0.8.2: the skylight stops short of the end walls, so the roof line runs unbroken seen from the yard and the pier */
+    for (const z of [wz0 + 0.25, wz1 + 0.3]) mbox(-2, 2, H, H + 0.3, z - 0.55, z, mat('roof'), 4);
     for (let z = -9; z > -34; z -= 5) { mbox(-15, 15, 7.45, 7.75, z - 0.12, z + 0.12, steel, 2); mbox(-2.05, -1.95, 7.75, 8.0, z - 0.6, z + 0.6, steel, 1); mbox(1.95, 2.05, 7.75, 8.0, z - 0.6, z + 0.6, steel, 1) }
     for (const x of [-2.05, 1.95]) mbox(x, x + 0.1, 7.75, 8.36, wz1 + 0.3, wz0 - 0.3, steel, 2);
     /* the catwalk round three walls at 3.6 m: grating, stringers, posts, kick plates, rails */
@@ -357,11 +380,11 @@ mapN.xy*=normalScale*mix(1.0,0.35,smoothstep(20.0,90.0,length(vViewPosition)));n
     for (let z = -40; z > -76; z -= 4) for (const x of [-5.6, 5.6]) cyl(x, z, 0.22, -1.6, -0.33, mat('pallet', { c: 0x6a5a48 }), 1, 1, 8);
     for (const x of [-5.75, 5.75]) mbox(x - 0.18, x + 0.18, -0.001, 0.22, -76, -38.2, mat('pallet', { c: 0x9a8a70 }), 1.2);
     mbox(-6, 6, -0.001, 0.22, -76.3, -76, mat('pallet', { c: 0x9a8a70 }), 1.2);
-    for (let z = -42; z > -76; z -= 6) for (const x of [-5.4, 5.4]) bollard(x, z, 0);
+    for (let z = -42; z > -76; z -= 6) for (const x of [-5.4, 5.4]) if (!(x > 0 && z === -54)) bollard(x, z, 0);
     for (let z = -44; z > -76; z -= 8) for (const x of [-6.05, 6.05]) put('tyre', x, z, Math.PI / 2, { y: -0.9, s: 1.2, cast: false });
     addBox(-6.3, -57, 0.3, 19, 0, 0.6); addBox(6.3, -57, 0.3, 19, 0, 0.6);           /* the pier edges stop rounds low */
     for (const [z, s] of [[-46, 1], [-58, -1], [-70, 1]]) lamp(s * 5.2, z, 6, s > 0 ? -Math.PI / 2 : Math.PI / 2);
-    put('lifebuoy', 5.9, -52, -Math.PI / 2, { y: 0.9, s: 1.0, cast: false }); mbox(5.92, 6.0, 0.2, 1.8, -52.1, -51.9, mat('rust'), 1); put('lifebuoy', -5.9, -66, Math.PI / 2, { y: 0.9, s: 1.0, cast: false }); mbox(-6.0, -5.92, 0.2, 1.8, -66.1, -65.9, mat('rust'), 1);
+    put('lifebuoy', 5.9, -61.4, -Math.PI / 2, { y: 0.9, s: 1.0, cast: false }); mbox(5.92, 6.0, 0.2, 1.8, -61.5, -61.3, mat('rust'), 1); put('lifebuoy', -5.9, -66, Math.PI / 2, { y: 0.9, s: 1.0, cast: false }); mbox(-6.0, -5.92, 0.2, 1.8, -66.1, -65.9, mat('rust'), 1);
     sign('pier', 2.4, 1.2, 4.6, 2.4, -38.5, 0, 0.06); cyl(4.0, -38.5, 0.06, 0, 1.9, steel, 1, 1, 6); cyl(5.2, -38.5, 0.06, 0, 1.9, steel, 1, 1, 6);
     // ship: hull from x -22 to -8, a pointed bow at the south (z -39.5), a square stern at the north, the deck at 3.05 m
     { const P = [[-8, -47], [-8, -80], [-10, -84], [-20, -84], [-22, -80], [-22, -47], [-18.6, -40.6], [-15, -39.6], [-11.4, -40.6]];
@@ -411,9 +434,12 @@ mapN.xy*=normalScale*mix(1.0,0.35,smoothstep(20.0,90.0,length(vViewPosition)));n
     /* mooring lines from the ship's rail to the pier bollards */
     for (const [z0, z1] of [[-44, -42], [-72, -78]]) beam(new V3(-8.1, 3.9, z0), new V3(-5.4, 0.5, z1 < -76 ? -75.4 : z1), 0.035, mat('pallet', { c: 0xd8c8a0 }));
     // pier crates and the forklift bay at the end
-    [[3.6, -46, 1.05], [-3.4, -52, 1.05], [3.8, -60, 1.1], [-3.6, -64, 1.05], [-3.2, -69.4, 1.2]].forEach(([x, z, s], i) => crate(x, z, s, 0, CK[(i + 1) % 3]));
-    put('jersey', -2.4, -74.6, 0, { len: 1.6, box: true }); put('jersey', 2.4, -74.6, 0, { len: 1.6, box: true });
-    pallet(-4.4, -72.4, 0.3); put('carton', -4.5, -72.5, 0.2, { y: 0.135, s: 1.3 }); fuel('drum_red', 4.7, -72.6, 0); fuel('drum_red', 4.2, -73.6, 1);
+    [[2.2, -51.6, 1.05], [-3.4, -52, 1.05], [3.5, -66.8, 1.1], [-3.8, -65.6, 1.05], [4.7, -69.8, 1.2]].forEach(([x, z, s], i) => crate(x, z, s, 0, CK[(i + 1) % 3]));
+    /* 0.8.2: two containers on the pier for the gang to come out of: one beside the second fight, one at the end that the boss kicks open */
+    openBox('pc', 4.5, -52.87, 5);
+    openBox('bc', -3.2, -69.57, 0);
+    put('jersey', 2.4, -74.6, 0, { len: 1.6, box: true });
+    fuel('drum_red', 4.7, -72.6, 0); fuel('drum_red', 4.2, -73.6, 1);
     /* buoys and a channel marker out on the water */
     for (const [x, z] of [[22, -60], [34, -88], [-34, -96], [12, -104]]) put('buoy', x, z, rnd() * 6, { y: -1.4, s: 1.6, cast: false });
 
@@ -447,14 +473,16 @@ mapN.xy*=normalScale*mix(1.0,0.35,smoothstep(20.0,90.0,length(vViewPosition)));n
     { const x0 = 4.8, x1 = 7.2, z0 = 25.4, z1 = 27.8, Hh = 2.6;
       mbox(x0, x1, 0, Hh, z0, z0 + 0.15, white, 3); mbox(x0, x0 + 0.15, 0, Hh, z0, z1, white, 3); mbox(x1 - 0.15, x1, 0, Hh, z0, z1, white, 3);
       mbox(x0, 5.5, 0, Hh, z1 - 0.15, z1, white, 3); mbox(6.5, x1, 0, Hh, z1 - 0.15, z1, white, 3); mbox(5.5, 6.5, 2.1, Hh, z1 - 0.15, z1, white, 3);
-      mbox(x0, x1, 0, 0.5, z0 - 0.01, z1 + 0.01, brick, 2.4, 1.2); mbox(x0 - 0.15, x1 + 0.15, Hh, Hh + 0.18, z0 - 0.15, z1 + 0.15, steel, 2);
+      /* 0.8.2: the brick base stands proud of the plaster on every side (it lay flush with the west wall and the two flickered through each other), capped with a stone sill */
+      for (const [a, b, c, d] of [[x0 - 0.04, x1 + 0.04, z0 - 0.04, z1 - 0.15], [x0 - 0.04, 5.41, z1 - 0.15, z1 + 0.04], [6.59, x1 + 0.04, z1 - 0.15, z1 + 0.04]]) { mbox(a, b, 0, 0.5, c, d, brick, 2.4, 1.2); mbox(a - (a < x0 ? 0.03 : 0), b + (b > x1 ? 0.03 : 0), 0.5, 0.56, c - (c < z0 ? 0.03 : 0), d + (d > z1 ? 0.03 : 0), conc, 2) }
+      mbox(x0 - 0.15, x1 + 0.15, Hh, Hh + 0.18, z0 - 0.15, z1 + 0.15, steel, 2);
       windowBox(x0 - 0.01, 1.55, 26.6, 1.4, 0.9, -Math.PI / 2); sign('sec', 1.8, 0.45, 6.0, 2.36, z1 + 0.02, 0, 0.04);
-      door('hut', 6.0, 0, z1, 0, 0.9, 2.05); addBox((x0 + x1) / 2, (z0 + z1) / 2, 1.2, 1.2, 0, Hh) }
+      door('hut', 6.0, 0, z1, 0, 0.9, 2.05, { right: true }); addBox((x0 + x1) / 2, (z0 + z1) / 2, 1.2, 1.2, 0, Hh) }
     /* the warehouse front: a staff door either side of the roller door */
-    door('wh_fw', -7.4, 0, wz0 + 0.005, 0); door('wh_fe', 7.0, 0, wz0 + 0.005, 0);
+    door('wh_fw', -7.4, 0, wz0 + 0.005, 0); door('wh_fe', 7.0, 0, wz0 + 0.005, 0, 1.0, 2.1, { right: true });
     /* catwalk-level doors: two in the back wall, one at each back corner of the side walls (men step out onto the catwalk, never up from behind its rails) */
-    door('cw_bw', -6, 3.6, wz1 + 0.3, 0, 1.0, 2.05); door('cw_be', 6, 3.6, wz1 + 0.3, 0, 1.0, 2.05);
-    door('cw_w', -15, 3.6, -31.6, Math.PI / 2, 1.0, 2.05); door('cw_e', 15, 3.6, -31.6, -Math.PI / 2, 1.0, 2.05);
+    door('cw_bw', -6, 3.6, wz1 + 0.3, 0, 1.0, 2.05); door('cw_be', 6, 3.6, wz1 + 0.3, 0, 1.0, 2.05, { right: true });
+    door('cw_w', -15, 3.6, -31.6, Math.PI / 2, 1.0, 2.05, { right: true }); door('cw_e', 15, 3.6, -31.6, -Math.PI / 2, 1.0, 2.05);
     /* the ship: the wheelhouse door onto the main deck, and the bulwark and deck cargo stop rounds (the hull box alone ended at the deck) */
     door('wheel', -11.6, 3.05, -71.99, 0, 0.9, 2.0);
     addBox(-8.09, -64.7, 0.1, 15.3, 0, 4.1); addBox(-8.09, -47.2, 0.1, 0.2, 0, 4.1);
@@ -462,14 +490,14 @@ mapN.xy*=normalScale*mix(1.0,0.35,smoothstep(20.0,90.0,length(vViewPosition)));n
 
     // ---------- 0.8.0: the set pieces ----------
     /* the van that comes for the cop at the gate; its cover box switches on when it stops */
-    { const w = car('van', 0, 0, 0, VANLEN); if (w) { dyn(w); const to = [-1.2, 28.7], box = addBox(to[0], to[1], 1.05, VANLEN / 2, VANRY, 2.5); box.on = false; w.visible = false;
-      const it = shootable('car', w, new V3(to[0], 1.25, to[1]), new V3(1.9, 1.2, 2.4), 9, { slack: 2.5, nose: [1.0, 1.8] }); it.on = false; ST.movers.van = { o: w, from: [0.8, 4], to, ry0: VANF, ry1: VANF + VANRY, t: -1, T: 1.7, box, it } } }
+    { const w = car('van', 0, 0, 0, VANLEN); if (w) { dyn(w); const to = [-1.2, 28.7], boxes = profile(to[0], to[1], VANRY, 0.95, [[-2.42, 1.75, 2.5], [1.75, 2.05, 2.1], [2.05, 2.35, 1.72], [2.35, 2.7, 1.43], [2.7, 3.05, 1.3], [3.05, 3.4, 1.1]]); for (const b of boxes) b.on = false; w.visible = false;
+      const it = shootable('car', w, new V3(to[0], 1.25, to[1]), new V3(1.9, 1.2, 2.4), 9, { boxes, nose: [1.0, 1.8] }); it.on = false; ST.movers.van = { o: w, from: [0.8, 4], to, ry0: VANF, ry1: VANF + VANRY, t: -1, T: 1.7, boxes, it } } }
     /* the gang's car: one in the yard, one across the end of the pier that the boss fights from */
-    { const w = car('suv', 5.9, -1.2, SUVF + 0.25, 4.4); if (w) addBox(5.9, -1.2, 1.0, 2.2, 0.25, 1.4) }
-    { const w = car('suv', 1.5, -71.4, SUVF + 1.25, 4.4); if (w) { dyn(w); const box = addBox(1.5, -71.4, 1.0, 2.2, 1.25, 1.3); shootable('car', w, new V3(1.5, 0.8, -71.4), new V3(2.2, 0.8, 1.5), 12, { slack: 2, nose: [-1.4, 0.4], pier: true }); void box } }
-    fuel('drum_red', 3.35, -6.1 + 0.9, 1.0); fuel('drum_red', -5.9, -24.6, 1.0); fuel('propane', 7.2, -25.8, 0.3); fuel('drum_red', 4.5, -49.6, 0.4); fuel('drum_red', -4.6, -58.6, 2.0);
+    { const w = car('suv', 5.9, -1.2, SUVF + 0.25, 4.4); if (w) profile(5.9, -1.2, SUVF + 0.25, 0.95, SUVP) }
+    { const w = car('suv', 1.5, -71.4, SUVF + 1.25, 4.4); if (w) { dyn(w); const boxes = profile(1.5, -71.4, SUVF + 1.25, 0.95, SUVP); shootable('car', w, new V3(1.5, 0.8, -71.4), new V3(2.2, 0.8, 1.5), 12, { boxes, nose: [-1.4, 0.4], pier: true }) } }
+    fuel('drum_red', 3.35, -6.1 + 0.9, 1.0); fuel('drum_red', -5.9, -24.6, 1.0); fuel('propane', 7.2, -25.8, 0.3); fuel('drum_red', 4.9, -49.7, 0.4); fuel('drum_red', -5.0, -66.6, 2.0);
     firstAid(9, 1.402, -27, 0.25); firstAid(-3.4, 1.052, -52, -0.05);
-    put('armscrate', -8.6, -21.6, 0.5, { len: 1.9, box: true }); put('armscrate', -8.5, -21.6, 0.35, { len: 1.9, y: 0.65 }); put('toolcrate', 8.0, -17.4, 0.3, { len: 1.1, box: true }); put('armscrate', 4.6, -65.2, 1.2, { len: 1.8, box: true });
+    put('armscrate', -8.6, -21.6, 0.5, { len: 1.9, box: true }); put('armscrate', -8.5, -21.6, 0.35, { len: 1.9, y: 0.65 }); put('toolcrate', 8.0, -17.4, 0.3, { len: 1.1, box: true }); put('armscrate', 4.8, -62.6, 1.2, { len: 1.8, box: true });
     /* the load on the hoist: three crates on a pallet, slung under the roof beam over the warehouse floor */
     { const G = new THREE.Group(), pm = mat('pallet'), cm = mat('ysteel'), st = mat('steel', { r: 0.5, m: 0.5 }), box = (w, h, d, x, y, z, m, rz = 0, rx = 0) => { const o = new THREE.Mesh(metricUV(new THREE.BoxGeometry(w, h, d), 1), m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); G.add(o) };
       for (const z of [-0.6, 0, 0.6]) box(1.7, 0.1, 0.12, 0, 0.05, z, pm); for (let i = 0; i < 7; i++) box(0.2, 0.035, 1.35, -0.75 + i * 0.25, 0.118, 0, pm);

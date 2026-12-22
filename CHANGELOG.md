@@ -1,5 +1,14 @@
 # Steel Badge Changelog
 
+## 0.8.2 (Dec 22, 2026)
+Jacob's notes on Review 1: men who "appear out of nowhere", one clipping through a door, a hit box blocked by the van, a gap in the roof, a texture on the guard hut, and a pier that's "too far away".
+- Every entrance rewritten (src/levels.js). New in src/crooks.js: `via` corners, `climb` over an edge, `rope` from the roof, and doors that walk the man straight out past the leaf. Shot on the rope he falls; shot on the edge he drops back.
+- Doors hang on the side away from where the man is going. Two open containers with a real inside on the pier (openBox in src/harbor.js).
+- The pier fight pushes 2.5 to 3.5 m closer. The boss stop moved from z -54 to z -60, and his marks are 5 to 7.5 m away (was 9.5 to 13.6).
+- The van and the cars are hit on their own side profile, not on one tall box.
+- Guard hut: the brick base stands proud of the plaster (they shared a plane and flickered) with a stone sill. The warehouse skylight stops short of the end walls.
+- Tools: tools/qa/entrance.mjs checks every entrance (hidden start, clear path, seen at the mark) and the van's shape; tools/qa/stills.mjs takes stills of any moment.
+
 ## 0.8.1 (Dec 21, 2026)
 Jacob: "something seems a little sluggish on the movement and shooting", "I don't want to see the hand", "make the gun look like ... a big futuristic pistol", "100+" fps.
 - New first-person gun: "Cyberpunk Pistol" by asdasd1211 (assets/fp/lfg.glb, built by tools/gun.mjs). No hand. Spring recoil, a reload dip, glowing parts that pulse on each shot.

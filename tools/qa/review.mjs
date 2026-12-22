@@ -1,5 +1,6 @@
 // Visual Editor capture: the showcase bot plays the episode at steady 1/60 s steps; 4 s bursts of the whole screen (HUD and rings included)
-// node tools/qa/review.mjs <out dir> [bursts=10] [gap seconds=9] [start stop]   PAGE=next/ for the test page.  Writes index.json, burst-N.json
+// node tools/qa/review.mjs <out dir> [bursts=10] [gap seconds=9] [start stop]   PAGE=next/ for the test page.
+// SPOTS=0:0,0:2,... captures one burst at each stop:beat instead (stop and beat from 0), Q=jpeg quality (default 66).  Writes index.json, burst-N.json
 import { chromium } from 'playwright-core'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 const ROOT = path.resolve(import.meta.dirname, '../..'), OUT = path.resolve(process.argv[2]), N = +(process.argv[3] || 10), GAP = +(process.argv[4] || 9), FR = 240, W = 1920, H = 1080; fs.mkdirSync(OUT, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.png': 'image/png' };
@@ -12,12 +13,15 @@ try { const pg = await br.newPage({ viewport: { width: W, height: H } }); pg.on(
   console.log(await pg.evaluate(() => { const g = __da.R.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(x.UNMASKED_RENDERER_WEBGL) }));
   await pg.evaluate(n => { __da.manual(true); if (n) __da.toStop(n) }, +(process.argv[5] || 0)); await cdp.send('Animation.enable'); await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.2 });   /* the HUD's own animations run on real time: slowed to about match */
   const bursts = []; let t = 0, T = Date.now();
-  while (bursts.length < N) { const fr = [], t0 = Math.round(t * 1000); let s;
+  const SP = process.env.SPOTS ? process.env.SPOTS.split(',').map(q => q.split(':').map(Number)) : null, TOT = SP ? SP.length : N;
+  while (bursts.length < TOT) {
+    if (SP) await pg.evaluate(([st, bt, sk]) => { const D = __da, G = D.G; D.toStop(st); D.P.lives = D.P.max; if (bt) { const n = G.stopNode, b = n.stop.beats[bt]; G.beat = bt; G.beatT = 0; G.acts = b.acts.slice().sort((x, y) => x.t - y.t); G.evs = (b.ev || []).slice(); G.goal = n.s + (b.go || 0); G.s = n.s + (n.stop.beats[bt - 1].go || 0); D.VIEW.lx = b.look[0]; D.VIEW.lz = b.look[1] } document.querySelectorAll('.banner,#ban').forEach(e => e.classList.remove('on')); for (let i = 0; i < Math.round((sk ?? 0.5) * 60); i++) D.tick(1 / 60, i % 10 === 0) }, SP[bursts.length]);
+    const fr = [], t0 = Math.round(t * 1000); let s;
     for (let i = 0; i < FR; i++) { if (i % 60 === 0) await cool(); s = await pg.evaluate(() => { __da.tick(1 / 60, true); const G = __da.G; return { st: G.state, stop: G.stop, ph: G.phase, k: G.kills, lv: G.lives, en: __da.CR.filter(e => e.alive).length, z: +__da.cam.position.z.toFixed(2) } });
-      const p = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 66, clip: { x: 0, y: 0, width: W, height: H, scale: 0.5 } }); t += 1 / 60;
+      const p = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: +(process.env.Q || 66), clip: { x: 0, y: 0, width: W, height: H, scale: 0.5 } }); t += 1 / 60;
       fr.push({ t: Math.round(i * 1000 / 60), x: s.z, y: 0, a: s.ph, en: s.en, d: 'data:image/jpeg;base64,' + p.data }) }
     bursts.push({ t0, n: FR, x0: fr[0].x, x1: fr[FR - 1].x }); fs.writeFileSync(`${OUT}/burst-${bursts.length}.json`, JSON.stringify({ t0, fr })); console.log('burst', bursts.length, 'game', (t0 / 1000).toFixed(0) + 's', JSON.stringify(s), ((Date.now() - T) / 1000).toFixed(0) + 's', (fs.statSync(`${OUT}/burst-${bursts.length}.json`).size / 1e6).toFixed(1) + ' MB');
-    if (s.st === 'end') break;
-    for (let i = 0; i < GAP * 60 && s.st !== 'end'; i += 30) { s.st = await pg.evaluate(() => { for (let i = 0; i < 30; i++) __da.tick(1 / 60, i === 29); return __da.G.state }); t += 0.5; await pg.waitForTimeout(60) } }
+    if (s.st === 'end' && !SP) break;
+    if (!SP) for (let i = 0; i < GAP * 60 && s.st !== 'end'; i += 30) { s.st = await pg.evaluate(() => { for (let i = 0; i < 30; i++) __da.tick(1 / 60, i === 29); return __da.G.state }); t += 0.5; await pg.waitForTimeout(60) } }
   fs.writeFileSync(OUT + '/index.json', JSON.stringify({ kind: 'visual-editor-capture', v: 2, game: 'Steel Badge', url: 'https://jakey-snakey-studios.github.io/steel-badge/next/', captured: new Date().toLocaleString('sv').slice(0, 16) + ' (bot playthrough, steady 60 fps)', W: W / 2, H: H / 2, bursts, marks: [], errors: errs.slice(0, 5) })); console.log('done', bursts.length, 'errors', errs);
 } finally { await br.close(); srv.close() }

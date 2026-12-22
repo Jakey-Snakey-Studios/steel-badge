@@ -40,9 +40,9 @@ export function rayCover(x, z, dx, dz, len, y = 1.1) {
 /* 0.3.0: the 3D test for shots and sight lines. Every cover box is a solid from the ground to its height; the ray (o + d t, d need not be
    level) stops at the nearest box it actually enters below the top, so a round that clears a low crate still meets the wall behind it
    (rayCover returned only the first box crossed, and a ray passing over it was then tested against nothing). Returns {t, box} or null */
-export function rayCover3(o, d, maxT) {
+export function rayCover3(o, d, maxT, list = W.boxes) {   /* list: only these boxes (a vehicle's own shape, stage.js) */
   let best = null, bt = maxT; const hl = Math.hypot(d.x, d.z);
-  for (const b of W.boxes) { if (!b.on) continue;
+  for (const b of list) { if (!b.on) continue;
     const ox = o.x - b.cx, oz = o.z - b.cz, R = b.hx + b.hz; if (ox * ox + oz * oz > (bt * hl + R) ** 2) continue;
     const lx = ox * b.c - oz * b.s, lz = ox * b.s + oz * b.c, ldx = d.x * b.c - d.z * b.s, ldz = d.x * b.s + d.z * b.c;
     let t0 = 0, t1 = bt;

@@ -14,8 +14,11 @@ import { play } from './cast.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage } from './stage.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.8.1';
+export const VERSION = '0.8.2';
 export const CHANGES = [
+  ['0.8.2', 'Crooks never appear out of thin air: they come out of doors and open containers, slide down ropes from the warehouse roof, climb over edges, or step round real cover',
+    'The pier and boss fights are closer: you push right up to them, and Brick Halloran kicks his way out of a container',
+    'Shots go past the van and the car where you can see past them', 'Nobody walks through an open door any more', 'Fixed the flickering brick on the guard hut and the gap in the warehouse roof line'],
   ['0.8.1', 'A new gun: a big futuristic police sidearm, with no hand or grip in the way', 'No more 60 fps cap: the game draws as fast as your screen does', 'The gun fires on the click itself, clicks made during a reload are kept, and hits no longer hold the trigger', 'Police lights and tyre dust look the same at any frame rate', 'The crosshair and gun follow the mouse without lag, and the walk between fights is quicker'],
   ['0.8.0', 'The docks relit: a real afternoon sky, sunlight and deep shadows, wet ground that mirrors the sky, ribbed steel, built crates, moving water, and a warehouse lit by its skylight and lamps',
     'Shoot the scenery: fuel drums and gas bottles blow up and take the crooks beside them, and the load hanging in the warehouse drops on whoever is under it',
@@ -391,7 +394,7 @@ crookHooks({
   onSaved(e) { if (G.state !== 'play') return; addScore(500); pop('+500 Civilian Safe', 'big') },
   onThrow(p) { if (G.state === 'play') throwBottle(p, SET.easy ? 2.4 : 1.6) },
   onHandBottle(p) { handBottle(p) },
-  onDoor(id) { openDoor(id); snd('click', { vol: 0.35, gap: 0.1 }) },
+  onDoor(id) { snd('click', { vol: 0.35, gap: 0.1 }); return openDoor(id) },
   onShot(e) { loseLife(false) }
 });
 /* 0.8.0: what the stage pays */
@@ -585,7 +588,7 @@ function seen(e) { for (const b of [e.c.spine, e.c.zb && e.c.zb.head]) { if (!b)
 const VIEWK = { maxAim: 2, tellK: 1, seen, canThrow: () => bottlesUp() < 1 };
 /* the watchdog: a crook stuck out of sight for 4 s slips away (no score, no stall); the boss is moved to his next mark instead */
 function watchCrooks() { for (const e of CR) { if (!e.alive || e.D.civ || (e.hid || 0) < 4) continue; e.hid = 0;
-  if (e.D.boss && e.a.marks) { e.mi = ((e.mi ?? -1) + 1) % e.a.marks.length; e.a.to = e.a.marks[e.mi]; e.state = 'enter'; e.t = 0 } else { e.alive = false; e.state = 'gone'; G.slipped = (G.slipped || 0) + 1 } } }
+  if (e.D.boss && e.a.marks) { e.mi = ((e.mi ?? -1) + 1) % e.a.marks.length; e.a.to = e.a.marks[e.mi]; e.path = [e.a.to]; e.pi = 0; e.state = 'enter'; e.t = 0 } else { e.alive = false; e.state = 'gone'; G.slipped = (G.slipped || 0) + 1 } } }
 
 // ---------- the frame ----------
 let last = performance.now(), perfT = 0, perfN = 0;
@@ -682,7 +685,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup \u00b7 Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 
 // ---------- test hook ----------
-window.__da = { ST, pickStage, hitStage, sendMover, throwBottle, resetStage, G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, VMR, get ROUTE() { return ROUTE }, get STOPS() { return STOPS }, LEVELS, LV, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, startReload, spawnCrook, crookRay, hitCrook, startStop, seen,
+window.__da = { ST, pickStage, hitStage, sendMover, throwBottle, resetStage, G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, VMR, get ROUTE() { return ROUTE }, get STOPS() { return STOPS }, LEVELS, LV, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, startReload, spawnCrook, crookRay, hitCrook, startStop, seen, THREE, rayCover3, routeAt, stepCrooks, clearCrooks, stepStage,
   manual(on) { G.manual = on },
   /* QA: one 1/60 s step and draw, timed through a 1-pixel read so the GPU's share counts too (ms) */
   timedTick(dt = 1 / 60) { const g = R.getContext(), px = new Uint8Array(4), t0 = performance.now(); tick(dt, true); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t0 }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight },

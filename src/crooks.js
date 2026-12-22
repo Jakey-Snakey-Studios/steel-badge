@@ -103,16 +103,22 @@ export function spawnCrook(a) {
     const ch = cre && named(cre); if (ch === b) { const h = c.bn.Head; if (h) { h.getWorldPosition(_c); mk.position.copy(b.worldToLocal(_c)).multiplyScalar(n === 'gut' ? 0.2 : 0.55) } } else if (ch) { ch.getWorldPosition(_c); mk.position.copy(b.worldToLocal(_c)).multiplyScalar(0.5) }
     c.zb[n] = mk }
   c.spine = c.zb.chest; c.neck = c.bn.Neck; c.hips = c.bn.Hips; c.hips0 = c.hips ? c.hips.position.clone() : null;
-  const from = a.from || a.to, e = { a, D, c, k: a.k, tpl: key, x: from[0], z: from[1], y: a.y || 0, hp: D.hp, max: D.hp, alive: true, state: a.pop ? 'pop' : 'enter', t: 0,
-    aimT: 0, aw: 0, flashU, flashF: 0, cool: rnd(0.2, 0.7), shots: 0, gun: null, kicks: [], kb: new V3(), fall: null, juggle: 0, face: 0, lift: a.pop ? -0.95 : 0, dead: 0 };
+  /* 0.8.2: how he gets there. door: straight out of the doorway past the open leaf, then on to his mark; via: corners he walks round;
+     climb: up over an edge (a container's far side, the pier); rope: down a line from the roof. dr = the door he uses */
+  const dr = a.door && HOOK.onDoor ? HOOK.onDoor(a.door) : null, path = (a.via || []).concat([a.to]); let from = a.from || a.to;
+  if (dr) { const dx = Math.sin(dr.ry), dz = Math.cos(dr.ry); const u = (dr.deep || 0) + (a.k === 'boss' ? 0.8 : 0.6); from = [dr.x - dx * u, dr.z - dz * u]; path.unshift([dr.x + dx * 1.15, dr.z + dz * 1.15]) }
+  const e = { a, D, c, k: a.k, tpl: key, x: from[0], z: from[1], y: a.y || 0, hp: D.hp, max: D.hp, alive: true, state: a.pop ? 'pop' : a.climb ? 'climb' : a.rope ? 'rope' : 'enter', path, pi: 0, lv: 0, t: 0,
+    aimT: 0, aw: 0, flashU, flashF: 0, cool: rnd(0.2, 0.7), shots: 0, gun: null, kicks: [], kb: new V3(), fall: null, juggle: 0, face: 0, lift: a.pop ? -0.95 : a.climb ? -2.05 : a.rope || 0, dead: 0 };
+  if (path[0]) e.face = Math.atan2(path[0][0] - e.x, path[0][1] - e.z);
   if (!D.civ && D.gun) e.gun = a.bomb ? null : arm(c, D.gun);
   if (a.bomb) { e.bomb = true; e.gun = bottleArm(c); e.cool = rnd(0.3, 0.6) }   /* 0.8.0: a firebomber: a lit bottle instead of a pistol */
   if (D.h) c.root.scale.setScalar(D.h / 1.8);
   if (D.armour && !D.ownArmour) armourUp(e);   /* 0.4.0: the SWAT models and the boss wear their own armour */
   c.root.position.set(e.x, e.y + e.lift, e.z); S.add(c.root);
   /* a door act: the door swings open first, he steps through 0.35 s later (hidden in the dark doorway until then) */
-  if (a.door) { e.state = 'wait'; c.root.visible = false; HOOK.onDoor && HOOK.onDoor(a.door) }
-  play(c, a.pop ? idleOf(e) : walkOf(e), { fade: 0 });
+  if (a.door) { e.state = 'wait'; c.root.visible = false }
+  if (a.rope) { c.root.visible = false; e.face = Math.atan2(cam.position.x - e.x, cam.position.z - e.z) + 0.45; dropRope(e, a.rope) }
+  play(c, a.pop || a.climb || a.rope ? idleOf(e) : walkOf(e), { fade: 0 });
   CR.push(e); return e;
 }
 const idleOf = e => e.D.civ ? 'idle_civ' : 'idle', walkOf = e => e.D.civ ? 'walk_civ' : 'walk', runOf = e => e.D.civ ? 'run_civ' : 'run';
@@ -121,7 +127,20 @@ export const crooksLeft = () => { let n = 0; for (const e of CR) if (e.alive && 
 export const busy = () => CR.some(e => e.fall && e.state !== 'gone');
 /* 0.8.0: a man who's gone gives back his bone texture and his own copies of the materials (they piled up over a run) */
 function drop(e) { S.remove(e.c.root); e.c.root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose() }) }
-export function clearCrooks() { for (const e of CR) drop(e); CR.length = 0 }
+export function clearCrooks() { for (const e of CR) drop(e); CR.length = 0; for (const r of ROPES) S.remove(r.m); ROPES.length = 0 }
+/* 0.8.2: a fast-rope: it uncoils from the roof, he slides down it, and it's hauled back up after him */
+const ROPES = []; let ropeG = null, ropeM = null; const ROPEF = 0.17;
+function dropRope(e, h) { if (!ropeG) { ropeG = new THREE.CylinderGeometry(0.02, 0.02, 1, 6); ropeG.translate(0, -0.5, 0); ropeM = new THREE.MeshStandardMaterial({ color: 0x2b2a26, roughness: 0.95 }) }
+  const m = new THREE.Mesh(ropeG, ropeM), top = e.y + h + 2.3; m.castShadow = true; m.frustumCulled = false; m.position.set(e.x + Math.sin(e.face) * ROPEF, top, e.z + Math.cos(e.face) * ROPEF); m.scale.y = 0.05; S.add(m); ROPES.push({ m, e, L: top - e.y - 0.03, t: 0, up: 0 }); snd('swish', { vol: 0.6, x: e.x, z: e.z }) }
+function stepRopes(dt) { for (let i = ROPES.length - 1; i >= 0; i--) { const r = ROPES[i]; r.t += dt; if (r.e.state !== 'rope') r.up += dt; const k = clamp(r.t / 0.3, 0.02, 1), u = clamp((r.up - 1.0) / 0.7, 0, 1); r.m.scale.y = r.L * k * (1 - u * u);
+  r.m.rotation.z = Math.sin(r.t * 5) * 0.012 * (1 + r.up * 2); if (u >= 1) { S.remove(r.m); ROPES.splice(i, 1) } } }
+/* on the rope: hands one above the other over his head, knees up and boots clamped on the line; going over an edge: both hands on its lip */
+const _ht = new V3(), _hp = new V3();
+function gripRope(e) { const bn = e.c.bn, f = e.face, fx = Math.sin(f), fz = Math.cos(f), s = (e.D.h || 1.8) / 1.8, x = e.x + fx * ROPEF, z = e.z + fz * ROPEF, y = e.y + e.lift; e.c.root.updateMatrixWorld(true);
+  ik2(bn.RightArm, bn.RightForeArm, bn.RightHand, _ht.set(x, y + 2.02 * s, z), _hp.set(-fz, -0.4, fx), 1); ik2(bn.LeftArm, bn.LeftForeArm, bn.LeftHand, _ht.set(x, y + 1.8 * s, z), _hp.set(fz, -0.4, -fx), 1);
+  ik2(bn.LeftUpLeg, bn.LeftLeg, bn.LeftFoot, _ht.set(x + fz * 0.05, y + 0.3 * s, z - fx * 0.05), _hp.set(fx + fz * 0.35, 0.2, fz - fx * 0.35), 1); ik2(bn.RightUpLeg, bn.RightLeg, bn.RightFoot, _ht.set(x - fz * 0.05, y + 0.2 * s, z + fx * 0.05), _hp.set(fx - fz * 0.35, 0.2, fz + fx * 0.35), 1) }
+function gripEdge(e, w) { const bn = e.c.bn, f = e.face, fx = Math.sin(f), fz = Math.cos(f); if (w < 0.02) return; e.c.root.updateMatrixWorld(true);
+  for (const [A, B, C, k] of [[bn.RightArm, bn.RightForeArm, bn.RightHand, -0.24], [bn.LeftArm, bn.LeftForeArm, bn.LeftHand, 0.24]]) ik2(A, B, C, _ht.set(e.x + fx * 0.38 + fz * k, e.y + 0.08, e.z + fz * 0.38 - fx * k), _hp.set(fz * k * 4, 0.3, -fx * k * 4), w) }
 
 // ---------- the ray: nearest zone of any crook along o + d t ----------
 const _b = new V3(), _w = new V3();
@@ -269,7 +288,11 @@ export function stepCrooks(dt, view) {
     const camX = cam.position.x, camZ = cam.position.z, toCam = Math.atan2(camX - e.x, camZ - e.z);
     if (e.state === 'wait') { if (e.t >= 0.35) { e.state = 'enter'; e.t = 0; c.root.visible = true } }
     else if (e.state === 'pop') { e.lift = Math.min(0, e.lift + dt * 4.2); if (e.lift >= 0) { e.state = 'ready'; e.t = 0 } e.face = turn(e.face, toCam, dt * 10) }
-    else if (e.state === 'enter') { const to = a.to, dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz), sp = a.run ? 4.2 : 2.2;
+    else if (e.state === 'climb') { e.lift = Math.min(0, e.lift + dt * (e.lift < -1.1 ? 3.4 : 2.7)); if (e.lift >= 0) { e.state = 'enter'; e.t = 0; impact('stone', e.x, e.z) } }
+    else if (e.state === 'rope') { if (e.t > 0.3) { c.root.visible = true; e.lift = Math.max(0, e.lift - dt * Math.min(5.6, 1.6 + e.lift * 3.2)) }
+      if (e.lift <= 0.02) { e.lift = 0; e.state = 'enter'; e.t = 0; impact('stone', e.x, e.z); for (let j = 0; j < 6; j++) FX.puff.add({ x: e.x + rnd(-0.2, 0.2), y: 0.1, z: e.z + rnd(-0.2, 0.2), vx: rnd(-1.2, 1.2), vy: rnd(0.1, 0.5), vz: rnd(-1.2, 1.2), life: rnd(0.4, 0.8), s0: 0.25, s1: 0.9, c: [0.7, 0.67, 0.62], a0: 0.3, a1: 0, drag: 3 }) } }
+    else if (e.state === 'enter') { while (e.pi < e.path.length - 1 && Math.hypot(e.path[e.pi][0] - e.x, e.path[e.pi][1] - e.z) < 0.3) e.pi++;
+      const to = e.path[e.pi], dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz), sp = a.run ? 4.2 : 2.2;
       if (L < 0.08) { e.x = to[0]; e.z = to[1]; e.arrived = true; if (e.D.civ) { e.state = a.away ? 'flee' : 'cower'; e.t = 0; if (!a.away) play(c, 'cower', { fade: 0.25 }) } else { e.state = 'ready'; e.t = 0; play(c, idleOf(e), { fade: 0.25 }) } }
       else { const s = Math.min(L, sp * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); const n = a.run ? runOf(e) : walkOf(e); play(c, n, { ts: strideTs(c, n, sp) }) } }
     else if (e.state === 'ready') { e.face = turn(e.face, toCam, dt * 9);
@@ -287,11 +310,11 @@ export function stepCrooks(dt, view) {
       if (e.aimT >= e.D.tell) fireAt(e) }
     else if (e.state === 'recoil') { if (e.t > 0.4) { e.shots++;
         /* a boss moves to his next mark between volleys */
-        if (a.marks && e.shots % 2 === 0) { e.mi = ((e.mi ?? -1) + 1) % a.marks.length; a.to = a.marks[e.mi]; e.state = 'enter'; e.t = 0 }
+        if (a.marks && e.shots % 2 === 0) { e.mi = ((e.mi ?? -1) + 1) % a.marks.length; a.to = a.marks[e.mi]; e.path = [a.to]; e.pi = 0; e.state = 'enter'; e.t = 0 }
         else if (a.shots && e.shots >= a.shots && a.from) { e.state = 'leave'; e.t = 0 } else { e.state = 'ready'; e.cool = rnd(0.9, 1.7) * (e.D.boss ? 0.5 : 1); play(c, idleOf(e), { fade: 0.2 }) } } }
     else if (e.state === 'stagger') { if (e.t > (e.stag || 0.5)) { e.knee = 0; e.cool = rnd(0.5, 0.9);
         /* 0.3.0: hit while still stepping out (of a door, a gap): he carries on to his mark instead of standing in the doorway */
-        if (!e.arrived && !a.pop && a.to) { e.state = 'enter'; e.t = 0 } else { e.state = 'ready'; play(c, idleOf(e), { fade: 0.3 }) } } }
+        if (!e.arrived && !a.pop && a.to) { e.state = e.lift < -0.02 ? 'climb' : 'enter'; e.t = 0 } else { e.state = 'ready'; play(c, idleOf(e), { fade: 0.3 }) } } }
     else if (e.state === 'leave') { const to = a.from, dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz);
       if (L < 0.1) { e.state = 'gone'; e.alive = false } else { const s = Math.min(L, 3.6 * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); play(c, runOf(e), { ts: strideTs(c, runOf(e), 3.6) }) } }
     else if (e.state === 'cower') { e.face = turn(e.face, toCam, dt * 6); if (c.cur !== c.acts.cower) play(c, 'cower', { fade: 0.25 }); if (e.t > (a.hold || 3.5) && a.away) { e.state = 'flee'; e.t = 0 } }
@@ -301,6 +324,10 @@ export function stepCrooks(dt, view) {
     else if (e.state === 'fall') stepFall(e, dt);
     // the shove from hits, sliding off over a quarter second
     if (e.state !== 'fall') { e.x += e.kb.x * dt * 4; e.z += e.kb.z * dt * 4; e.kb.multiplyScalar(Math.max(0, 1 - dt * 9)) }
+    /* 0.8.2: shot off the rope: he drops the rest of the way */
+    if (e.lift > 0 && e.state !== 'rope') { e.lv += 15 * dt; e.lift = Math.max(0, e.lift - e.lv * dt); if (!e.lift) { e.lv = 0; impact('stone', e.x, e.z); shake(0.05) } }
+    /* shot while climbing: he loses his grip and drops back down out of sight */
+    if (a.climb && e.fall && e.lift < -0.02 && e.state !== 'gone') { e.lv += 15 * dt; e.lift -= e.lv * dt; if (e.lift < -4) e.state = 'gone' }
     e.flashU.value = e.flashF > 0 ? 0.88 : 0; if (e.armM) for (const m of e.armM) m.emissive.setScalar(e.flashU.value); if (e.flashF > 0) e.flashF--;
     c.root.position.set(e.x, e.y + e.lift - (e.knee ? 0.22 : 0), e.z);
     c.root.rotation.set(0, e.face, 0);
@@ -315,16 +342,18 @@ export function stepCrooks(dt, view) {
         c.root.updateMatrixWorld(true); c.bn.RightArm.getWorldPosition(_tg); _tg.x += Math.sin(f) * Math.sin(a0) * 2; _tg.z += Math.cos(f) * Math.sin(a0) * 2; _tg.y += Math.cos(a0) * 2;
         swing(c.bn.RightArm, c.bn.RightHand, _tg, up * (1 - dn)); kick2(e, sw) }
       if (e.gun && e.gun.visible && (e.trT = (e.trT || 0) + dt) > 0.05) { e.trT = 0; e.gun.getWorldPosition(_cp); FX.fire.add({ x: _cp.x, y: _cp.y + 0.24, z: _cp.z, vy: rnd(0.4, 0.8), vx: 0, vz: 0, life: rnd(0.2, 0.35), s0: 0.26, s1: 0.08, c: [1, 0.75, 0.4], a0: 0.95, a1: 0, vr: rnd(-2, 2) }) } }
-    else if (e.gun && e.alive) { const k = e.aw * e.aw * (3 - 2 * e.aw), s = (e.D.h || 1.8) / 1.8;
+    else if (e.gun && e.alive && e.state !== 'rope' && e.state !== 'climb') { const k = e.aw * e.aw * (3 - 2 * e.aw), s = (e.D.h || 1.8) / 1.8;
       const wm = e.state === 'stagger' ? 0.25 : e.state === 'enter' || e.state === 'leave' ? 0.6 : 1;
       _tg.set(e.x + Math.sin(e.face) * 1.6 * s, e.y + 0.15, e.z + Math.cos(e.face) * 1.6 * s);
       aimArm(e, _tg, wm * (1 - k)); if (k > 0.01) hold(e, k * wm) }
+    if (e.state === 'rope') gripRope(e); else if (e.state === 'climb') gripEdge(e, clamp(-e.lift / 0.7, 0, 1));
     // the springs on the struck bones (after the clip has posed them)
     for (let j = e.kicks.length - 1; j >= 0; j--) { const k = e.kicks[j]; k.v += (-190 * k.a - 15 * k.v) * dt; k.a += k.v * dt;
       if (Math.abs(k.a) < 0.002 && Math.abs(k.v) < 0.05) { e.kicks.splice(j, 1); continue } k.b.quaternion.multiply(_fq.setFromAxisAngle(k.ax, clamp(k.a, -1.1, 1.1))) }
     // gone: off the list once out of sight or faded
     if (e.state === 'gone') { drop(e); CR.splice(i, 1) }
   }
+  stepRopes(dt);
   for (let i = FLY.length - 1; i >= 0; i--) { const f = FLY[i]; f.t += dt; f.vy -= 14 * dt; f.m.position.x += f.vx * dt; f.m.position.y += f.vy * dt; f.m.position.z += f.vz * dt; f.m.rotation.x += f.w * dt; f.m.rotation.z += f.w * 0.6 * dt;
     if (f.m.position.y < 0.05) { f.m.position.y = 0.05; f.vy *= -0.3; f.vx *= 0.5; f.vz *= 0.5; f.w *= 0.4; if (f.t > 0.3 && !f.clink) { f.clink = 1; impact('metal', f.m.position.x, f.m.position.z) } }
     if (f.t > 4) { S.remove(f.m); FLY.splice(i, 1) } }
