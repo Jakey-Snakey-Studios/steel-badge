@@ -1,5 +1,10 @@
 # Steel Badge Changelog
 
+## 0.8.10 (Dec 22, 2026)
+Jacob on the 0.8.9 holds: "arms are clipping".
+- The idle clips stand about 26 degrees side-on with the gun shoulder back, so the gun arm cut up to 4 cm into the chest. `square` in src/crooks.js turns the body from the hips until the shoulders face the cop, lets the spine take what is left, and turns the neck back so the face stays put.
+- The ready grip sits nearer the gun shoulder and both elbows go further out.
+
 ## 0.8.9 (Dec 22, 2026)
 Jacob: "we've lost frame rate and graphics" and "none of these guys are holding the gun right".
 - Sharpness: the title screen's speed check counted loading as one slow frame, so a 125% display fell from pixel ratio 1.25 to 1.0 (64% of the pixels) at once, for good. Stalls and hidden tabs no longer count, the median of 3 s decides, and full resolution comes back. The same fault is in 0.8.1 live.

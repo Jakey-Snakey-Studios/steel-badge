@@ -325,15 +325,25 @@ function grasp(e, sd, w) { const h = e.c.hands && e.c.hands[sd]; if (!h || w < 0
 const _hm = new THREE.Matrix4(), _hx = new V3(), _hy = new V3(), _hz = new V3(), _hq = new THREE.Quaternion();
 function turnHand(e, sd, fd, pn, w) { const b = e.c.bn[sd + 'Hand']; _hx.copy(fd).normalize(); _hy.copy(pn).addScaledVector(_hx, -pn.dot(_hx)).normalize(); _hz.crossVectors(_hx, _hy);
   _hq.setFromRotationMatrix(_hm.makeBasis(_hx, _hy, _hz)).multiply(_q2.copy(e.c.hands[sd].m).invert()); b.getWorldQuaternion(_wq); _hq.multiply(_wq.invert()); worldTurn(b, _qi.identity().slerp(_hq, w)) }
+/* 0.8.10: the clips stand side-on with the gun shoulder pulled back, so the gun arm had to cut across the chest. The whole body turns from the hips
+   until the shoulders are square to the cop (slowly, so a run keeps its swing), the spine takes up what is left, and the neck turns back so the face
+   stays where the clip put it. A bone the mixer did not rewrite this frame is put back first, so the turns never pile up */
+function square(e, fx, fz, w, dt) { const bn = e.c.bn, L = [bn.Hips, bn.Spine, bn.Spine1, bn.Spine2, bn.Neck], M = e.sqm || (e.sqm = L.map(() => [new THREE.Quaternion(), new THREE.Quaternion(9)]));
+  L.forEach((b, i) => { if (!b) return; if (b.quaternion.equals(M[i][1])) b.quaternion.copy(M[i][0]); else M[i][0].copy(b.quaternion) }); e.c.root.updateMatrixWorld(true);
+  bn.RightArm.getWorldPosition(_a); bn.LeftArm.getWorldPosition(_b); const x = _a.x - _b.x, z = _a.z - _b.z, rx = -fz, rz = fx;
+  const an = clamp(Math.atan2(z * rx - x * rz, x * rx + z * rz), -0.9, 0.9); e.sq = e.sq === undefined ? an : e.sq + (an - e.sq) * Math.min(1, dt * 5);
+  const S = [bn.Spine, bn.Spine1, bn.Spine2].filter(Boolean); if (bn.Hips) worldTurn(bn.Hips, _qi.setFromAxisAngle(UP, e.sq * w)); const rest = (an - (bn.Hips ? e.sq : 0)) * w;
+  for (const b of S) worldTurn(b, _qi.setFromAxisAngle(UP, rest / S.length)); if (bn.Neck) worldTurn(bn.Neck, _qi.setFromAxisAngle(UP, -an * w));
+  L.forEach((b, i) => { if (b) M[i][1].copy(b.quaternion) }) }
 /* k: 0 low ready (gun out in front of the belt, muzzle down and a little to his left, so it shows), 1 on the cop. w: how much of it over the clip */
 const _dn = new V3(), _g0 = new V3();
-function hold(e, k, w, wl = w) { const bn = e.c.bn, gun = bn.Gun; if (!gun || !bn.RightForeArm || !bn.LeftForeArm || !bn.Spine2 || w < 0.01) return;
-  e.c.root.updateMatrixWorld(true); const sc = (e.D.h || 1.8) / 1.8, f = e.face, fx = Math.sin(f), fz = Math.cos(f), rx = -fz, rz = fx;   /* his forward and his right */
+function hold(e, k, w, wl = w, dt = 0.016) { const bn = e.c.bn, gun = bn.Gun; if (!gun || !bn.RightForeArm || !bn.LeftForeArm || !bn.Spine2 || w < 0.01) return;
+  e.c.root.updateMatrixWorld(true); const sc = (e.D.h || 1.8) / 1.8, f = e.face, fx = Math.sin(f), fz = Math.cos(f), rx = -fz, rz = fx;   /* his forward and his right */ square(e, fx, fz, w, dt);
   bn.Spine2.getWorldPosition(_tw); _tw.y += 0.05 * sc;   /* just under the shoulders, so the face stays clear above the gun */
   _up.subVectors(cam.position, _tw); _up.y -= 0.35; _up.normalize();   /* toward the cop's chest */
-  const grip = new V3().copy(_tw).addScaledVector(_up, 0.5 * sc);
-  _g0.set(_tw.x + (fx * 0.36 + rx * 0.05) * sc, _tw.y - 0.3 * sc, _tw.z + (fz * 0.36 + rz * 0.05) * sc); grip.lerp(_g0, 1 - k); grip.y += Math.sin(k * Math.PI) * 0.03;
-  ik2(bn.RightArm, bn.RightForeArm, bn.RightHand, grip, _pl.set(rx * 0.6, -1, rz * 0.6), w);
+  const grip = new V3().copy(_tw).addScaledVector(_up, 0.5 * sc); grip.x += rx * 0.05 * sc; grip.z += rz * 0.05 * sc;
+  _g0.set(_tw.x + (fx * 0.35 + rx * 0.1) * sc, _tw.y - 0.25 * sc, _tw.z + (fz * 0.35 + rz * 0.1) * sc); grip.lerp(_g0, 1 - k); grip.y += Math.sin(k * Math.PI) * 0.03;
+  ik2(bn.RightArm, bn.RightForeArm, bn.RightHand, grip, _pl.set(rx, -0.6, rz), w);
   /* the wrist: barrel along the aim line turned 12 degrees, slide on top */
   const aim = new V3().copy(_up).applyAxisAngle(UP, TURN); _dn.set(fx * 0.72 - rx * 0.32, -0.62, fz * 0.72 - rz * 0.32).normalize(); aim.lerp(_dn, 1 - k).normalize();
   gun.getWorldPosition(_b); _u.set(0, 1, 0).applyQuaternion(gun.getWorldQuaternion(_wq)); _q2.setFromUnitVectors(_u, aim); worldTurn(bn.RightHand, _qi.identity().slerp(_q2, w));
@@ -342,7 +352,7 @@ function hold(e, k, w, wl = w) { const bn = e.c.bn, gun = bn.Gun; if (!gun || !b
   /* the support hand: its palm against the left of the grip, fingers wrapped forward and down over the gun hand's, thumb along the frame */
   if (!e.c.hands || wl < 0.01) return; const gr = new V3().crossVectors(aim, want), fl = new V3().copy(aim).addScaledVector(want, -0.45).addScaledVector(gr, 0.25).normalize();
   gun.getWorldPosition(_b); const sup = _b.clone().addScaledVector(want, -0.045 * sc).addScaledVector(gr, -0.05 * sc).addScaledVector(fl, -e.c.hands.Left.len * sc * 0.62);
-  ik2(bn.LeftArm, bn.LeftForeArm, bn.LeftHand, sup, _pl.set(-rx * 0.6, -1, -rz * 0.6), wl); turnHand(e, 'Left', fl, new V3().copy(gr).addScaledVector(aim, -0.15), wl) }
+  ik2(bn.LeftArm, bn.LeftForeArm, bn.LeftHand, sup, _pl.set(-rx, -0.6, -rz), wl); turnHand(e, 'Left', fl, new V3().copy(gr).addScaledVector(aim, -0.15), wl) }
 
 // ---------- each frame ----------
 const _cp = new V3(), _fq = new THREE.Quaternion();
@@ -424,7 +434,7 @@ export function stepCrooks(dt, view) {
       _tg.set(e.x + Math.sin(e.face) * 1.6 * s, e.y + 0.15, e.z + Math.cos(e.face) * 1.6 * s);
       const free = c.acts.swagger ? 0 : 1; e.hl = e.hl === undefined ? 1 : e.hl + ((e.state === 'stagger' ? 0 : 1) - e.hl) * Math.min(1, dt * 9);   /* 0.8.9: a hit knocks the support hand off the gun */
       const hw = free ? (e.state === 'stagger' ? 0.35 : 1) : wm; e.hw = e.hw === undefined ? hw : e.hw + (hw - e.hw) * Math.min(1, dt * 9);
-      hold(e, k, e.hw, e.hw * e.hl); grasp(e, 'Right', 1); grasp(e, 'Left', e.hw * e.hl) }
+      hold(e, k, e.hw, e.hw * e.hl, dt); grasp(e, 'Right', 1); grasp(e, 'Left', e.hw * e.hl) }
     if (e.state === 'climb') gripEdge(e, clamp(-e.lift / 0.7, 0, 1));
     // the springs on the struck bones (after the clip has posed them)
     for (let j = e.kicks.length - 1; j >= 0; j--) { const k = e.kicks[j]; k.v += (-190 * k.a - 15 * k.v) * dt; k.a += k.v * dt;
