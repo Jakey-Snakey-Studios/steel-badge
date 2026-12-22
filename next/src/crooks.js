@@ -150,6 +150,7 @@ function clearBody(e, dt) { let px = 0, pz = 0; for (const n of LIMBS) { const b
       const hx = e.x - b.cx, hz = e.z - b.cz, ax = hx * b.c - hz * b.s, az = hx * b.s + hz * b.c, byX = Math.abs(ax) - b.hx > Math.abs(az) - b.hz; const qx = byX ? Math.sign(ax) * (b.hx + r - lx * Math.sign(ax)) : 0, qz = byX ? 0 : Math.sign(az) * (b.hz + r - lz * Math.sign(az));
       const wx = qx * b.c + qz * b.s, wz = -qx * b.s + qz * b.c; if (Math.abs(wx) > Math.abs(px)) px = wx; if (Math.abs(wz) > Math.abs(pz)) pz = wz } }
   const L = Math.hypot(px, pz); if (L < 0.005) return; const s = Math.min(1, dt * 5 / L); e.x += px * s; e.z += pz * s; e.fall.vx *= 0.8; e.fall.vz *= 0.8 }
+const solidAt = (x, z, y) => W.boxes.some(b => { if (!b.on || b.h < y + 0.4) return false; const dx = x - b.cx, dz = z - b.cz; return Math.abs(dx * b.c - dz * b.s) < b.hx + 0.2 && Math.abs(dx * b.s + dz * b.c) < b.hz + 0.2 });
 function stepRopes(dt) { for (let i = ROPES.length - 1; i >= 0; i--) { const r = ROPES[i]; r.t += dt; if (r.e.state !== 'rope') r.up += dt; const k = clamp(r.t / 0.3, 0.02, 1), u = clamp((r.up - 1.0) / 0.7, 0, 1); r.m.scale.y = r.L * k * (1 - u * u);
   r.m.rotation.z = Math.sin(r.t * 5) * 0.012 * (1 + r.up * 2); if (u >= 1) { S.remove(r.m); ROPES.splice(i, 1) } } }
 /* on the rope: hands one above the other over his head, knees up and boots clamped on the line; going over an edge: both hands on its lip */
@@ -342,7 +343,10 @@ export function stepCrooks(dt, view) {
     else if (e.state === 'surrender') { if (e.t > 2.0) vanish(e, e.t - 2.0) }   /* hands up 2 s, then blinks out too */
     else if (e.state === 'fall') stepFall(e, dt);
     // the shove from hits, sliding off over a quarter second
-    if (e.state !== 'fall') { e.x += e.kb.x * dt * 4; e.z += e.kb.z * dt * 4; e.kb.multiplyScalar(Math.max(0, 1 - dt * 9)) }
+    if (e.state !== 'fall') { const kx = e.x + e.kb.x * dt * 4, kz = e.z + e.kb.z * dt * 4;
+      /* 0.8.3: never shoved more than 0.7 m off his mark, nor into anything solid (the boss could be shot all the way back into his container) */
+      if (!e.arrived || e.state === 'enter' || Math.hypot(kx - a.to[0], kz - a.to[1]) < Math.max(0.7, Math.hypot(e.x - a.to[0], e.z - a.to[1])) && !solidAt(kx, kz, e.y)) { e.x = kx; e.z = kz }
+      e.kb.multiplyScalar(Math.max(0, 1 - dt * 9)) }
     /* 0.8.2: shot off the rope: he drops the rest of the way */
     if (e.lift > 0 && e.state !== 'rope') { e.lv += 15 * dt; e.lift = Math.max(0, e.lift - e.lv * dt); if (!e.lift) { e.lv = 0; impact('stone', e.x, e.z); shake(0.05) } }
     /* shot while climbing: he loses his grip and drops back down out of sight */
