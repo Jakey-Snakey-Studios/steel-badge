@@ -45,6 +45,8 @@ export function fitView() {
 }
 addEventListener('resize', fitView); fitView();
 // last resort only: the cost is cut elsewhere first, and it never drops below a sharp floor
+const PR_FULL = PR;
+export function fullRes() { if (!LINES && PR < PR_FULL) { PR = PR_FULL; R.setPixelRatio(PR) } }
 export function lowerRes() { if (!LINES && PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR) } }
 
 // ---------- game clock timers (never setTimeout for gameplay) ----------

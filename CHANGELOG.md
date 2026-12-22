@@ -1,5 +1,11 @@
 # Steel Badge Changelog
 
+## 0.8.9 (Dec 22, 2026)
+Jacob: "we've lost frame rate and graphics" and "none of these guys are holding the gun right".
+- Sharpness: the title screen's speed check counted loading as one slow frame, so a 125% display fell from pixel ratio 1.25 to 1.0 (64% of the pixels) at once, for good. Stalls and hidden tabs no longer count, the median of 3 s decides, and full resolution comes back. The same fault is in 0.8.1 live.
+- The test page (or `?stats`) shows fps, slowest frame, drawn size and graphics chip by the version number.
+- Gun holds (`hold`, `grasp`, `handsOf` in src/crooks.js): fingers are bent round the grip from each character's own bind pose, the support hand is turned and placed against the gun hand, and low ready is the same two-hand hold in front of the belt. A hit knocks the support hand off for a moment.
+
 ## 0.8.8 (Dec 22, 2026)
 Jacob asked for the Crisis Zone hit on the armoured men.
 - SWAT and the boss: a burst from the PS2 version of Crisis Zone was read frame by frame. A soft white ball in an orange glow, with long tapered needles redrawn about 50 times a second. Quick follow-up rounds make it grow; it thins out about 170 ms after the last one. Everyone else keeps the hit star.

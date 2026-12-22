@@ -53,10 +53,10 @@ export async function loadCrooks() {
 /* a gun in the right hand: grip in the palm (the rig's Gun socket: +y along the barrel, +z the top of the slide) */
 const _gb = new THREE.Matrix4().makeBasis(new V3(0, 1, 0), new V3(0, 0, 1), new V3(1, 0, 0));
 function arm(c, kind) { const src = GUNM[kind]; const sock = c.bn.Gun; if (!src || !sock) return null;
-  const g = src.clone(true); const b = new THREE.Box3().setFromObject(g), s = b.getSize(new V3()); const k = 0.22 / Math.max(0.001, s.x);
+  const g = src.clone(true); const b = new THREE.Box3().setFromObject(g), s = b.getSize(new V3()); const k = 0.235 / Math.max(0.001, s.x);
   g.position.set(-(b.min.x + s.x * 0.16), -(b.min.y + s.y * 0.22), -(b.min.z + b.max.z) / 2);
   const w = new THREE.Group(); w.add(g); c.m.updateMatrixWorld(true); w.scale.setScalar(k / sock.getWorldScale(new V3()).x);
-  w.quaternion.setFromRotationMatrix(_gb); sock.add(w); return w }
+  w.quaternion.setFromRotationMatrix(_gb); w.position.y = 0.016 / sock.getWorldScale(new V3()).x;   /* 0.8.9: into the crook of the closed fingers */ sock.add(w); return w }
 
 /* 0.8.0: the firebomber's bottle in his right hand, held upright by the neck */
 let BOTTLE = null; export const setBottle = o => { BOTTLE = o; o.updateMatrixWorld(true); BTOP = new THREE.Box3().setFromObject(o).max.y / o.scale.y };
@@ -131,7 +131,7 @@ export function spawnCrook(a) {
   if (path[0]) e.face = Math.atan2(path[0][0] - e.x, path[0][1] - e.z);
   if (!D.civ && D.gun) e.gun = a.bomb ? null : arm(c, D.gun);
   if (a.bomb) { e.bomb = true; e.gun = bottleArm(c); e.cool = rnd(0.3, 0.6) }   /* 0.8.0: a firebomber: a lit bottle instead of a pistol */
-  c.sole = soleOf(key, c);
+  c.sole = soleOf(key, c); c.hands = handsOf(key, c);
   if (D.h) c.root.scale.setScalar(D.h / 1.8);
   if (D.armour && !D.ownArmour) armourUp(e);   /* 0.4.0: the SWAT models and the boss wear their own armour */
   c.root.position.set(e.x, e.y + e.lift, e.z); S.add(c.root);
@@ -295,18 +295,10 @@ function worldTurn(b, q) { b.parent.getWorldQuaternion(_pq); b.quaternion.premul
 /* swing a chain so its end lies on the line from its root to a target */
 function swing(root, end, tgt, w) { root.getWorldPosition(_a); end.getWorldPosition(_b); _u.subVectors(_b, _a).normalize(); _w.subVectors(tgt, _a).normalize();
   _q2.setFromUnitVectors(_u, _w); worldTurn(root, _qi.identity().slerp(_q2, w)) }
-/* the gun arm points the pistol at tgt (the ground in front at low ready, the camera when aiming); the left hand comes onto the grip */
-const _tg = new V3(), _gp = new V3();
-function aimArm(e, tgt, w) { const bn = e.c.bn, gun = bn.Gun; if (!bn.RightArm || !bn.RightHand || !gun || w < 0.01) return;
-  e.c.root.updateMatrixWorld(true);
-  swing(bn.RightArm, gun, tgt, w);
-  gun.getWorldPosition(_b); _u.set(0, 1, 0).applyQuaternion(gun.getWorldQuaternion(_wq)); _w.subVectors(tgt, _b).normalize();
-  _q2.setFromUnitVectors(_u, _w); worldTurn(bn.RightHand, _qi.identity().slerp(_q2, w * 0.85));
-  if (bn.LeftArm && bn.LeftHand) { gun.getWorldPosition(_gp); _gp.addScaledVector(_w, -0.04); swing(bn.LeftArm, bn.LeftHand, _gp, w * 0.9) } }
-
 /* 0.3.0: the two-hand hold, built from joint positions: the grip goes out in front of the chest at face height on the line to the
    cop's chest, both arms reach it by two-bone IK (elbows out and down), the support hand cups under the grip, and the pistol is
    turned about 12 degrees off the line so its length shows instead of a dot pointing at the camera */
+const _tg = new V3();
 const _S = new V3(), _E = new V3(), _H = new V3(), _G = new V3(), _ad = new V3(), _pl = new V3(), _up = new V3(), _gz = new V3(), _tw = new V3(), TURN = 12 * Math.PI / 180;
 function ik2(up, lo, end, tgt, pole, w) { if (!up || !lo || !end || w < 0.01) return;
   up.getWorldPosition(_S); lo.getWorldPosition(_E); end.getWorldPosition(_H);
@@ -315,20 +307,42 @@ function ik2(up, lo, end, tgt, pole, w) { if (!up || !lo || !end || w < 0.01) re
   _pl.copy(pole).addScaledVector(_ad, -pole.dot(_ad)).normalize();
   const el = _G.copy(_S).addScaledVector(_ad, a * ca).addScaledVector(_pl, a * sa);
   swing(up, lo, el, w); const t2 = _E.copy(_S).addScaledVector(_ad, c); swing(lo, end, t2, w) }
-function hold(e, w) { const bn = e.c.bn, gun = bn.Gun; if (!gun || !bn.RightForeArm || !bn.LeftForeArm || !bn.Spine2) return;
+/* 0.8.9: the hands. Read once a character from his bind pose: which way each hand's fingers point, which way the palm faces, and the axis every finger
+   joint bends round. The clips left the fingers spread, so the gun lay on an open hand with the other one floating under it */
+const HANDS = {};
+function handsOf(key, c) { if (HANDS[key]) return HANDS[key]; const b = c.bn, out = {}; c.root.updateMatrixWorld(true); const P = n => b[n] && b[n].getWorldPosition(new V3());
+  for (const sd of ['Right', 'Left']) { const H = P(sd + 'Hand'), M = P(sd + 'HandMiddle1') || P(sd + 'HandIndex1'), I = P(sd + 'HandIndex1'), K = P(sd + 'HandPinky1') || P(sd + 'HandRing1'); if (!H || !I || !K) return HANDS[key] = null;
+    const fd = M.clone().sub(H).normalize(), ac = K.clone().sub(I); ac.addScaledVector(fd, -ac.dot(fd)).normalize(); const pn = sd === 'Right' ? fd.clone().cross(ac) : ac.clone().cross(fd);
+    const hq = b[sd + 'Hand'].getWorldQuaternion(new THREE.Quaternion()).invert(), ax = fd.clone().cross(pn).normalize(), J = [];
+    const bend = (n, deg, a = ax) => { const o = b[sd + 'Hand' + n]; if (o) J.push([sd + 'Hand' + n, o.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(a.clone().applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion()).invert()), deg * Math.PI / 180))]) };
+    const R = sd === 'Right'; for (const [f, k] of [['Middle', 1], ['Ring', 1.04], ['Pinky', 1.08]]) { bend(f + 1, (R ? 62 : 48) * k); bend(f + 2, (R ? 88 : 66) * k); bend(f + 3, (R ? 48 : 34) * k) }
+    bend('Index1', R ? 26 : 44); bend('Index2', R ? 44 : 62); bend('Index3', R ? 22 : 32);
+    { const T1 = P(sd + 'HandThumb1'), T2 = P(sd + 'HandThumb2'); if (T1 && T2) { const td = T2.sub(T1).normalize(), to = fd.clone().addScaledVector(pn, R ? 0.35 : 0.2).addScaledVector(ac, -0.15).normalize(), q = new THREE.Quaternion().setFromUnitVectors(td, to), an = 2 * Math.acos(Math.min(1, q.w)), a = new V3(q.x, q.y, q.z); if (a.lengthSq() > 1e-6) bend('Thumb1', an * 0.8 * 180 / Math.PI, a.normalize()); bend('Thumb2', R ? 14 : 4); bend('Thumb3', R ? 16 : 4) } }
+    out[sd] = { J, len: M.distanceTo(H) / c.root.scale.y, m: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(fd, pn, fd.clone().cross(pn))).premultiply(hq) } }
+  return HANDS[key] = out }
+function grasp(e, sd, w) { const h = e.c.hands && e.c.hands[sd]; if (!h || w < 0.01) return; for (const [n, q] of h.J) { const b = e.c.bn[n]; if (w > 0.99) b.quaternion.copy(q); else b.quaternion.slerp(q, w) } }
+/* turn a hand so its fingers point along fd with the palm facing pn */
+const _hm = new THREE.Matrix4(), _hx = new V3(), _hy = new V3(), _hz = new V3(), _hq = new THREE.Quaternion();
+function turnHand(e, sd, fd, pn, w) { const b = e.c.bn[sd + 'Hand']; _hx.copy(fd).normalize(); _hy.copy(pn).addScaledVector(_hx, -pn.dot(_hx)).normalize(); _hz.crossVectors(_hx, _hy);
+  _hq.setFromRotationMatrix(_hm.makeBasis(_hx, _hy, _hz)).multiply(_q2.copy(e.c.hands[sd].m).invert()); b.getWorldQuaternion(_wq); _hq.multiply(_wq.invert()); worldTurn(b, _qi.identity().slerp(_hq, w)) }
+/* k: 0 low ready (gun out in front of the belt, muzzle down and a little to his left, so it shows), 1 on the cop. w: how much of it over the clip */
+const _dn = new V3(), _g0 = new V3();
+function hold(e, k, w, wl = w) { const bn = e.c.bn, gun = bn.Gun; if (!gun || !bn.RightForeArm || !bn.LeftForeArm || !bn.Spine2 || w < 0.01) return;
   e.c.root.updateMatrixWorld(true); const sc = (e.D.h || 1.8) / 1.8, f = e.face, fx = Math.sin(f), fz = Math.cos(f), rx = -fz, rz = fx;   /* his forward and his right */
-  bn.Spine2.getWorldPosition(_tw); const g = _G.set(0, 0, 0); _tw.y += 0.06 * sc;   /* just under the shoulders, so the face stays clear above the gun */
+  bn.Spine2.getWorldPosition(_tw); _tw.y += 0.05 * sc;   /* just under the shoulders, so the face stays clear above the gun */
   _up.subVectors(cam.position, _tw); _up.y -= 0.35; _up.normalize();   /* toward the cop's chest */
   const grip = new V3().copy(_tw).addScaledVector(_up, 0.5 * sc);
-  ik2(bn.RightArm, bn.RightForeArm, bn.RightHand, grip, _pl.set(rx * 0.6, -1, rz * 0.6), w); void g;
+  _g0.set(_tw.x + (fx * 0.36 + rx * 0.05) * sc, _tw.y - 0.3 * sc, _tw.z + (fz * 0.36 + rz * 0.05) * sc); grip.lerp(_g0, 1 - k); grip.y += Math.sin(k * Math.PI) * 0.03;
+  ik2(bn.RightArm, bn.RightForeArm, bn.RightHand, grip, _pl.set(rx * 0.6, -1, rz * 0.6), w);
   /* the wrist: barrel along the aim line turned 12 degrees, slide on top */
-  const aim = new V3().copy(_up).applyAxisAngle(UP, TURN);
+  const aim = new V3().copy(_up).applyAxisAngle(UP, TURN); _dn.set(fx * 0.72 - rx * 0.32, -0.62, fz * 0.72 - rz * 0.32).normalize(); aim.lerp(_dn, 1 - k).normalize();
   gun.getWorldPosition(_b); _u.set(0, 1, 0).applyQuaternion(gun.getWorldQuaternion(_wq)); _q2.setFromUnitVectors(_u, aim); worldTurn(bn.RightHand, _qi.identity().slerp(_q2, w));
   gun.getWorldQuaternion(_wq); _gz.set(0, 0, 1).applyQuaternion(_wq); const want = new V3(0, 1, 0).addScaledVector(aim, -aim.y).normalize(); _gz.addScaledVector(aim, -_gz.dot(aim)).normalize();
   const ang = Math.atan2(new V3().crossVectors(_gz, want).dot(aim), _gz.dot(want)); worldTurn(bn.RightHand, _qi.setFromAxisAngle(aim, ang * w));
-  /* the support hand: under the grip, a little toward his left, its palm up against the right hand */
-  gun.getWorldPosition(_b); const sup = _b.clone().addScaledVector(want, -0.07 * sc).addScaledVector(aim, -0.02 * sc).add(_tw.set(-rx * 0.03 * sc, 0, -rz * 0.03 * sc));
-  ik2(bn.LeftArm, bn.LeftForeArm, bn.LeftHand, sup, _pl.set(-rx * 0.6, -1, -rz * 0.6), w) }
+  /* the support hand: its palm against the left of the grip, fingers wrapped forward and down over the gun hand's, thumb along the frame */
+  if (!e.c.hands || wl < 0.01) return; const gr = new V3().crossVectors(aim, want), fl = new V3().copy(aim).addScaledVector(want, -0.45).addScaledVector(gr, 0.25).normalize();
+  gun.getWorldPosition(_b); const sup = _b.clone().addScaledVector(want, -0.045 * sc).addScaledVector(gr, -0.05 * sc).addScaledVector(fl, -e.c.hands.Left.len * sc * 0.62);
+  ik2(bn.LeftArm, bn.LeftForeArm, bn.LeftHand, sup, _pl.set(-rx * 0.6, -1, -rz * 0.6), wl); turnHand(e, 'Left', fl, new V3().copy(gr).addScaledVector(aim, -0.15), wl) }
 
 // ---------- each frame ----------
 const _cp = new V3(), _fq = new THREE.Quaternion();
@@ -408,7 +422,9 @@ export function stepCrooks(dt, view) {
     else if (e.gun && e.alive && e.state !== 'rope' && e.state !== 'climb') { const k = e.aw * e.aw * (3 - 2 * e.aw), s = (e.D.h || 1.8) / 1.8;
       const wt = e.state === 'stagger' ? 0.25 : e.state === 'enter' || e.state === 'leave' ? (c.acts.swagger ? 0 : 0.6) : 1, wm = e.wm = e.wm === undefined || !c.acts.swagger ? wt : e.wm + (wt - e.wm) * Math.min(1, dt * 7);
       _tg.set(e.x + Math.sin(e.face) * 1.6 * s, e.y + 0.15, e.z + Math.cos(e.face) * 1.6 * s);
-      aimArm(e, _tg, wm * (1 - k)); if (k > 0.01) hold(e, k * wm) }
+      const free = c.acts.swagger ? 0 : 1; e.hl = e.hl === undefined ? 1 : e.hl + ((e.state === 'stagger' ? 0 : 1) - e.hl) * Math.min(1, dt * 9);   /* 0.8.9: a hit knocks the support hand off the gun */
+      const hw = free ? (e.state === 'stagger' ? 0.35 : 1) : wm; e.hw = e.hw === undefined ? hw : e.hw + (hw - e.hw) * Math.min(1, dt * 9);
+      hold(e, k, e.hw, e.hw * e.hl); grasp(e, 'Right', 1); grasp(e, 'Left', e.hw * e.hl) }
     if (e.state === 'climb') gripEdge(e, clamp(-e.lift / 0.7, 0, 1));
     // the springs on the struck bones (after the clip has posed them)
     for (let j = e.kicks.length - 1; j >= 0; j--) { const k = e.kicks[j]; k.v += (-190 * k.a - 15 * k.v) * dt; k.a += k.v * dt;

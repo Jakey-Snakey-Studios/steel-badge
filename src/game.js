@@ -3,7 +3,7 @@
 // the cursor (mouse, light gun, touch or pad) is the aim. Crooks step out of cover, a lock-on ring closes before each
 // one fires, hits land where they strike (crooks.js). This file is the rail, the cop's pistol and the arcade layer.
 // Built on the studio's light-gun engine (core, world, fx, audio, cast); the level is harbor.js, the episode levels.js.
-import { TOUCH, THREE, $, S, R, cam, glowTex, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, POST } from './core.js';
+import { TOUCH, THREE, $, S, R, cam, glowTex, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, fullRes, POST } from './core.js';
 import { loadSfx, snd, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight, burst, armourHit } from './fx.js';
 import { LEVELS } from './levels.js';
@@ -14,8 +14,9 @@ import { play } from './cast.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage } from './stage.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.8.8';
+export const VERSION = '0.8.9';
 export const CHANGES = [
+  ['0.8.9', 'Full sharpness on scaled Windows screens: the game was dropping to two thirds of its pixels as it loaded', 'Every crook grips his gun with closed fingers and a proper support hand, aiming or at the ready'],
   ['0.8.8', 'Rounds on SWAT and the boss now burst into white needles and an orange glow that build up the faster you hit them, so you can tell who is armoured'],
   ['0.8.7', 'Bigger arcade hits with long sparks, sized against Time Crisis; containers get a raised steel and timber floor; every boot stands on the ground'],
   ['0.8.6', 'The dock boss struts out with his feet planted, and the masked firebomber carries his bottle upright and throws it overhand'],
@@ -604,7 +605,7 @@ function watchCrooks() { for (const e of CR) { if (!e.alive || e.D.civ || (e.hid
   if (e.D.boss && e.a.marks) { e.mi = ((e.mi ?? -1) + 1) % e.a.marks.length; e.a.to = e.a.marks[e.mi]; e.path = [e.a.to]; e.pi = 0; e.state = 'enter'; e.t = 0 } else { e.alive = false; e.state = 'gone'; G.slipped = (G.slipped || 0) + 1 } } }
 
 // ---------- the frame ----------
-let last = performance.now(), perfT = 0, perfN = 0;
+let last = performance.now(), perfT = 0, perfA = [];
 function tick(rdt, doDraw = true) {
   CLOCK.f = (CLOCK.f || 0) + 1;
   let dt = Math.min(0.05, rdt); if (CAM.stop > 0) { CAM.stop -= dt; dt *= 0.08 } const sdt = dt * timeScale();
@@ -640,7 +641,13 @@ function frame(now) { requestAnimationFrame(frame); if (G.manual) return;
   const raw = (now - last) / 1000; last = now; stepPad(raw); if (G.paused) return;
   const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 60) - 0.01))), st = Math.min(raw, 4 / 60) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
   if (G.state === 'play') VM.visible = !SET.lg && !P.dead;
-  else if (G.state === 'title') { perfT += raw; perfN++; if (perfT > 3) { if (perfT / perfN > 1 / 45) lowerRes(); perfT = perfN = 0 } } }
+  /* 0.8.9: the title screen's speed check. It used to average in the loading time as one very slow frame, so every scaled display (125% and up)
+     lost a third of its pixels before the first shot and never got them back. Now stalls don't count, the middle frame of 3 s decides, and a fast screen gets full sharpness back */
+  else if (G.state === 'title' && raw < 0.1 && !document.hidden) { perfT += raw; perfA.push(raw); if (perfT > 3) { const m = perfA.sort((a, b) => a - b)[perfA.length >> 1]; if (m > 1 / 40) lowerRes(); else if (m < 1 / 55) fullRes(); perfT = 0; perfA = [] } }
+  if (STAT) STAT(raw) }
+/* the test page (or ?stats) shows frames a second, the size drawn and the graphics chip by the version number */
+const STAT = /\/next\/|[?&]stats/.test(location.href) && (() => { let t = 0, n = 0, w = 0; const g = R.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'), chip = ((x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '').match(/RTX \d+|Intel|Radeon|Apple/) || ['?'])[0], el = $('ver');
+  return raw => { t += raw; n++; w = Math.max(w, raw); if (t < 1) return; el.textContent = `v${VERSION} \u00b7 ${Math.round(n / t)} fps \u00b7 slowest ${Math.round(w * 1000)} ms \u00b7 ${g.drawingBufferWidth}x${g.drawingBufferHeight} \u00b7 ${chip}`; t = n = w = 0 } })();
 
 // ---------- title buttons and settings ----------
 function applySet() { document.documentElement.classList.toggle('lg', SET.lg); document.documentElement.classList.toggle('noxh', !SET.xh);
