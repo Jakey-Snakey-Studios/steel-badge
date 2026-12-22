@@ -510,3 +510,5 @@ void main(){float e=smoothstep(0.0,0.12,u.x)*smoothstep(1.0,0.88,u.x);float k=e*
   regLevel('harbor', out, st, { hemi: W.skyEnv ? 0.3 : 1.15, moon: W.skyEnv ? 4.6 : 2.7, fog: 0x9fb2c8, lamp: { I: 0, R: 1, col: [1, 1, 1] }, day: true });
   return out;
 }
+/* 0.9.0: the building helpers, shared with the other episodes. use(root) points them at another level's group and returns the old one */
+export const KIT = { TX, M, mat, add, mbox, cyl, beam, ground, place, metricUV, atlasBox, norm, put, door, crate, fuel, car, firstAid, dyn, use(r) { const o = ROOT; ROOT = r; return o } };
