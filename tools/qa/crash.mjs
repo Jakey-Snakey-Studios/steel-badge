@@ -1,0 +1,10 @@
+// find a crash: plays one stop with the bot in small steps, logging each step's state, errors and memory
+import { chromium } from 'playwright-core'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const ROOT = path.resolve(import.meta.dirname, '../..'); const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm' };
+const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; fs.readFile(path.join(ROOT, p), (e, d) => { if (e) { r.writeHead(404); r.end(); return } r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(d) }) }).listen(0);
+const br = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio', '--use-angle=d3d11', '--ignore-gpu-blocklist'] });
+try { const pg = await br.newPage({ viewport: { width: 960, height: 540 } }); pg.on('pageerror', e => console.log('ERR', e.message)); pg.on('console', m => console.log('LOG', m.text().slice(0, 200))); pg.on('crash', () => console.log('CRASHED'));
+  await pg.goto(`http://localhost:${srv.address().port}/index.html#showcase`); await pg.waitForFunction(() => window.__ready && __da.G.state === 'play', null, { timeout: 60000 });
+  await pg.evaluate(n => { __da.manual(true); __da.toStop(n) }, +process.argv[2]);
+  for (let i = 0; i < +(process.argv[3] || 300); i++) { const r = await pg.evaluate(() => { const t0 = performance.now(); for (let k = 0; k < 10; k++) __da.tick(1 / 60, k === 9); const g = __da; return `${g.G.state} stop${g.G.stop} beat${g.G.beat} ${g.G.phase} acts${g.G.acts.length} CR[${g.CR.map(e => e.k[0] + (e.bomb ? '*' : '') + ':' + e.state + ':' + e.kicks.length)}] b${g.ST.bottles.length} ${Math.round(performance.memory.usedJSHeapSize / 1e6)}MB ${(performance.now() - t0).toFixed(0)}ms` }); if (i % 6 === 0 || i > +(process.argv[4] || 1e9)) console.log(i, r); if (/^end/.test(r)) break }
+} catch (e) { console.log(e.message.slice(0, 200)) } finally { await br.close(); srv.close() }

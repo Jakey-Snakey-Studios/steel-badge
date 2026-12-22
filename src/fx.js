@@ -20,7 +20,7 @@ class Sheet {
     g.setAttribute('iPos', this.pos); g.setAttribute('iCol', this.col); g.setAttribute('iSRF', this.srf);
     const m = new THREE.ShaderMaterial({ uniforms: { map: { value: map }, grid: { value: new THREE.Vector2(cols, rows) }, blend: { value: 0 } }, vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS,
       transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
-    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = additive ? 3 : 2; S.add(this.mesh); this.g = g; this.frames = cols * rows;
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = additive ? 3 : 2; this.mesh.layers.set(1); S.add(this.mesh); this.g = g; this.frames = cols * rows;
   }
   // o: x,y,z, vx,vy,vz, life, s0,s1, r,vr, c (color), a0,a1, f0,f1 (frame range), grav, drag, rise
   add(o) { if (this.P.length >= this.cap) this.P.shift(); o.t = 0; o.vx ??= 0; o.vy ??= 0; o.vz ??= 0; o.r ??= rnd(0, 6.28); o.vr ??= 0; o.a0 ??= 1; o.a1 ??= 0; o.grav ??= 0; o.drag ??= 0;
@@ -57,7 +57,7 @@ class Lines {
     this.a = A(3); this.b = A(3); this.c = A(4); this.w = A(1);
     g.setAttribute('iA', this.a); g.setAttribute('iB', this.b); g.setAttribute('iCol', this.c); g.setAttribute('iW', this.w);
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: LINE_VS, fragmentShader: LINE_FS, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; S.add(this.mesh); this.g = g;
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.mesh.layers.set(1); S.add(this.mesh); this.g = g;
   }
   // a tracer from a to b; or a spark with velocity (len = streak length)
   add(o) { if (this.L.length >= this.cap) this.L.shift(); o.t = 0; o.grav ??= 0; this.L.push(o); return o }
@@ -248,7 +248,7 @@ export function brass(x, y, z, dx, dz) {
 const BRASS = new THREE.Color(0xc89a3a), ROCK = new THREE.Color(0x3e3b38);
 // a big explosion: flipbook fireball, flame burst, sparks, lingering smoke, debris, scorch, light, shake and hit-stop
 export function explosion(x, z, size = 1, { loud = true, debris = true } = {}) {
-  FX.boom.add({ x, y: 1.4 * size, z, life: 1.4, s0: 5.5 * size, s1: 6.5 * size, r: rnd(-0.3, 0.3), f0: 0, f1: 35, a0: 1, a1: 1, fade: 0.75 });
+  FX.boom.add({ x, y: 1.4 * size, z, life: 1.15, s0: 5.5 * size, s1: 6.5 * size, r: rnd(-0.3, 0.3), f0: 0, f1: 27, a0: 1, a1: 0, fade: 0.45 });   /* 0.8.0: fades out while it still burns: its last frames are a solid black ball in daylight; the grey smoke below carries on */
   for (let i = 0; i < (TOUCH ? 14 : 24) * size; i++) { const a = rnd(0, 6.28), u = rnd(0.3, 1);
     FX.fire.add({ x: x + Math.cos(a) * 0.4, y: 0.6, z: z + Math.sin(a) * 0.4, vx: Math.cos(a) * 6 * u * size, vy: rnd(2, 6), vz: Math.sin(a) * 6 * u * size, life: rnd(0.35, 0.7), s0: rnd(1, 1.8) * size, s1: rnd(2, 3) * size, c: [1, rnd(0.6, 0.9), 0.5], a0: 1, a1: 0, drag: 4, vr: rnd(-2, 2) }) }
   for (let i = 0; i < (TOUCH ? 6 : 10); i++) FX.smoke.add({ x: x + rnd(-1, 1), y: rnd(0.8, 2), z: z + rnd(-1, 1), vx: rnd(-1, 1), vy: rnd(0.6, 1.6), vz: rnd(-1, 1), life: rnd(2.6, 4), s0: 2 * size, s1: 5.2 * size, c: [0.9, 0.87, 0.84], a0: 0.26, a1: 0, drag: 0.9, vr: rnd(-.25, .25), fade: 0.25 });
@@ -278,7 +278,7 @@ export function carBlast(x, z, size = 1.6) {
     FX.puff.add({ x: x + Math.cos(a) * 1.2, y: 0.35, z: z + Math.sin(a) * 1.2, vx: Math.cos(a) * sp, vy: rnd(0.2, 0.8), vz: Math.sin(a) * sp, life: rnd(0.8, 1.3), s0: 1.1, s1: 3.2, c: [0.5, 0.46, 0.42], a0: 0.65, a1: 0, drag: 2.6, fade: 0.1 }) }
   for (let i = 0; i < (TOUCH ? 10 : 18); i++) { const a = rnd(0, 6.28), u = rnd(1, 6);
     FX.lines.add({ p: [x + rnd(-0.6, 0.6), rnd(1, 2.5), z + rnd(-0.6, 0.6)], v: [Math.cos(a) * u, rnd(4, 10), Math.sin(a) * u], len: 0.12, grav: 7, life: rnd(1, 2.1), w: 0.06, c: [1, 0.55, 0.18] }) }
-  for (let i = 0; i < (TOUCH ? 4 : 7); i++) FX.smoke.add({ x: x + rnd(-0.8, 0.8), y: rnd(1.5, 3), z: z + rnd(-0.8, 0.8), vx: rnd(-0.4, 0.4), vy: rnd(1.6, 2.8), vz: rnd(-0.4, 0.4), life: rnd(3.5, 5), s0: 2.2, s1: 6.5, c: [0.16, 0.15, 0.15], a0: 0.5, a1: 0, drag: 0.6, vr: rnd(-.2, .2), fade: 0.2 });
+  for (let i = 0; i < (TOUCH ? 4 : 7); i++) FX.smoke.add({ x: x + rnd(-0.8, 0.8), y: rnd(1.5, 3), z: z + rnd(-0.8, 0.8), vx: rnd(-0.4, 0.4), vy: rnd(1.6, 2.8), vz: rnd(-0.4, 0.4), life: rnd(3.5, 5), s0: 2.2, s1: 6.5, c: [0.3, 0.29, 0.28], a0: 0.4, a1: 0, drag: 0.6, vr: rnd(-.2, .2), fade: 0.2 });
   shockwave(x, z, 7.5 * size / 1.6);
 }
 export const FXTIME = () => CLOCK.t;

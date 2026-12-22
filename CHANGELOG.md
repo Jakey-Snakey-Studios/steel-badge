@@ -1,5 +1,16 @@
 # Steel Badge Changelog
 
+## 0.8.0 (Dec 21, 2026): test page only until Jacob signs off
+Jacob: "the gunplay is good in steel badge, do a hard graphics and gameplay pass on the first level so we can move to the rest". The gun, its flash and the hit sparks are unchanged.
+- Picture (src/post.js, PC only; touch keeps the old path): ambient occlusion, AgX tone map and grade, 4x MSAA; effects draw on their own layer. `?post=0` turns it off.
+- Docks: photographed sky that also lights the scene, normal and roughness maps on every surface, wet ground and puddles, new sea, a darker warehouse lit by skylight and lamps, built crates, worn road paint, real vehicles.
+- Set pieces (src/stage.js): fuel drums, gas bottles and vehicles explode and chain, the hoist load drops, first-aid boxes give a life, firebombs can be shot in the air or in the hand.
+- Fights: the route in src/levels.js has fuller waves, three beats a stop, a van that crashes the gate, ambushes between stops, and push-ups in the last beats. The boss fights beside his car (blow it up to hurt him) and calls in his crew at half health.
+- Camera leans to the action and banks into turns.
+- Title screen: a Credits panel for the CC BY artists.
+- Fix: the first shot of a game stalled for about 45 to 60 ms (the muzzle flash was compiled on first use); it is now drawn once behind the loading screen.
+- Tools: tools/next.mjs builds the test page; tools/qa/run.mjs has a `stage` mode for the set pieces; tools/qa/hitch.mjs lists slow frames and their cause.
+
 ## 0.7.0 Impact (Dec 21, 2026)
 Jacob: "fix the muzzle flash, make it better. stop the white flash when hit, replace it with an impact similar to arcade shooters."
 - Muzzle flash: the old one was one big flat star centred halfway down the slide, so it read as a sticker on the gun. The muzzle point is now found from the gun's own front-most vertices (the bounding-box guess sat too low), and the flash is a group just ahead of it: a smaller star (fresh frame each shot), a white-hot core, a forward flame cone, a warm glow, and a real point light that lights the slide and gloves for the shot. 50 to 65 ms, popping open and fading.

@@ -73,6 +73,7 @@ def tnoise(w, h, cells, octaves=4, seed=None):
     out /= tot; return (out - out.min()) / (out.max() - out.min() + 1e-6)
 
 def save(a, name, q=QUALITY):
+    if os.environ.get('ONLY') and name not in os.environ['ONLY'].split(','): return   # ONLY=paint python tools/harbor_tex.py
     if isinstance(a, np.ndarray):
         im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8), 'RGBA' if a.shape[-1] == 4 else 'RGB')
     else: im = a
@@ -136,7 +137,7 @@ def text(d, xy, s, font, fill, anchor='mm', stroke=0, sfill=None, spacing=0):
 def wear(im, k=0.25, seed=None, S=1):
     """chip a painted layer: multiply alpha by a noise mask (built at design size, scaled up)"""
     a = np.asarray(im).astype(np.float32) / 255; w, h = im.size
-    n = tnoise(w // S, h // S, 8, 4, seed); keep = np.clip((n - k * 0.6) * (3.0 if S == 1 else 5.0), 0, 1)   # steeper at PC res: crisp chips, not smeared blobs
+    n = tnoise(w // S, h // S, 32 if S > 1 else 8, 4, seed); keep = np.clip((n - k * 0.6) * (3.0 if S == 1 else 7.0), 0, 1)   # 0.8.0: finer chips, so lettering stays whole; steeper at PC res: crisp chips, not smeared blobs
     if S > 1: keep = np.clip(np.asarray(Image.fromarray(keep, 'F').resize((w, h), Image.BICUBIC)), 0, 1)
     a[..., 3] *= keep; return Image.fromarray((a * 255).astype(np.uint8), 'RGBA')
 
@@ -177,8 +178,16 @@ text(dp, (384, 200), 'SLOW', F(IMPACT, 96), Y)                 # (256,150)-(512,
 text(dp, (128, 310), 'PIER 9', F(IMPACT, 88), Y)               # (0,260)-(256,360)
 text(dp, (384, 310), 'GATE 3', F(IMPACT, 88), Wt)              # (256,260)-(512,360)
 dp.polygon([(40, 470), (40, 420), (20, 420), (64, 372), (108, 420), (88, 420), (88, 470)], fill=Wt)  # arrow (0,370)-(128,480)
-dp.rectangle((140, 380, 500, 500), outline=Y, width=10); dp.line((140, 380, 500, 500), fill=Y, width=10); dp.line((500, 380, 140, 500), fill=Y, width=10)  # keep-clear box
-pa = wear(pa, 0.5, 21, PS); save(pa, 'paint')
+dp.rectangle((140, 380, 500, 500), outline=Y, width=10); dp.line((146, 384, 494, 496), fill=Y, width=9); dp.line((494, 384, 146, 496), fill=Y, width=9)  # keep-clear box
+# 0.8.0: road paint wears off the high points of the asphalt: fine chips at full resolution, driven by broad traffic wear plus the asphalt photo's own grain, with tyre dirt in the colour
+def road_wear(im, seed):
+    a = np.asarray(im).astype(np.float32) / 255; h, w = a.shape[:2]
+    g = lib('Asphalt022', w).mean(-1); lo = np.asarray(Image.fromarray(g, 'F').resize((w // 32, h // 32), Image.BOX).resize((w, h), Image.BICUBIC)); g = (g - lo); g = g / (g.std() + 1e-5)
+    broad = tnoise(w, h, 10, 3, seed); fine = tnoise(w, h, 128, 4, seed + 1); d = tnoise(w, h, 24, 5, seed + 2)
+    a[..., 3] *= np.clip(0.5 + ((broad - 0.27) * 3.2 + (fine - 0.5) * 1.5 + g * 0.11) * 3.0, 0, 1)
+    a[..., :3] *= np.clip(0.86 + g * 0.05 - np.clip(0.55 - d, 0, 1) * 0.7, 0.35, 1)[..., None]
+    return Image.fromarray((a * 255).astype(np.uint8), 'RGBA')
+pa = road_wear(pa, 21); save(pa, 'paint')
 
 # ---------------------------------------------------------------- containers: one 512 atlas per colour (-> 2048)
 # side (0,0)-(512,256) for the 6.06 x 2.59 m long face; door end (0,256)-(256,512); roof (256,256)-(512,512)

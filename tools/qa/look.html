@@ -15,12 +15,12 @@ const s = new THREE.Scene(); s.background = new THREE.Color(P.get('bg') || '#7d9
 s.add(new THREE.HemisphereLight(0xdfe8ff, 0x50483e, 1.6)); const sun = new THREE.DirectionalLight(0xfff2dd, 2.2); sun.position.set(4, 8, 6); s.add(sun);
 const g = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: 0x55585c })); g.rotation.x = -Math.PI / 2; s.add(g);
 const c = new THREE.PerspectiveCamera(+(P.get('fov') || 40), W / H, 0.05, 200); c.position.set(cam[0], cam[1], cam[2]); c.lookAt(cam[3], cam[4], cam[5]);
-const L = new GLTFLoader(), mixers = [], info = [], aims = [];
+const L = new GLTFLoader().setMeshoptDecoder((await import('three/addons/libs/meshopt_decoder.module.js')).MeshoptDecoder), mixers = [], info = [], aims = [];
 const cache = {}; const fog = P.get('fog'); if (fog) { const f = JSON.parse(fog); s.fog = new THREE.Fog(f[0], f[1], f[2]); }
 if (P.get('noground')) g.visible = false;
 await Promise.all(items.map(async ([p, x, z, ry, clip, sc, y, t, rx, aim]) => {
   cache[p] = cache[p] || L.loadAsync(p); const gl0 = await cache[p]; const o = (await import('three/addons/utils/SkeletonUtils.js')).clone(gl0.scene); const gl = { scene: o, animations: gl0.animations }; o.position.set(x || 0, y || 0, z || 0); o.rotation.set(rx || 0, ry || 0, 0, 'YXZ'); if (sc) o.scale.setScalar(sc); s.add(o);
-  let tris = 0, tex = new Set(); o.traverse(m => { if (m.isMesh) { tris += m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3; const mt = m.material; if (mt.map) { tex.add(mt.map.image.width + 'x' + mt.map.image.height); mt.map.magFilter = THREE.NearestFilter; mt.map.minFilter = THREE.NearestFilter; mt.map.needsUpdate = true; } } });
+  let tris = 0, tex = new Set(); o.traverse(m => { if (m.isMesh) { tris += m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3; const mt = m.material; if (mt.map) { tex.add(mt.map.image.width + 'x' + mt.map.image.height); if (res) mt.map.magFilter = THREE.NearestFilter; mt.map.minFilter = THREE.NearestFilter; mt.map.needsUpdate = true; } } });
   const bb = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
   if (!info.some(i => i.p === p)) info.push({ p, tris: Math.round(tris), tex: [...tex], size: bb.toArray().map(v => +v.toFixed(2)), clips: gl.animations.map(a => a.name) });
   if (aim) aims.push([o, aim]);

@@ -46,7 +46,7 @@
 <title>Steel Badge</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Steel Badge"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/audio.js":"./src/audio.js?v=0.7.0","./src/cast.js":"./src/cast.js?v=0.7.0","./src/core.js":"./src/core.js?v=0.7.0","./src/crooks.js":"./src/crooks.js?v=0.7.0","./src/fx.js":"./src/fx.js?v=0.7.0","./src/game.js":"./src/game.js?v=0.7.0","./src/harbor.js":"./src/harbor.js?v=0.7.0","./src/levels.js":"./src/levels.js?v=0.7.0","./src/world.js":"./src/world.js?v=0.7.0"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/audio.js":"./src/audio.js?v=0.8.0","./src/cast.js":"./src/cast.js?v=0.8.0","./src/core.js":"./src/core.js?v=0.8.0","./src/crooks.js":"./src/crooks.js?v=0.8.0","./src/fx.js":"./src/fx.js?v=0.8.0","./src/game.js":"./src/game.js?v=0.8.0","./src/harbor.js":"./src/harbor.js?v=0.8.0","./src/levels.js":"./src/levels.js?v=0.8.0","./src/post.js":"./src/post.js?v=0.8.0","./src/stage.js":"./src/stage.js?v=0.8.0","./src/world.js":"./src/world.js?v=0.8.0"}}</script>
 <style>
 /* Steel Badge: a mid-90s arcade cabinet in daylight. Navy panels, police blue, badge gold, signal red, white figures.
    Type: a heavy condensed system sans (Impact on Windows and Mac; no web font, none of the studio's unused fonts fit). Title Case, 13 px minimum. */
@@ -165,8 +165,8 @@ html.sc #stw{display:none}
   <div id="ld">Loading</div>
   <button class="btn r" id="bPlay" style="display:none">Start</button>
   <div class="row" id="lvRow" style="display:none"></div>
-  <div class="row"><button class="btn g" id="bLG">Lightgun Mode: Off</button><button class="btn g" id="bXH">Crosshair: On</button><button class="btn g" id="bEZ">Mode: Normal</button><button class="btn g" id="bNew">What's New</button></div>
-  <div class="keys">Aim With The Mouse Or Light Gun · Click To Shoot<br>Right Click Or Shoot Off The Screen To Reload · Esc: Pause<br>Controller: Sticks Aim · RT Shoot · X Or LB Reload · Start Pause<br>Shoot The Gun Out Of A Crook's Hand To Disarm Him · Never Shoot Civilians</div>
+  <div class="row"><button class="btn g" id="bLG">Lightgun Mode: Off</button><button class="btn g" id="bXH">Crosshair: On</button><button class="btn g" id="bEZ">Mode: Normal</button><button class="btn g" id="bNew">What's New</button><button class="btn g" id="bCred">Credits</button></div>
+  <div class="keys">Aim With The Mouse Or Light Gun · Click To Shoot<br>Right Click Or Shoot Off The Screen To Reload · Esc: Pause<br>Controller: Sticks Aim · RT Shoot · X Or LB Reload · Start Pause<br>Shoot The Gun Out Of A Crook's Hand To Disarm Him &middot; Shoot Fuel Drums, Firebombs And First-Aid Boxes</div>
 </div></div>
 <div id="cont" class="scr"><div class="panel"><div class="logo">Continue?</div><div id="cN">9</div><button class="btn r" id="bCont">Shoot To Continue</button></div></div>
 <div id="end" class="scr"><div class="panel"><div class="logo" id="eH">Docks Secured</div><div id="eT">Final Score 0</div><div class="rank" id="eR"></div><div class="rule"></div>
@@ -177,7 +177,7 @@ html.sc #stw{display:none}
 <div id="pause" class="scr"><div class="panel"><div class="logo" style="font-size:96px">Paused</div><button class="btn r" id="pResume">Resume</button><button class="btn g" id="pRestart">Restart</button><button class="btn g" id="pQuit">Quit To Title</button></div></div>
 <div id="changes"></div><div id="ver"></div>
 <script src="jss-pad.js?v=0.7.0"></script>
-<script type="module" src="src/game.js?v=0.7.0"></script>
+<script type="module" src="src/game.js?v=0.8.0"></script>
 <script>window.JSS_CFG={slug:'steel-badge',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

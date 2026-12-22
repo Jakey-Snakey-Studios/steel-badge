@@ -55,6 +55,9 @@ function arm(c, kind) { const src = GUNM[kind]; const sock = c.bn.Gun; if (!src 
   const w = new THREE.Group(); w.add(g); c.m.updateMatrixWorld(true); w.scale.setScalar(k / sock.getWorldScale(new V3()).x);
   w.quaternion.setFromRotationMatrix(_gb); sock.add(w); return w }
 
+/* 0.8.0: the firebomber's bottle in his right hand, held upright by the neck */
+let BOTTLE = null; export const setBottle = o => BOTTLE = o;
+function bottleArm(c) { const sock = c.bn.Gun; if (!BOTTLE || !sock) return null; const w = new THREE.Group(); w.add(BOTTLE.clone(true)); c.m.updateMatrixWorld(true); w.scale.setScalar(1 / sock.getWorldScale(new V3()).x); sock.add(w); return w }
 /* clothing tint per spawn (materials named cloth_* by the cast builder) */
 /* 0.3.0: every material is his own copy (same shader program) carrying his flash uniform, so the white hit flash lights only him */
 function tint(c, k, flashU) { const T = TINT[k] || [[1, 1, 1]], t = T[(Math.random() * T.length) | 0], j = rnd(0.94, 1.06), done = new Map();
@@ -84,8 +87,10 @@ function armourUp(e) { const c = e.c, bn = c.bn, boss = !!e.D.boss; if (!bn.Spin
 /* spawn one actor. a = { k: type, from:[x,z], to:[x,z], y: height of the mark (container tops), pop: rises from crouch at the mark,
    run: civilians run from -> to and away, shots: how many aims before it ducks away (0 = fights to the end) } */
 const _p = new V3(), _c = new V3();
+/* 0.8.0: the face seen least among the men out now, so nobody stands beside his twin while other faces are free */
+function freshFace(l) { let best = [], n0 = 1e9; for (const k of l) { let n = 0; for (const e of CR) if (e.tpl === k) n += e.alive ? 10 : 1; if (n < n0) { n0 = n; best = [k] } else if (n === n0) best.push(k) } return best[(Math.random() * best.length) | 0] }
 export function spawnCrook(a) {
-  const D = DEF[a.k], key = a.tpl || D.tpl[(Math.random() * D.tpl.length) | 0], c = rig(TPL[key]), flashU = { value: 0 };
+  const D = DEF[a.k], key = a.tpl || freshFace(D.tpl), c = rig(TPL[key]), flashU = { value: 0 };
   tint(c, a.k, flashU);
   c.bn = {}; c.m.traverse(o => { if (o.isBone) c.bn[o.name] = o }); c.m.updateMatrixWorld(true);
   /* the retro rig has one torso bone and no neck: chest and gut both ride the Spine, the neck is the head's base */
@@ -98,9 +103,10 @@ export function spawnCrook(a) {
     const ch = cre && named(cre); if (ch === b) { const h = c.bn.Head; if (h) { h.getWorldPosition(_c); mk.position.copy(b.worldToLocal(_c)).multiplyScalar(n === 'gut' ? 0.2 : 0.55) } } else if (ch) { ch.getWorldPosition(_c); mk.position.copy(b.worldToLocal(_c)).multiplyScalar(0.5) }
     c.zb[n] = mk }
   c.spine = c.zb.chest; c.neck = c.bn.Neck; c.hips = c.bn.Hips; c.hips0 = c.hips ? c.hips.position.clone() : null;
-  const from = a.from || a.to, e = { a, D, c, k: a.k, x: from[0], z: from[1], y: a.y || 0, hp: D.hp, max: D.hp, alive: true, state: a.pop ? 'pop' : 'enter', t: 0,
+  const from = a.from || a.to, e = { a, D, c, k: a.k, tpl: key, x: from[0], z: from[1], y: a.y || 0, hp: D.hp, max: D.hp, alive: true, state: a.pop ? 'pop' : 'enter', t: 0,
     aimT: 0, aw: 0, flashU, flashF: 0, cool: rnd(0.2, 0.7), shots: 0, gun: null, kicks: [], kb: new V3(), fall: null, juggle: 0, face: 0, lift: a.pop ? -0.95 : 0, dead: 0 };
-  if (!D.civ && D.gun) e.gun = arm(c, D.gun);
+  if (!D.civ && D.gun) e.gun = a.bomb ? null : arm(c, D.gun);
+  if (a.bomb) { e.bomb = true; e.gun = bottleArm(c); e.cool = rnd(0.3, 0.6) }   /* 0.8.0: a firebomber: a lit bottle instead of a pistol */
   if (D.h) c.root.scale.setScalar(D.h / 1.8);
   if (D.armour && !D.ownArmour) armourUp(e);   /* 0.4.0: the SWAT models and the boss wear their own armour */
   c.root.position.set(e.x, e.y + e.lift, e.z); S.add(c.root);
@@ -113,7 +119,9 @@ const idleOf = e => e.D.civ ? 'idle_civ' : 'idle', walkOf = e => e.D.civ ? 'walk
 
 export const crooksLeft = () => { let n = 0; for (const e of CR) if (e.alive && !e.D.civ && e.state !== 'gone') n++; return n };
 export const busy = () => CR.some(e => e.fall && e.state !== 'gone');
-export function clearCrooks() { for (const e of CR) S.remove(e.c.root); CR.length = 0 }
+/* 0.8.0: a man who's gone gives back his bone texture and his own copies of the materials (they piled up over a run) */
+function drop(e) { S.remove(e.c.root); e.c.root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose() }) }
+export function clearCrooks() { for (const e of CR) drop(e); CR.length = 0 }
 
 // ---------- the ray: nearest zone of any crook along o + d t ----------
 const _b = new V3(), _w = new V3();
@@ -123,8 +131,8 @@ export function crookRay(o, d, maxT) {
   let best = null;
   for (const e of CR) { if (e.state === 'gone' || e.state === 'wait' || (!e.alive && !e.fall)) continue; if (e.fall && e.lift < -0.05) continue;
     const sc = e.D.h ? e.D.h / 1.8 : 1;
-    for (const [n, , , r0] of ZONES) { const b = e.c.zb[n]; if (!b) continue; if (n === 'fist' && !e.gun) continue;
-      b.getWorldPosition(_b); const r1 = r0 * sc * (e.fall ? 1.25 : 1) * (n === 'fist' ? 1 : HIT.k); _w.subVectors(_b, o); const t = _w.dot(d); if (t < 0.3 || t > maxT) continue;
+    for (const [n, , , r0] of ZONES) { const b = e.c.zb[n]; if (!b) continue; if (n === 'fist' && (!e.gun || !e.gun.visible)) continue;
+      b.getWorldPosition(_b); const r1 = r0 * sc * (e.fall ? 1.25 : 1) * (n === 'fist' ? (e.bomb ? 1.7 : 1) : HIT.k); _w.subVectors(_b, o); const t = _w.dot(d); if (t < 0.3 || t > maxT) continue;
       let r = r1; if (HIT.tf && (n === 'chest' || n === 'gut' || n === 'hips' || n === 'head')) r = Math.max(r, t * HIT.tf * 2 * 0.022 * (n === 'head' ? 0.7 : 1));
       const q = _w.lengthSq() - t * t; if (q > r * r) continue; const tin = t - Math.sqrt(r * r - q);
       /* the fist wins only on a near-direct hit, so a body shot past the hand still lands on the body */
@@ -181,7 +189,18 @@ export function hitCrook(h, d, dmg = 1, power = 1) {
     e.stag = clamp(clipLen(e.c, nm) / ts * 0.72, 0.4, 1.1) + (e.knee ? 0.25 : 0); play(e.c, nm, { once: true, fade: 0.06, ts }) }
   HOOK.onHit && HOOK.onHit(e, z, p);
 }
+/* 0.8.0: a blast throws down every man inside r (no line of sight needed: it goes round cover). The boss takes a heavy hit and staggers. Returns how many fell */
+const _bl = new V3();
+export function blastCrooks(x, y, z, r) { let n = 0;
+  for (const e of CR.slice()) { if (e.D.civ || e.state === 'gone' || e.state === 'wait') continue; const dx = e.x - x, dy = (e.y + 0.9 - y) * 0.8, dz = e.z - z, d = Math.hypot(dx, dy, dz); if (d > r + (e.D.boss ? 1.2 : 0)) continue;
+    const l = Math.hypot(dx, dz) || 1, dir = new V3(dx / l, 0, dz / l), side = _bl.crossVectors(UP, dir).normalize().clone(), pw = 1.4 - 0.7 * d / r;
+    if (!e.alive) { if (e.fall && e.y < 0.5) { e.fall.vx += dir.x * 2 * pw; e.fall.vz += dir.z * 2 * pw; e.fall.rest = 0; kick(e, e.c.zbone.chest, side, 14) } continue }
+    if (e.D.boss) { e.hp -= 9; e.aimT = 0; if (e.hp > 0) { e.state = 'stagger'; e.t = 0; e.stag = 1.0; play(e.c, hitClip(e, dir, 'chest'), { once: true, fade: 0.06, ts: 1.1 }); HOOK.onHit && HOOK.onHit(e, 'chest'); continue } }
+    e.alive = false; die(e, dir, side, 'chest'); if (e.y < 0.5) { e.fall.vx = dir.x * 3.4 * pw; e.fall.vz = dir.z * 3.4 * pw } n++; kick(e, e.c.zbone.head, side, 20); kick(e, e.c.zbone.armL, side, 24); kick(e, e.c.zbone.armR, side, 24);
+    HOOK.onKill && HOOK.onKill(e, 'blast') }
+  return n }
 function disarm(e, dir) {
+  if (e.bomb) { if (e.gun && e.gun.visible) { e.gun.getWorldPosition(_cp); e.gun.visible = false; HOOK.onHandBottle && HOOK.onHandBottle(_cp.clone()); return } }
   if (e.D.boss) { e.aimT = 0; e.state = 'stagger'; e.t = 0; e.stag = 0.45; HOOK.onHit && HOOK.onHit(e, 'fist'); return }
   const g = e.gun; e.gun = null; if (g) { S.attach(g);   /* keeps its world place, turn and size */
     FLY.push({ m: g, vx: dir.x * 3 + rnd(-1, 1), vy: 4.5, vz: dir.z * 3 + rnd(-1, 1), w: rnd(10, 18), t: 0 }) }
@@ -258,7 +277,12 @@ export function stepCrooks(dt, view) {
       /* 0.4.1 (from Dead Man's Hand): the sight check runs 5 times a second per man, not every frame */
       if ((e.losT = (e.losT || 0) - dt) <= 0) { e.losT = 0.2; e.vis = !view.seen || view.seen(e) }
       const vis = e.vis; e.hid = vis ? 0 : (e.hid || 0) + dt;
-      if ((e.cool -= dt) <= 0 && vis && aiming < (view.maxAim || 2)) { e.state = 'aim'; e.aimT = 0; aiming++; snd('rack', { vol: 0.25, x: e.x, z: e.z, gap: 0.2 }) } }
+      if (e.bomb) { if (e.gun && !e.gun.visible && e.cool < 1.1) e.gun.visible = true;
+        if ((e.cool -= dt) <= 0 && vis && (!view.canThrow || view.canThrow())) { e.state = 'throw'; e.t = 0; e.thrown = false } }
+      else if ((e.cool -= dt) <= 0 && vis && aiming < (view.maxAim || 2)) { e.state = 'aim'; e.aimT = 0; aiming++; snd('rack', { vol: 0.25, x: e.x, z: e.z, gap: 0.2 }) } }
+    else if (e.state === 'throw') { e.face = turn(e.face, toCam, dt * 12);
+      if (!e.thrown && e.t > 0.62) { e.thrown = true; if (e.gun) { e.gun.getWorldPosition(_cp); e.gun.visible = false } HOOK.onThrow && HOOK.onThrow(_cp.clone()) }
+      if (e.t > 1.05) { e.state = 'ready'; e.t = 0; e.cool = rnd(2.4, 3.2) } }
     else if (e.state === 'aim') { e.face = turn(e.face, toCam, dt * 12); e.aimT += dt * (view.tellK || 1);
       if (e.aimT >= e.D.tell) fireAt(e) }
     else if (e.state === 'recoil') { if (e.t > 0.4) { e.shots++;
@@ -286,7 +310,12 @@ export function stepCrooks(dt, view) {
     // the gun: low ready (muzzle at the ground ahead), raised onto the camera while the ring closes, held through the shot, lowered after
     const want = e.state === 'aim' ? clamp(e.aimT / (e.D.tell * 0.45), 0, 1) : e.state === 'recoil' ? (e.t < 0.25 ? 1 : 0) : 0;
     e.aw += (want - e.aw) * Math.min(1, dt * (want > e.aw ? 9 : 5));
-    if (e.gun && e.alive) { const k = e.aw * e.aw * (3 - 2 * e.aw), s = (e.D.h || 1.8) / 1.8;
+    /* the throw: the arm winds up over the shoulder, then whips forward; between throws it hangs with the clip */
+    if (e.bomb && e.alive) { if (e.state === 'throw' && c.bn.RightArm && c.bn.RightHand) { const f = e.face, u = e.t, up = u < 0.45 ? Math.min(1, u / 0.32) : 1, sw = clamp((u - 0.45) / 0.2, 0, 1), a0 = -0.9 + sw * 2.6, dn = clamp((u - 0.75) / 0.3, 0, 1);
+        c.root.updateMatrixWorld(true); c.bn.RightArm.getWorldPosition(_tg); _tg.x += Math.sin(f) * Math.sin(a0) * 2; _tg.z += Math.cos(f) * Math.sin(a0) * 2; _tg.y += Math.cos(a0) * 2;
+        swing(c.bn.RightArm, c.bn.RightHand, _tg, up * (1 - dn)); kick2(e, sw) }
+      if (e.gun && e.gun.visible && (e.trT = (e.trT || 0) + dt) > 0.05) { e.trT = 0; e.gun.getWorldPosition(_cp); FX.fire.add({ x: _cp.x, y: _cp.y + 0.24, z: _cp.z, vy: rnd(0.4, 0.8), vx: 0, vz: 0, life: rnd(0.2, 0.35), s0: 0.26, s1: 0.08, c: [1, 0.75, 0.4], a0: 0.95, a1: 0, vr: rnd(-2, 2) }) } }
+    else if (e.gun && e.alive) { const k = e.aw * e.aw * (3 - 2 * e.aw), s = (e.D.h || 1.8) / 1.8;
       const wm = e.state === 'stagger' ? 0.25 : e.state === 'enter' || e.state === 'leave' ? 0.6 : 1;
       _tg.set(e.x + Math.sin(e.face) * 1.6 * s, e.y + 0.15, e.z + Math.cos(e.face) * 1.6 * s);
       aimArm(e, _tg, wm * (1 - k)); if (k > 0.01) hold(e, k * wm) }
@@ -294,12 +323,14 @@ export function stepCrooks(dt, view) {
     for (let j = e.kicks.length - 1; j >= 0; j--) { const k = e.kicks[j]; k.v += (-190 * k.a - 15 * k.v) * dt; k.a += k.v * dt;
       if (Math.abs(k.a) < 0.002 && Math.abs(k.v) < 0.05) { e.kicks.splice(j, 1); continue } k.b.quaternion.multiply(_fq.setFromAxisAngle(k.ax, clamp(k.a, -1.1, 1.1))) }
     // gone: off the list once out of sight or faded
-    if (e.state === 'gone') { S.remove(c.root); CR.splice(i, 1) }
+    if (e.state === 'gone') { drop(e); CR.splice(i, 1) }
   }
   for (let i = FLY.length - 1; i >= 0; i--) { const f = FLY[i]; f.t += dt; f.vy -= 14 * dt; f.m.position.x += f.vx * dt; f.m.position.y += f.vy * dt; f.m.position.z += f.vz * dt; f.m.rotation.x += f.w * dt; f.m.rotation.z += f.w * 0.6 * dt;
     if (f.m.position.y < 0.05) { f.m.position.y = 0.05; f.vy *= -0.3; f.vx *= 0.5; f.vz *= 0.5; f.w *= 0.4; if (f.t > 0.3 && !f.clink) { f.clink = 1; impact('metal', f.m.position.x, f.m.position.z) } }
     if (f.t > 4) { S.remove(f.m); FLY.splice(i, 1) } }
 }
+/* the body leans into the throw */
+function kick2(e, sw) { const b = e.c.bn.Spine1; if (b) { b.getWorldQuaternion(_q); const ax = _ax.set(Math.cos(e.face), 0, -Math.sin(e.face)).applyQuaternion(_q.invert()).normalize(); b.quaternion.multiply(_fq.setFromAxisAngle(ax, -0.25 + sw * 0.6)) } }
 function turn(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * Math.min(1, k) }
 
 /* the fall plays out its clip; the shove slides the body (friction once down); a thud and a pool when the hips reach the ground;

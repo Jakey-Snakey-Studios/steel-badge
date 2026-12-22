@@ -33,8 +33,8 @@ R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; // one shadow
 export const S = new THREE.Scene();
 S.background = new THREE.Color(0x070b12); S.fog = new THREE.FogExp2(0x070b12, 0.0065); // 0.30.0: darker night, lit by the street lights
 export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 200);
-export const POST = { f: null };   /* 0.4.1: a second pass after the world (the first-person viewmodel) */
-export const draw = () => { R.render(S, cam); if (POST.f) POST.f() };
+export const POST = { f: null, world: null };   /* 0.4.1: a second pass after the world (the first-person viewmodel) */
+export const draw = () => { if (POST.world) POST.world(); else R.render(S, cam); if (POST.f) POST.f() };   /* 0.8.0: post.js takes over the world pass on PC */
 export function fitView() {
   if (LINES) { PR = LINES / innerHeight; R.setPixelRatio(PR) }
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;

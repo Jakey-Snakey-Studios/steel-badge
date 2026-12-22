@@ -235,7 +235,7 @@ export function lights() {
 export function aimTorch(px, pz, ax, az, on) { const t = W.torch; if (!t) return; const l = Math.hypot(ax, az) || 1;
   t.intensity = on ? 44 : 0; if (W.heroL) W.heroL.position.set(px, 3.2, pz); t.position.set(px + ax / l * 0.5, 2.1, pz + az / l * 0.5); t.target.position.set(px + ax / l * 7, 0, pz + az / l * 7) }
 export function stepWorld(dt, px, pz) {
-  if (W.moon) { W.moon.position.set(px - 14, 30, pz + 10); W.moon.target.position.set(px, 0, pz) }
+  if (W.moon) { const o = W.sunOff || [-14, 30, 10]; W.moon.position.set(px + o[0], o[1], pz + o[2]); W.moon.target.position.set(px, 0, pz) }
   if (W.mistT) W.mistT.value += dt;
   // fires: flames and smoke rising, flicker, nearest ones lit
   for (const f of W.fires) { f.t += dt; f.acc += dt;

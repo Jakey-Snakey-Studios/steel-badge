@@ -24,12 +24,20 @@ Steel Badge is an original game: its name, characters, story, stages, palette an
 - The earlier cop's pistol (assets/fp/fp_pistol.glb): "M1911 Pistol" by MaX3Dd, CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/6fd5b49b34fe4af796e930401cff15f6 (scaled, textures cut to 1K WebP).
 - The cop's arms and hands: the studio's own avatar (Jacob Character, Meshy scan re-rigged on Mixamo), posed with Mixamo's Pistol Handgun Locomotion Pack idle and fitted to the pistol by tools/fp/build_fp.py.
 
+- Vehicles (assets/harbor/cars, 0.8.0; textures cut to 1K WebP by tools/vehicles.mjs), all CC BY 4.0, Sketchfab:
+  - Van: "Mercedes Benz Sprinter 2006" by Max (@Max-5532), https://sketchfab.com/3d-models/mercedes-benz-sprinter-2006-f69de1315bb049c8946d57f6006acd73
+  - The gang's car: "Range Rover Evoque" by minghauLoh (@minghau), https://sketchfab.com/3d-models/range-rover-evoque-e0bb09118ab84fe0a0530bd0df2fd74a
+  - Police car: from "Generic civil service vehicles pack" by Comrade1280, https://sketchfab.com/3d-models/generic-civil-service-vehicles-pack-8ff2a13f30914932a70c7950cfa58465
+- Arms crates, tool crates, first-aid box and bottle (0.8.0): Poly Haven, CC0. Sky (sky2.webp): Poly Haven "Kloofendal 48d Partly Cloudy", CC0. Relief and roughness maps: ambientCG and Poly Haven, CC0 (tools/harbor_pbr.py).
+
 ## Effects
 - Particle sprites and the scorch and smoke decals: Kenney Particle Pack and explosion sheets (kenney.nl), CC0 (assets/fx, assets/fx2).
 - Muzzle flash: "Machine Gun Muzzle Flash Test effect" by maxi.ariani, CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/machine-gun-muzzle-flash-test-effect-b96c7578853a4fa98c7893aa8f777636. Cut into a 4x4 atlas (assets/fx3/muzzle_star.webp).
 
 ## Sound Effects
 All recorded, from the Sonniss GDC Game Audio Bundles in Jacob's Game Assets library (royalty free): Pole Position (Desert Eagle .44 for the pistol, Warfare 2, Lynx 50 shells, Metal Hit Sweeteners), Dramatic Cat (magazine and slide), BluezoneCorp (Stone Impact), Mechanical Wave (Metal, Glass), Justsoundeffects (ricochets), Sonic Bat (Videogame Foley II), Chupapsound (Traffic In Paris ambience), 344 Audio (Air Designed), Rescopic Sound (User Interaction).
+
+- 0.8.0 set pieces: DavidDumais Explosion SFX Pack (drums, car, wood crash), Mechanical Wave Glass (bottle), InMotionAudio UK Police Vehicle (van door), all Sonniss GDC; tyre squeal: "Chrysler tire squeal" by audible-edge, Freesound 71737, CC0.
 
 ## Music
 - Gustav Holst, "Mars, the Bringer of War" from The Planets, performed by the United States Air Force Heritage of America Band (public domain recording, Wikimedia Commons). Placeholder until Jacob picks licensed tracks (see BACKLOG.md).

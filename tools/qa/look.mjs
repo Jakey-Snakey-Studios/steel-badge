@@ -9,7 +9,7 @@ const br = await chromium.launch({ channel: 'msedge', headless: true, args: ['--
 try {
   const pg = await br.newPage({ viewport: { width: 1280, height: 720 } }); const errs = []; pg.on('pageerror', e => errs.push(e.message));
   fs.writeFileSync(path.join(OUT, '_items.json'), items); const q = new URLSearchParams({ src: '/tools/qa/shots/look/_items.json', res, cam, fov });
-  await pg.goto(`http://localhost:${srv.address().port}/tools/qa/look.html?${q}`); await pg.waitForFunction(() => window.__ready, null, { timeout: 30000 });
+  await pg.goto(`http://localhost:${srv.address().port}/tools/qa/look.html?${q}`); await pg.waitForFunction(() => window.__ready, null, { timeout: 12000 });
   const info = await pg.evaluate(() => window.__info);
   await pg.screenshot({ path: path.join(OUT, name + '.png') });
   for (const i of info) console.log(path.basename(i.p), i.tris + ' tris', i.tex.join(','), JSON.stringify(i.size), i.clips.length ? i.clips.length + ' clips: ' + i.clips.slice(0, 14).join(' ') : '');

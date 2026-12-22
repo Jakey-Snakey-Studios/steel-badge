@@ -5,13 +5,28 @@
 // 0.2.0 rebuild: every surface is texture-mapped (assets/harbor/tex, built by tools/harbor_tex.py from CC0 photo
 // maps plus our own painted signage); props are CC0 Poly Haven models (assets/harbor/props). No two faces share a
 // plane: markings sit 2-3 cm proud with polygon offset, panels and boards stand proud of the walls they hang on.
-import { THREE, S, cam, opt, retroTextures } from './core.js';
+import { THREE, S, R, cam, glowTex, opt, load, retroTextures, TOUCH, clamp } from './core.js';
 import { W, addBox, levelBuild, regLevel, bake } from './world.js';
+import { ST, shootable } from './stage.js';
+import { setBottle } from './crooks.js';
+import { FXL } from './post.js';
+
+/* 0.8.0: under a roof the open sky doesn't reach: inside the warehouse the sky's light falls away from the two big doors (every lit material, by
+   position; walls are asked from the side they face), so the skylight shafts and the lamps do the lighting there */
+if (!TOUCH) THREE.ShaderChunk.lights_fragment_end += `
+{ vec3 wN=normalize(normal*mat3(viewMatrix)),wP=cameraPosition-vViewPosition*mat3(viewMatrix)+wN*0.9;
+float rd=min(min(15.0-abs(wP.x),8.2-wP.y),min(wP.z+34.0,-6.0-wP.z)),rk=smoothstep(0.0,1.0,rd);
+rk*=mix(smoothstep(0.0,9.0,min(wP.z+34.0,-6.0-wP.z))*0.75+0.25,1.0,smoothstep(3.0,7.0,abs(wP.x)));float ra=mix(1.0,0.42,rk);
+reflectedLight.indirectDiffuse*=ra;reflectedLight.indirectSpecular*=ra; }
+`;
 
 const V3 = THREE.Vector3;
 const TEX = ['quay', 'asphalt', 'paint', 'cont_red', 'cont_blue', 'cont_green', 'cont_yellow', 'cont_grey', 'cont_orange', 'wh_wall', 'roof', 'rdoor', 'window', 'signs', 'decals',
   'hull', 'wheel', 'deck', 'planks', 'pallet', 'brick', 'ysteel', 'steel', 'rust', 'quaywall', 'fence', 'grate', 'conc', 'fac_21a', 'fac_24a', 'fac_012', 'water', 'sky', 'skyline',
-  'crate', 'crate2', 'crate3', 'tank', 'sdoor'];
+  'crate', 'crate2', 'crate3', 'tank', 'sdoor', 'sky2'];
+/* 0.8.0: relief and roughness maps (tools/harbor_pbr.py): one set for all six container colours */
+const RELIEF = ['asphalt', 'quay', 'planks', 'brick', 'conc', 'grate', 'roof', 'deck', 'pallet', 'cont', 'wh_wall', 'rdoor', 'steel', 'hull', 'water'], ROUGH = ['asphalt', 'quay', 'planks', 'brick', 'conc', 'grate', 'roof', 'deck', 'pallet', 'cont', 'wh_wall', 'steel'];
+const RELOF = n => /^cont_/.test(n) ? 'cont' : n === 'ysteel' ? 'steel' : n === 'quaywall' ? 'conc' : n;
 /* CC0 Poly Haven props, decimated to small GLBs with 128-256 px maps (tools: background Blender) */
 const PROPS = ['drum_blue', 'drum_red', 'carton', 'tyre', 'jerry', 'seclight', 'ubox', 'trash', 'pcrate', 'ibc', 'propane', 'shelves', 'handtruck', 'lifebuoy', 'buoy', 'powerbox', 'generator', 'jersey', 'hlamp'];
 const TX = {}, M = {}, MC = {}; let ROOT = null;
@@ -20,11 +35,30 @@ async function loadAll() {
   const TL = new THREE.TextureLoader(), an = 8;
   await Promise.all([
     ...TEX.map(n => TL.loadAsync('assets/harbor/tex/' + n + '.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; TX[n] = t }, () => null)),
-    ...PROPS.map(k => opt('assets/harbor/props/' + k + '.glb').then(g => { M[k] = g }))]);
+    ...(TOUCH ? [] : [...RELIEF.map(n => n + '_n'), ...ROUGH.map(n => n + '_r')]).map(n => TL.loadAsync('assets/harbor/tex/' + n + '.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; TX[n] = t }, () => null)),
+    ...PROPS.map(k => opt('assets/harbor/props/' + k + '.glb').then(g => { M[k] = g })),
+    /* 0.8.0: these keep their relief maps */
+    ...['armscrate', 'toolcrate', 'medbox', 'bottle'].map(k => opt('assets/harbor/props/' + k + '.glb', true).then(g => { M[k] = g })), ...['van', 'suv', 'police'].map(k => opt('assets/harbor/cars/' + k + '.glb', true).then(g => { M[k] = g }))]);
 }
+/* 0.8.0: the yard was hosed down this morning: broad damp patches, darker, with standing water in the lowest spots that mirrors the sky. Worked out
+   from the ground's own position in metres, so nothing repeats with the tile */
+function wet(m, cut) { if (TOUCH) return; m.onBeforeCompile = sh => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGP=(modelMatrix*vec4(position,1.0)).xz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec2 vGP;float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}`)
+    .replace('#include <map_fragment>', `#include <map_fragment>
+float gw=gn(vGP*0.21)*0.62+gn(vGP*0.63+7.0)*0.28+gn(vGP*2.3)*0.10;float damp=smoothstep(${(cut - 0.08).toFixed(2)},${(cut + 0.06).toFixed(2)},gw),pud=smoothstep(${(cut + 0.09).toFixed(2)},${(cut + 0.125).toFixed(2)},gw);
+diffuseColor.rgb*=(0.86+0.28*gn(vGP*0.09+3.0))*mix(1.0,0.62,damp)*mix(1.0,0.6,pud);`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,roughnessFactor*0.55,damp),0.04,pud);')
+    .replace('#include <normal_fragment_maps>', 'vec3 flatN=normal;\n#include <normal_fragment_maps>\nnormal=normalize(mix(normal,flatN,pud*0.97));') };
+  m.customProgramCacheKey = () => 'wet' + cut }
 /* one material per texture (and option set), shared by everything that uses it so bake() merges them */
 function mat(n, o = {}) { const k = n + '|' + JSON.stringify(o); if (MC[k]) return MC[k];
-  const m = new THREE.MeshStandardMaterial({ map: TX[n] || null, color: o.c ?? 0xffffff, roughness: o.r ?? 0.86, metalness: o.m ?? 0, side: o.ds ? THREE.DoubleSide : THREE.FrontSide, alphaTest: o.at || 0 });
+  const m = new THREE.MeshStandardMaterial({ map: TX[n] || null, color: o.c ?? 0xffffff, roughness: o.r ?? 0.86, metalness: o.m ?? 0, side: o.ds ? THREE.DoubleSide : THREE.FrontSide, alphaTest: o.at || 0 }); if (n === 'paint') m.alphaToCoverage = true;   /* soft worn edges */
+  const rn = RELOF(n); if (TX[rn + '_n']) { m.normalMap = TX[rn + '_n']; const k = o.nk ?? 1; m.normalScale.set(k, k) }
+  if (TX[rn + '_r']) { m.roughnessMap = TX[rn + '_r']; m.roughness = Math.min(1, m.roughness * 1.15) }
+  if (n === 'asphalt' || n === 'quay') wet(m, n === 'asphalt' ? 0.5 : 0.6);
   if (o.po) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4 } return MC[k] = m }
 
 // ---------- geometry helpers: every piece gets UVs, in metres (tiling) or in atlas pixels (signs, containers) ----------
@@ -68,7 +102,7 @@ function sign(k, w, h, x, y, z, ry = 0, d = 0.08) { const r = SIGN[k], e = [r[0]
   return place(atlasBox(w, h, d, { pz: r, d: e }), mat('signs', { r: 0.6 }), x, y, z, ry) }
 
 // ---------- props ----------
-function norm(k) { const g = M[k]; if (!g) return null; const o = g.scene.clone(true); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new V3());
+function norm(k, exact = false) { const g = M[k]; if (!g) return null; const o = g.scene.clone(true); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o, exact), c = b.getCenter(new V3());
   o.position.sub(new V3(c.x, b.min.y, c.z)); const w = new THREE.Group(); w.add(o); w.userData.size = b.getSize(new V3()); return w }
 /* place a model: s = scale (they are real-world size), h = height, len = longest side; box: collision (false, or its height) */
 function put(k, x, z, ry = 0, o = {}) { const w = norm(k); if (!w) return null; const s = w.userData.size;
@@ -95,8 +129,29 @@ export function resetDoors() { for (const d of Object.values(DOORS)) { d.open = 
 export function stepDoors(dt) { for (const d of Object.values(DOORS)) { if (d.want) { d.t += dt; if (d.t > 3.3) d.want = 0 }
   const k = d.want ? 1 - Math.exp(-dt * 9) : 1 - Math.exp(-dt * 3); const o = d.open + ((d.want ? 1 : 0) - d.open) * k; if (Math.abs(o - d.open) < 1e-5) continue; d.open = o; d.piv.rotation.y = d.ry - o * 1.75 } }
 let SEED = 7; const rnd = () => { SEED = (SEED * 16807) % 2147483647; return (SEED - 1) / 2147483646 };
-/* a crate of side s (cover), its six faces the stencilled crate texture */
-function crate(x, z, s, y0 = 0, kind = 'crate', col = true, ry = 0) { const g = new THREE.BoxGeometry(s, s, s); place(g, mat(kind), x, y0 + s / 2, z, ry); if (col && !y0) addBox(x, z, s / 2, s / 2, ry, s) }
+/* a crate of side s (cover). 0.8.0: a built crate, not a box: the boards sit back behind a proud frame and a diagonal brace, cut exactly where the
+   stencilled texture paints them (26 of 256 px of frame, a 14 px half-width brace) */
+const CRG = {}; function crateGeo(s) { const key = s.toFixed(3); if (CRG[key]) return CRG[key].clone(); const e = 26 / 256, t = 14 / 256, r = Math.min(0.05, s * 0.04), b = r * 0.35, P = [], U = [], N = [];
+  const F = [[[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]];
+  for (const [n, u, v] of F) { const pt = (q) => [0, 1, 2].map(i => u[i] * (q[0] - 0.5) * s + v[i] * (q[1] - 0.5) * s + n[i] * (s / 2 - q[2]));
+    const tri = (A, B, C) => { const a3 = pt(A), b3 = pt(B), c3 = pt(C), x = [b3[0] - a3[0], b3[1] - a3[1], b3[2] - a3[2]], y = [c3[0] - a3[0], c3[1] - a3[1], c3[2] - a3[2]], m = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], l = Math.hypot(...m) || 1;
+      for (const [q3, q] of [[a3, A], [b3, B], [c3, C]]) { P.push(...q3); U.push(q[0], q[1]); N.push(m[0] / l, m[1] / l, m[2] / l) } };
+    const poly = pts => { for (let i = 1; i < pts.length - 1; i++) tri(pts[0], pts[i], pts[i + 1]) }, i1 = 1 - e;
+    poly([[e, e, r], [i1, e, r], [i1, i1, r], [e, i1, r]]);
+    poly([[0, 0, 0], [1, 0, 0], [1, e, 0], [0, e, 0]]); poly([[0, i1, 0], [1, i1, 0], [1, 1, 0], [0, 1, 0]]); poly([[0, e, 0], [e, e, 0], [e, i1, 0], [0, i1, 0]]); poly([[i1, e, 0], [1, e, 0], [1, i1, 0], [i1, i1, 0]]);
+    poly([[e, e, 0], [i1, e, 0], [i1, e, r], [e, e, r]]); poly([[i1, i1, 0], [e, i1, 0], [e, i1, r], [i1, i1, r]]); poly([[e, i1, 0], [e, e, 0], [e, e, r], [e, i1, r]]); poly([[i1, e, 0], [i1, i1, 0], [i1, i1, r], [i1, e, r]]);
+    const H = [[e, i1 - t], [i1 - t, e], [i1, e], [i1, e + t], [e + t, i1], [e, i1]]; poly(H.map(q => [q[0], q[1], b])); poly([[H[1][0], H[1][1], b], [H[0][0], H[0][1], b], [H[0][0], H[0][1], r], [H[1][0], H[1][1], r]]); poly([[H[4][0], H[4][1], b], [H[3][0], H[3][1], b], [H[3][0], H[3][1], r], [H[4][0], H[4][1], r]]) }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); CRG[key] = g; return g.clone() }
+function crate(x, z, s, y0 = 0, kind = 'crate', col = true, ry = 0) { place(crateGeo(s), mat(kind), x, y0 + s / 2, z, ry); if (col && !y0) addBox(x, z, s / 2, s / 2, ry, s) }
+/* 0.8.0: a fuel drum or gas bottle that goes up when shot (stage.js); it moves, so it isn't baked into the scenery */
+const dyn = w => { w.traverse(m => { m.userData.dyn = true }); return w };
+function fuel(k, x, z, ry = 0, o = {}) { const w = put(k, x, z, ry, Object.assign({}, o, { box: false })); if (!w) return; dyn(w); w.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(w), c = b.getCenter(new V3()), h = b.getSize(new V3()).multiplyScalar(0.5).addScalar(0.05);
+  shootable(k === 'propane' ? 'gas' : 'drum', w, c, h, 1) }
+/* a car: s = its real length in metres */
+function car(k, x, z, ry, len, o = {}) { const w = norm(k, true); if (!w) return null; const s = w.userData.size; w.scale.setScalar(len / Math.max(s.x, s.z)); w.position.set(x, 0, z);   /* measured point by point: a turned part's box reads bigger than the part, which left the wheels off the ground */ w.rotation.y = ry;
+  w.traverse(m => { if (m.isMesh) { m.castShadow = !m.material.transparent; m.receiveShadow = true; if (m.material.transparent) { m.material.depthWrite = false } } }); ROOT.add(w); w.userData.k = len / Math.max(s.x, s.z); return w }
+function firstAid(x, y, z, ry = 0) { const w = norm('medbox'); if (!w) return; const o = new THREE.Group(); w.rotation.x = Math.PI / 2 - 0.25; w.scale.setScalar(0.95); w.position.y = 0.24; o.add(w); o.position.set(x, y, z); o.rotation.y = ry; o.traverse(m => { if (m.isMesh) m.castShadow = true }); ROOT.add(dyn(o));
+  shootable('med', o, new V3(x, y + 0.25, z), new V3(0.36, 0.3, 0.2)) }
 /* a wooden pallet (1.2 x 1.0 x 0.14): three runners and a deck of five boards */
 function pallet(x, z, ry = 0, y0 = 0) { const G = new THREE.Group(), m = mat('pallet');
   for (const u of [-0.5, 0, 0.5]) { const b = new THREE.Mesh(metricUV(new THREE.BoxGeometry(1.2, 0.1, 0.1), 1), m); b.position.set(0, 0.05, u * 0.9); G.add(b) }
@@ -132,6 +187,13 @@ function shed(x0, x1, z0, z1, H, o = {}) { const wm = mat('wh_wall', { r: 0.7, m
     if (side === 's') windowBox(u, y, z1 + 0.035, 3, 1.4, 0); if (side === 'n') windowBox(u, y, z0 - 0.035, 3, 1.4, Math.PI);
     if (side === 'e') windowBox(x1 + 0.035, y, u, 3, 1.4, Math.PI / 2); if (side === 'w') windowBox(x0 - 0.035, y, u, 3, 1.4, -Math.PI / 2) } }
 
+/* 0.8.0: how each car model faces (its nose down +z), its real length, and the van's final turn */
+const VANLEN = 6.7, VANF = 0, VANRY = 0.62, SUVF = 0, POLRY = 0.3, HOIST = [-2.6, 4.3, -24.6];
+export const SKYK = 3.1;
+function skyEnv() { const E = new THREE.Scene(), B = (o) => new THREE.MeshBasicMaterial(Object.assign({ side: THREE.BackSide }, o));
+  E.add(new THREE.Mesh(new THREE.SphereGeometry(50, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), B({ map: TX.sky2, color: new THREE.Color().setScalar(SKYK) })));
+  E.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), B({ color: new THREE.Color(0.24, 0.23, 0.21) })));
+  const P = new THREE.PMREMGenerator(R), t = P.fromScene(E, 0, 0.1, 100).texture; P.dispose(); return t }
 export async function buildHarbor() {
   if (ROOT) return ROOT;
   await loadAll();
@@ -156,16 +218,20 @@ export async function buildHarbor() {
     paint(PAINT.arrow, 1.2, 2.4, -2.6, 26, 0); paint(PAINT.arrow, 1.2, 2.4, -2.6, 0.5, 0); paint(PAINT.box, 7.4, 3.4, 0, -2.4, 0);
     paint(PAINT.hatch, 3.2, 12, -10.5, 32, Math.PI / 2); paint(PAINT.hatch, 3.2, 12, 10.5, 32, Math.PI / 2);
     for (const x of [-10.9, 10.9]) paint(PAINT.yel, 0.14, 25, x, -19.5, Math.PI / 2); paint(PAINT.hatch, 7, 2.4, 0, -8.0, 0); paint(PAINT.hatch, 7, 2.4, 0, -32.2, 0);
-    paint(PAINT.hatch, 6, 3, 0, -36.2, 0); paint(PAINT.pier, 4, 1.6, 0, -40.5, Math.PI);
+    paint(PAINT.hatch, 6, 3, 0, -36.2, 0); paint(PAINT.pier, 4, 1.6, 0, -40.5, 0);
 
     // ---------- sea, sky, a far shore and a skyline ----------
     { const g = new THREE.PlaneGeometry(520, 330); g.rotateX(-Math.PI / 2); g.translate(0, -0.9, -105); metricUV(g, 7);
-      const sm = new THREE.MeshStandardMaterial({ map: TX.water, color: 0xffffff, roughness: 0.22, metalness: 0.25 }), sea = new THREE.Mesh(g, sm); sea.receiveShadow = true; sea.userData.dyn = true;
-      sea.onBeforeRender = () => { const t = performance.now() / 1000; if (sm.map) sm.map.offset.set(t * 0.012, t * 0.02) }; ROOT.add(sea) }
-    { const g = new THREE.SphereGeometry(125, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2); const sk = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: TX.sky, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
+      const sm = TX.water_n ? new THREE.MeshStandardMaterial({ color: 0x0d3a44, roughness: 0.13, metalness: 0.0, normalMap: TX.water_n, normalScale: new THREE.Vector2(0.55, 0.55) }) : new THREE.MeshStandardMaterial({ map: TX.water, color: 0xffffff, roughness: 0.22, metalness: 0.25 });
+      const seaT = { value: 0 }; if (TX.water_n) { sm.envMapIntensity = 1.5; sm.onBeforeCompile = sh => { sh.uniforms.seaT = seaT;   /* two ripple layers crossing, plus a slow swell, fading with distance so the far water doesn't shimmer */
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float seaT;').replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'X').replace('#include <normal_fragment_maps>', `vec2 su=vNormalMapUv;vec3 mapN=(texture2D(normalMap,su+seaT*vec2(0.011,0.017)).xyz+texture2D(normalMap,su*1.7+seaT*vec2(-0.02,0.012)).xyz+texture2D(normalMap,su*0.23+seaT*vec2(0.004,-0.006)).xyz)*2.0-3.0;
+mapN.xy*=normalScale*mix(1.0,0.35,smoothstep(20.0,90.0,length(vViewPosition)));normal=normalize(tbn*vec3(mapN.xy,1.6));`) } }
+      const sea = new THREE.Mesh(g, sm); sea.receiveShadow = true; sea.userData.dyn = true;
+      sea.onBeforeRender = () => { const t = performance.now() / 1000; seaT.value = t; if (sm.map) sm.map.offset.set(t * 0.012, t * 0.02) }; ROOT.add(sea) }
+    { const g = new THREE.SphereGeometry(190, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2); const sk = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: TX.sky2 || TX.sky, color: new THREE.Color().setScalar(TX.sky2 ? SKYK : 1), side: THREE.BackSide, fog: false, depthWrite: false }));
       sk.renderOrder = -2; sk.userData.dyn = true; sk.frustumCulled = false; sk.onBeforeRender = () => { sk.position.set(cam.matrixWorld.elements[12], -4, cam.matrixWorld.elements[14]); sk.updateMatrixWorld() }; ROOT.add(sk);
       if (TX.skyline) { const t2 = TX.skyline.clone(); t2.repeat.set(5, 1); t2.wrapT = THREE.ClampToEdgeWrapping; t2.needsUpdate = true;
-        const r = new THREE.Mesh(new THREE.CylinderGeometry(115, 115, 24, 48, 1, true), new THREE.MeshBasicMaterial({ map: t2, side: THREE.BackSide, fog: false, alphaTest: 0.5, color: 0xdde6ee, toneMapped: false }));
+        const r = new THREE.Mesh(new THREE.CylinderGeometry(115, 115, 24, 48, 1, true), new THREE.MeshBasicMaterial({ map: t2, side: THREE.BackSide, fog: false, alphaTest: 0.5, color: 0xb4c2d2 }));
         r.renderOrder = -1; r.userData.dyn = true; r.frustumCulled = false; r.onBeforeRender = () => { r.position.set(cam.matrixWorld.elements[12], 8, cam.matrixWorld.elements[14]); r.updateMatrixWorld() }; ROOT.add(r) } }
     /* the far shore across the harbour (z -118..-140): a quay, sheds, towers, two cranes and a moored ship */
     mbox(-170, 170, -1.4, 1.2, -150, -118, quay, 6, 6, { cast: false });
@@ -194,8 +260,10 @@ export async function buildHarbor() {
       { const g = new THREE.PlaneGeometry(b - a, 2.3); const uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * (b - a) / 1.6, uv.getY(i) * 2.3 / 1.6); g.translate((a + b) / 2, 1.2, 38); add(g, fm, true) }
       for (let x = a; x <= b + 0.01; x += 3) cyl(x, 38.0, 0.05, 0, 2.45, steel, 1, 1, 6);
       mbox(a, b, 2.33, 2.4, 37.96, 38.04, steel, 2); addBox((a + b) / 2, 38, (b - a) / 2, 0.1, 0, 1.8) }
-    put('jersey', -3.4, 33, 0.1, { len: 2, box: true }); put('jersey', 3.6, 31, -0.2, { len: 2, box: true });
-    put('drum_red', -2.5, 29.8, 0.3, { box: false }); put('drum_blue', 2.4, 28.4, 1.2, { box: false });
+    put('jersey', -3.4, 33, 0.1, { len: 2, box: true }); put('jersey', 5.4, 31.6, -0.2, { len: 2, box: true });
+    fuel('drum_red', -4.9, 26.3, 0.3); put('drum_blue', -5.8, 28.6, 1.2, { box: false }); put('drum_blue', -6.4, 28.0, 0.4, { box: false });
+    /* the task force's own car, drawn up inside the gate with its lights going */
+    { const w = car('police', -3.7, 41.6, 0, 5.3); if (w) { w.rotation.y = POLRY; ST.lights = [{ x: -3.7, y: 1.5, z: 41.6, dx: 0.42, dz: 0.1 }]; addBox(-3.7, 41.6, 1.0, 2.6, 0.3, 1.3) } }
     for (const [x, z] of [[-12, 44], [12, 44], [-12, 20], [12, 20]]) lamp(x, z, 7, x < 0 ? Math.PI / 2 : -Math.PI / 2);
 
     // ---------- 2. the container yard (z 0-30) ----------
@@ -210,7 +278,9 @@ export async function buildHarbor() {
     pallet(12.4, 14.2, 0.3); put('drum_blue', 12.0, 14.0, 0, { y: 0.135 }); put('drum_blue', 12.65, 14.3, 1, { y: 0.135 }); put('drum_red', 12.3, 14.75, 2, { y: 0.135 }); addBox(12.4, 14.4, 0.7, 0.6, 0, 1.05);
     pallet(-12.5, 13.6, 0); for (let i = 0; i < 4; i++) put('carton', -12.8 + (i & 1) * 0.55, 13.4 + (i >> 1) * 0.45, (i * 0.3) % 1, { y: 0.135, s: 1.15 }); put('carton', -12.5, 13.6, 0.2, { y: 0.135 + 0.34 * 1.15 + 0.005, s: 1.15 });
     for (let i = 0; i < 4; i++) put('tyre', 3.2 + i * 0.24, 13.8, 0.1 * (i % 2), { s: 1.2, box: false });
-    put('propane', -3.4, 15.4, 0.4); put('propane', -3.0, 15.7, 1.4); put('jerry', -3.8, 15.9, 0.2); put('handtruck', 4.2, 19.0, -0.6);
+    fuel('propane', -5.6, 6.0, 0.4); fuel('propane', -5.3, 5.6, 1.4); fuel('drum_red', 5.5, 5.3, 0.6); fuel('drum_red', 6.0, 5.9, 2.1);
+    /* the gang's stock: arms crates, broken open on the yard floor */
+    put('armscrate', 2.2, 7.0, 0.12, { len: 2.1, box: true }); put('armscrate', 2.25, 7.0, 0.2, { len: 2.1, y: 0.725 }); put('armscrate', 3.9, 9.6, -0.9, { len: 1.6, box: true }); put('toolcrate', -4.7, 9.9, 0.5, { len: 1.1, box: true }); put('toolcrate', -4.5, 10.8, -0.3, { len: 1.1, box: true }); put('jerry', -3.8, 15.9, 0.2); put('handtruck', 4.2, 19.0, -0.6);
     put('generator', -12.8, 22.0, 0.6, { box: true }); put('ubox', 15.2, 12.4, -Math.PI / 2, { box: true });
     /* yard light towers */
     for (const [x, z] of [[-19, 12.5], [19, 12.5], [-25, 33], [25, 31]]) { cyl(x, z, 0.32, 0, 18, steel, 1.5, 3, 10, { rt: 0.22 }); mbox(x - 1.2, x + 1.2, 18, 18.15, z - 0.6, z + 0.6, grate, 1);
@@ -341,14 +411,14 @@ export async function buildHarbor() {
     /* mooring lines from the ship's rail to the pier bollards */
     for (const [z0, z1] of [[-44, -42], [-72, -78]]) beam(new V3(-8.1, 3.9, z0), new V3(-5.4, 0.5, z1 < -76 ? -75.4 : z1), 0.035, mat('pallet', { c: 0xd8c8a0 }));
     // pier crates and the forklift bay at the end
-    [[3.6, -46, 1.05], [-3.4, -52, 1.05], [3.8, -60, 1.1], [-3.6, -64, 1.05], [2.8, -70, 1.2]].forEach(([x, z, s], i) => crate(x, z, s, 0, CK[(i + 1) % 3]));
+    [[3.6, -46, 1.05], [-3.4, -52, 1.05], [3.8, -60, 1.1], [-3.6, -64, 1.05], [-3.2, -69.4, 1.2]].forEach(([x, z, s], i) => crate(x, z, s, 0, CK[(i + 1) % 3]));
     put('jersey', -2.4, -74.6, 0, { len: 1.6, box: true }); put('jersey', 2.4, -74.6, 0, { len: 1.6, box: true });
-    pallet(-4.4, -72.4, 0.3); put('carton', -4.5, -72.5, 0.2, { y: 0.135, s: 1.3 }); put('drum_red', 4.6, -73.4, 0); put('drum_red', 4.1, -74.0, 1); put('propane', 4.9, -74.2, 0);
+    pallet(-4.4, -72.4, 0.3); put('carton', -4.5, -72.5, 0.2, { y: 0.135, s: 1.3 }); fuel('drum_red', 4.7, -72.6, 0); fuel('drum_red', 4.2, -73.6, 1);
     /* buoys and a channel marker out on the water */
     for (const [x, z] of [[22, -60], [34, -88], [-34, -96], [12, -104]]) put('buoy', x, z, rnd() * 6, { y: -1.4, s: 1.6, cast: false });
 
     // ---------- ship-to-shore cranes on the east quay, booms out over the water ----------
-    for (const cx of [26, 46]) { const z0 = -26.5, z1 = -36.5, hw = 7;
+    { const ys = mat('ysteel', { c: 0xd2bd92, r: 0.75, m: 0.1 }); for (const cx of [26, 46]) { const z0 = -26.5, z1 = -36.5, hw = 7;
       for (const x of [cx - hw, cx + hw]) for (const z of [z0, z1]) { mbox(x - 0.55, x + 0.55, 0.6, 30, z - 0.55, z + 0.55, ys, 2, 4, { col: 30 }); mbox(x - 0.9, x + 0.9, 0, 0.6, z - 1.4, z + 1.4, steel, 1) }
       for (const z of [z0, z1]) { mbox(cx - hw - 0.6, cx + hw + 0.6, 11, 12.2, z - 0.5, z + 0.5, ys, 2); mbox(cx - hw - 0.6, cx + hw + 0.6, 30, 31.4, z - 0.6, z + 0.6, ys, 2) }
       for (const x of [cx - hw, cx + hw]) { mbox(x - 0.45, x + 0.45, 11.2, 12, z1, z0, ys, 2); beam(new V3(x, 12, z0), new V3(x, 30, z1), 0.4, ys); beam(new V3(x, 12, z1), new V3(x, 30, z0), 0.4, ys) }
@@ -362,7 +432,7 @@ export async function buildHarbor() {
         for (const [w, h, d, x, y, z, m] of parts) { const o = new THREE.Mesh(metricUV(new THREE.BoxGeometry(w, h, d), 1), m); o.position.set(x, y, z); o.castShadow = true; o.userData.dyn = true; T.add(o); if (h === 1 && w < 0.1) rope.push(o) }
         const sp = T.children[3], ph = cx * 0.37; T.position.set(cx, 0, -60); T.children[0].onBeforeRender = () => { const t = performance.now() / 1000 + ph, u = 0.5 - 0.5 * Math.cos(t * 0.12), lift = 0.5 - 0.5 * Math.cos(t * 0.31);
           T.position.z = -53 - u * 30; sp.position.y = 9 + lift * 18; for (const r of rope) { r.scale.y = 30.4 - sp.position.y; r.position.y = (30.4 + sp.position.y) / 2 } T.updateMatrixWorld(true) };
-        T.children[0].frustumCulled = false; ROOT.add(T) } }
+        T.children[0].frustumCulled = false; ROOT.add(T) } } }
     /* gulls wheeling over the water and the yard */
     { const gm = new THREE.MeshLambertMaterial({ color: 0xf4f4f0, side: THREE.DoubleSide }), wg = new THREE.PlaneGeometry(0.62, 0.2); wg.rotateX(-Math.PI / 2); wg.translate(0.31, 0, 0);
       for (let i = 0; i < 7; i++) { const G = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 0.36), gm), L = new THREE.Mesh(wg, gm), Rw = new THREE.Mesh(wg, gm); Rw.scale.x = -1;
@@ -390,12 +460,53 @@ export async function buildHarbor() {
     addBox(-8.09, -64.7, 0.1, 15.3, 0, 4.1); addBox(-8.09, -47.2, 0.1, 0.2, 0, 4.1);
     for (const [z, n] of [[-45.5, 2], [-52, 1], [-58.5, 2]]) addBox(-15, z, 1.22, 3.03, 0, 3.05 + 2.6 * n);
 
+    // ---------- 0.8.0: the set pieces ----------
+    /* the van that comes for the cop at the gate; its cover box switches on when it stops */
+    { const w = car('van', 0, 0, 0, VANLEN); if (w) { dyn(w); const to = [-1.2, 28.7], box = addBox(to[0], to[1], 1.05, VANLEN / 2, VANRY, 2.5); box.on = false; w.visible = false;
+      const it = shootable('car', w, new V3(to[0], 1.25, to[1]), new V3(1.9, 1.2, 2.4), 9, { slack: 2.5, nose: [1.0, 1.8] }); it.on = false; ST.movers.van = { o: w, from: [0.8, 4], to, ry0: VANF, ry1: VANF + VANRY, t: -1, T: 1.7, box, it } } }
+    /* the gang's car: one in the yard, one across the end of the pier that the boss fights from */
+    { const w = car('suv', 5.9, -1.2, SUVF + 0.25, 4.4); if (w) addBox(5.9, -1.2, 1.0, 2.2, 0.25, 1.4) }
+    { const w = car('suv', 1.5, -71.4, SUVF + 1.25, 4.4); if (w) { dyn(w); const box = addBox(1.5, -71.4, 1.0, 2.2, 1.25, 1.3); shootable('car', w, new V3(1.5, 0.8, -71.4), new V3(2.2, 0.8, 1.5), 12, { slack: 2, nose: [-1.4, 0.4], pier: true }); void box } }
+    fuel('drum_red', 3.35, -6.1 + 0.9, 1.0); fuel('drum_red', -5.9, -24.6, 1.0); fuel('propane', 7.2, -25.8, 0.3); fuel('drum_red', 4.5, -49.6, 0.4); fuel('drum_red', -4.6, -58.6, 2.0);
+    firstAid(9, 1.402, -27, 0.25); firstAid(-3.4, 1.052, -52, -0.05);
+    put('armscrate', -8.6, -21.6, 0.5, { len: 1.9, box: true }); put('armscrate', -8.5, -21.6, 0.35, { len: 1.9, y: 0.65 }); put('toolcrate', 8.0, -17.4, 0.3, { len: 1.1, box: true }); put('armscrate', 4.6, -65.2, 1.2, { len: 1.8, box: true });
+    /* the load on the hoist: three crates on a pallet, slung under the roof beam over the warehouse floor */
+    { const G = new THREE.Group(), pm = mat('pallet'), cm = mat('ysteel'), st = mat('steel', { r: 0.5, m: 0.5 }), box = (w, h, d, x, y, z, m, rz = 0, rx = 0) => { const o = new THREE.Mesh(metricUV(new THREE.BoxGeometry(w, h, d), 1), m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); G.add(o) };
+      for (const z of [-0.6, 0, 0.6]) box(1.7, 0.1, 0.12, 0, 0.05, z, pm); for (let i = 0; i < 7; i++) box(0.2, 0.035, 1.35, -0.75 + i * 0.25, 0.118, 0, pm);
+      for (const [x, y, z, s, k, r] of [[-0.42, 0.136, 0, 0.78, 'crate2', 0.05], [0.42, 0.136, 0.08, 0.72, 'crate', -0.08], [0, 0.917, 0, 0.7, 'crate3', 0.2]]) { const o = new THREE.Mesh(crateGeo(s), mat(k)); o.position.set(x, y + s / 2, z); o.rotation.y = r; G.add(o) }
+      const top = 2.65; for (const [x, z] of [[-0.82, -0.62], [0.82, -0.62], [-0.82, 0.62], [0.82, 0.62]]) { const L = Math.hypot(x, z, top), o = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, L, 5), st); o.position.set(x / 2, 0.1 + top / 2, z / 2); o.quaternion.setFromUnitVectors(new V3(0, 1, 0), new V3(-x, top, -z).normalize()); G.add(o) }
+      box(0.2, 0.34, 0.16, 0, 2.86, 0, cm);
+      G.position.set(HOIST[0], HOIST[1], HOIST[2]); G.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true }); ROOT.add(dyn(G));
+      const it = shootable('load', G, new V3(HOIST[0], HOIST[1] + 1.4, HOIST[2]), new V3(0.95, 1.7, 0.75), 1, { floor: 0 }); it.c.y = HOIST[1] + 1.4;
+      cyl(HOIST[0], HOIST[2], 0.02, HOIST[1] + 3.0, 7.5, st, 1, 1, 6); mbox(HOIST[0] - 0.22, HOIST[0] + 0.22, 7.1, 7.46, HOIST[2] - 0.3, HOIST[2] + 0.3, mat('ysteel'), 1) }
+    /* daylight falling through the roof slot: soft slabs along the sun's own slope, and the lamps' glow */
+    if (!TOUCH) { const sl = [20 / 26, -16 / 26], pos = [], uv = [], quad = (z, k) => { const y0 = 7.9, a = [[-1.95, y0, z], [1.95, y0, z], [1.95 + sl[0] * y0, 0.02, z + sl[1] * y0], [-1.95 + sl[0] * y0, 0.02, z + sl[1] * y0]], U = [[0, 1], [1, 1], [1, 0], [0, 0]]; for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...a[i]); uv.push(...U[i]) } };
+      for (let z = -7.5; z > -33; z -= 0.9) if (((-z - 9) % 5 + 5) % 5 > 0.7) quad(z);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 u;varying vec3 w;varying float vz;void main(){u=uv;w=position;vec4 p=modelViewMatrix*vec4(position,1.0);vz=-p.z;gl_Position=projectionMatrix*p;}',
+        fragmentShader: `varying vec2 u;varying vec3 w;varying float vz;uniform float t;float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
+float n(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void main(){float e=smoothstep(0.0,0.12,u.x)*smoothstep(1.0,0.88,u.x);float k=e*(0.35+0.65*u.y)*(0.55+0.9*n(w*0.8+vec3(t*0.12,-t*0.05,t*0.07)))*smoothstep(0.6,3.5,vz);gl_FragColor=vec4(vec3(1.0,0.90,0.74)*k*0.014,1.0);}` });
+      const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = 1; q.userData.dyn = true; q.onBeforeRender = () => { m.uniforms.t.value = performance.now() / 1000 }; ROOT.add(q);
+      /* dust hanging in it */
+      const N = 420, P = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const y = rnd() * 7, x = (rnd() - 0.5) * 3.8 + sl[0] * (7.9 - y), z = -8 - rnd() * 25; P.set([x, y, z], i * 3) }
+      const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(P, 3)); const dm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: m.uniforms, vertexShader: 'uniform float t;varying float a;void main(){vec3 p=position;p.x+=sin(t*0.3+p.z*3.0)*0.25;p.y+=sin(t*0.23+p.x*5.0)*0.3;p.z+=cos(t*0.2+p.y*4.0)*0.25;vec4 q=modelViewMatrix*vec4(p,1.0);a=smoothstep(0.5,2.0,-q.z)*smoothstep(22.0,8.0,-q.z)*(0.5+0.5*sin(t*1.3+p.x*20.0));gl_PointSize=clamp(26.0/-q.z,1.0,5.0);gl_Position=projectionMatrix*q;}',
+        fragmentShader: 'varying float a;void main(){float r=length(gl_PointCoord-0.5);gl_FragColor=vec4(vec3(1.0,0.9,0.72)*a*smoothstep(0.5,0.1,r)*0.55,1.0);}' });
+      const dp = new THREE.Points(dg, dm); dp.frustumCulled = false; dp.userData.dyn = true; ROOT.add(dp);
+      const gl = new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(1.0, 0.72, 0.38), transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }), bm = new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(6, 4.6, 2.8), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      for (const z of [-12, -20, -28]) for (const x of [-6, 6]) for (const [mt, sz] of [[gl, 1.5], [bm, 0.4]]) { const sp = new THREE.Sprite(mt); sp.position.set(x, 6.02, z); sp.scale.setScalar(sz); sp.userData.dyn = true; ROOT.add(sp) } }
+    /* a burnt-out car: scorched, rusting metal */
+    ST.soot[0].map = TX.rust; ST.soot[0].normalMap = TX.steel_n || null;
+    { const w = norm('bottle'); if (w) { w.scale.setScalar(1.15); w.children[0].position.y -= 0.17; ST.src = w; setBottle(w) } }
+
     // the arena's edges
     addBox(0, -150, 200, 5, 0, 9); addBox(0, 75, 200, 5, 0, 9); addBox(-150, 0, 5, 200, 0, 9); addBox(150, 0, 5, 200, 0, 9);
     return ROOT;
   });
   retroTextures(out); bake(out, 60); out.visible = false; S.add(out);
+  /* 0.8.0: the sky lights the scene: a small environment (sky, sun glow, quay) baked once, so steel, glass, paint and water all have something to mirror */
+  if (!TOUCH && TX.sky2) W.skyEnv = skyEnv();
   /* hard afternoon sun from the south-west, a bright sky fill, a pale sea haze matched to the sky's horizon */
-  regLevel('harbor', out, st, { hemi: 1.15, moon: 2.7, fog: 0xc0d4e2, lamp: { I: 0, R: 1, col: [1, 1, 1] }, day: true });
+  regLevel('harbor', out, st, { hemi: W.skyEnv ? 0.3 : 1.15, moon: W.skyEnv ? 4.6 : 2.7, fog: 0x9fb2c8, lamp: { I: 0, R: 1, col: [1, 1, 1] }, day: true });
   return out;
 }
