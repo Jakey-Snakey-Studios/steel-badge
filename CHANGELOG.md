@@ -1,5 +1,12 @@
 # Steel Badge Changelog
 
+## 0.8.6 (Dec 22, 2026)
+Jacob on the boss: "walk still looks odd"; on the firebomber: "using explosive as a gun?"
+- Boss: a heavy strut (walk_swagger, already in the library) with the revolver at his side, instead of the stooped pistol walk. His stride is timed for his 2.25 m, and rounds no longer bob him about on the way out.
+- Everyone's feet: the clips' hips sat too low or high on our bodies, so soles went 20 cm into the floor and floated 9 cm within one stride. The lower sole is now put on the floor every frame (`plant` in src/crooks.js).
+- Firebomber: free-armed run, walk and stand instead of the pistol hold, always the same masked man, the bottle held neck up with the flame on it, and a real overhand throw (Mixamo goalkeeper throw).
+- Extra clips live in assets/cast/mx/swagger.json and throw.json, cut by tools/cast/rope.py.
+
 ## 0.8.5 (Dec 22, 2026)
 Jacob on the hits: "it looks like an explosion, can it look more like it does on the arcade shooters?" Looked at stills of Time Crisis II and Virtua Cop 3.
 - The hit is a hard white star with thin yellow points, about chest-wide, painted solid instead of added as light. Full size at once, held by the hit-stop, then snaps shut in three frames. The orange halo, the smoke puffs and the second star are gone.

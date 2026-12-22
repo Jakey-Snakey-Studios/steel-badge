@@ -184,9 +184,10 @@ CLIPS = [
     ('die_sf', MG + 'Standing React Death Forward.fbx'), ('die_sb', MG + 'Standing React Death Backward.fbx'),
     ('idle_civ', MG + 'standing idle.fbx'), ('walk_civ', MG + 'Standing Walk Forward.fbx'), ('run_civ', MG + 'Standing Run Forward.fbx'),
     ('rope', 'Steel Badge/anims/Climbing A Rope.fbx'),   # 0.8.4: only the SWAT man uses it; tools/cast/rope.py cuts it into assets/cast/mx/rope.json
+    ('swagger', 'Knuckle Row/Brannigan/walk_swagger.fbx'), ('throw', 'Packs/Soccer Game Pack/goalkeeper overhand throw.fbx'),   # 0.8.6: the boss's walk and the firebomber's throw, cut out the same way
     ('hands', ('hands', 'idle')), ('cower', ('cower', MG + 'Crouch Idle.fbx')),
 ]
-LOOP = {'idle', 'walk', 'run', 'kneel', 'idle_civ', 'walk_civ', 'run_civ', 'cower', 'hands'}
+LOOP = {'idle', 'walk', 'run', 'swagger', 'kneel', 'idle_civ', 'walk_civ', 'run_civ', 'cower', 'hands'}
 
 # ---------------- characters ----------------
 def classify(img, mat):

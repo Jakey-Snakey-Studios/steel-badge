@@ -78,14 +78,14 @@ export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 
       const v = tr.values, keep = upAxis(rootB); for (let i = 0; i < v.length; i += 3) for (let j = 0; j < 3; j++) if (j !== keep) v[i + j] = v[j] }
     // in-place walk and run clips: estimate the stride from how far a foot sweeps along the body per half cycle
     let foot = null; probe.traverse(o => { if (!foot && o.isBone && /left.?foot$/i.test(o.name)) foot = o });
-    if (foot) for (const c of g.animations) { if (c.userData && c.userData.speed > 0.2) continue; if (!/walk|run|prowl/i.test(c.name)) continue;
+    if (foot) for (const c of g.animations) { if (c.userData && c.userData.speed > 0.2) continue; if (!/walk|run|prowl|swagger/i.test(c.name)) continue;
       const a = mx.clipAction(c); a.reset().play(); let lo = 1e9, hi = -1e9; const fp = new THREE.Vector3(), rp = new THREE.Vector3();
       for (let i = 0; i <= 24; i++) { mx.setTime(c.duration * i / 24); probe.updateMatrixWorld(true); foot.getWorldPosition(fp); rootB.getWorldPosition(rp); const d = fp.z - rp.z, e = fp.x - rp.x, f = Math.abs(d) > Math.abs(e) ? d : e; lo = Math.min(lo, f); hi = Math.max(hi, f) }
       a.stop(); c.userData = c.userData || {}; c.userData.speed = (hi - lo) * k / Math.max(0.05, c.duration / 2) }
     /* 0.4.1 (from Dead Man's Hand): how fast the planted foot slides back in each walk or run clip, in m/s. 40 samples of the left foot
        against the hips, the lowest 40% of foot heights count as ground contact, the median slide speed is the clip's real ground speed.
        strideTs plays the clip at ground speed / this, so the feet never skate or run in place. */
-    if (foot) for (const c of g.animations) { if (!/walk|run|prowl/i.test(c.name)) continue;
+    if (foot) for (const c of g.animations) { if (!/walk|run|prowl|swagger/i.test(c.name)) continue;
       const a = mx.clipAction(c); a.reset().play(); const N = 40, s = [], fp = new THREE.Vector3(), rp = new THREE.Vector3();
       for (let i = 0; i <= N; i++) { mx.setTime(Math.min(c.duration * i / N, c.duration - 1e-3)); probe.updateMatrixWorld(true); foot.getWorldPosition(fp); rootB.getWorldPosition(rp); s.push([fp.x - rp.x, fp.z - rp.z, fp.y]) }
       a.stop(); const ys = s.map(q => q[2]).sort((x, y) => x - y), thr = ys[Math.floor(N * 0.4)], v = [], dt = c.duration / N;

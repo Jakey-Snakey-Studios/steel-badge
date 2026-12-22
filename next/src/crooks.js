@@ -19,6 +19,8 @@ export const DEF = {
   boss:  { tpl: ['boss_pete'], ownArmour: true, hp: 40, tell: 1.2, score: 20000, gun: 'revolver', armour: true, boss: true, h: 2.25 }
 };
 /* 0.4.0: the arcade cast: Adobe Mixamo characters cut to ~2,600 tris and 256 px textures by tools/cast/build.py --arcade */
+/* clips only one man needs, kept out of his GLB (tools/cast/rope.py cuts them) */
+const EXTRA = { guard_swat: 'rope', boss_pete: 'swagger', thug_masked: 'throw' };
 const FILES = ['suit_joe', 'suit_josh', 'thug_leonard', 'thug_david', 'thug_alex', 'thug_balaclava', 'thug_mohawk', 'thug_dealer', 'thug_masked', 'guard_swat', 'guard_mask', 'boss_pete'];   /* 0.4.1: no civilians (the user's call) */
 const PIXEL = sc => sc.traverse(o => { if (o.isMesh && o.material.map) { const t = o.material.map; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; t.anisotropy = 1; t.needsUpdate = true } });
 /* clothing tints, multiplied over the texture (the textures carry the detail; the tint keeps a crowd from repeating) */
@@ -42,7 +44,7 @@ let HOOK = {}; export const crookHooks = h => HOOK = h;
 const GUNM = {};
 
 export async function loadCrooks() {
-  await Promise.all(FILES.map(k => template(k, 'assets/cast/mx/' + k + '.glb', 1.8, { rim: [0.1, 0.1, 0.12], prepare: PIXEL, extra: k === 'guard_swat' ? 'assets/cast/mx/rope.json' : null })));
+  await Promise.all(FILES.map(k => template(k, 'assets/cast/mx/' + k + '.glb', 1.8, { rim: [0.1, 0.1, 0.12], prepare: PIXEL, extra: EXTRA[k] ? 'assets/cast/mx/' + EXTRA[k] + '.json' : null })));
   const [p, r] = await Promise.all([opt('assets/people/pistol_1.glb'), opt('assets/people/revolver_1.glb')]);
   GUNM.pistol = p && p.scene; GUNM.revolver = r && r.scene;
   for (const g of Object.values(GUNM)) if (g) g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.material.flatShading = true; m.material.transparent = false; m.material.opacity = 1; m.material.alphaTest = 0; m.material.needsUpdate = true } });
@@ -57,8 +59,18 @@ function arm(c, kind) { const src = GUNM[kind]; const sock = c.bn.Gun; if (!src 
   w.quaternion.setFromRotationMatrix(_gb); sock.add(w); return w }
 
 /* 0.8.0: the firebomber's bottle in his right hand, held upright by the neck */
-let BOTTLE = null; export const setBottle = o => BOTTLE = o;
+let BOTTLE = null; export const setBottle = o => { BOTTLE = o; o.updateMatrixWorld(true); BTOP = new THREE.Box3().setFromObject(o).max.y / o.scale.y };
 function bottleArm(c) { const sock = c.bn.Gun; if (!BOTTLE || !sock) return null; const w = new THREE.Group(); w.add(BOTTLE.clone(true)); c.m.updateMatrixWorld(true); w.scale.setScalar(1 / sock.getWorldScale(new V3()).x); sock.add(w); return w }
+/* 0.8.6: whatever his arm does he holds the bottle neck up, tipped back a little as the arm swings; it lay along his forearm like a cuff */
+let BTOP = 0.24; const _bq = new THREE.Quaternion(), _be = new THREE.Euler();
+function upright(e) { const g = e.gun, p = g.parent; if (!p) return; p.getWorldQuaternion(_bq).invert(); _be.set(e.state === 'throw' ? -0.5 : -0.12, e.face, 0, 'YXZ'); g.quaternion.setFromEuler(_be).premultiply(_bq) }
+/* 0.8.6: the clips were made for other bodies, so their hips ride too low or high on ours: feet went 20 cm into the floor and hung 9 cm over it
+   within one stride. Each frame the lower sole is found from the toe and ankle joints and the man is moved so it rests on the floor. A walk
+   always has a foot down, so he is lowered as well as lifted; in a run or a stagger both feet may leave the ground, so he is only lifted. */
+const _fp = new THREE.Vector3();
+function plant(e) { const c = e.c, b = c.bn; if (!c.sole) return; const s = c.root.scale.y, y = q => q.getWorldPosition(_fp).y; c.root.updateMatrixWorld(true);
+  const d = e.y - Math.min(y(b.LeftToeBase) - c.sole[0] * s, y(b.RightToeBase) - c.sole[0] * s, y(b.LeftFoot) - c.sole[1] * s, y(b.RightFoot) - c.sole[1] * s);
+  c.root.position.y += d > 0 ? d : e.state === 'enter' && !e.a.run ? Math.max(d, -0.14) : 0 }
 /* clothing tint per spawn (materials named cloth_* by the cast builder) */
 /* 0.3.0: every material is his own copy (same shader program) carrying his flash uniform, so the white hit flash lights only him */
 function tint(c, k, flashU) { const T = TINT[k] || [[1, 1, 1]], t = T[(Math.random() * T.length) | 0], j = rnd(0.94, 1.06), done = new Map();
@@ -91,7 +103,7 @@ const _p = new V3(), _c = new V3();
 /* 0.8.0: the face seen least among the men out now, so nobody stands beside his twin while other faces are free */
 function freshFace(l) { let best = [], n0 = 1e9; for (const k of l) { let n = 0; for (const e of CR) if (e.tpl === k) n += e.alive ? 10 : 1; if (n < n0) { n0 = n; best = [k] } else if (n === n0) best.push(k) } return best[(Math.random() * best.length) | 0] }
 export function spawnCrook(a) {
-  const D = DEF[a.k], key = a.tpl || freshFace(D.tpl), c = rig(TPL[key]), flashU = { value: 0 };
+  const D = DEF[a.k], key = a.tpl || (a.bomb ? 'thug_masked' : freshFace(D.tpl)), c = rig(TPL[key]), flashU = { value: 0 };
   tint(c, a.k, flashU);
   c.bn = {}; c.m.traverse(o => { if (o.isBone) c.bn[o.name] = o }); c.m.updateMatrixWorld(true);
   /* the retro rig has one torso bone and no neck: chest and gut both ride the Spine, the neck is the head's base */
@@ -113,6 +125,7 @@ export function spawnCrook(a) {
   if (path[0]) e.face = Math.atan2(path[0][0] - e.x, path[0][1] - e.z);
   if (!D.civ && D.gun) e.gun = a.bomb ? null : arm(c, D.gun);
   if (a.bomb) { e.bomb = true; e.gun = bottleArm(c); e.cool = rnd(0.3, 0.6) }   /* 0.8.0: a firebomber: a lit bottle instead of a pistol */
+  { const b = c.bn, y = q => q.getWorldPosition(_p).y; if (b.LeftToeBase && b.RightToeBase && b.LeftFoot && b.RightFoot) c.sole = [(y(b.LeftToeBase) + y(b.RightToeBase)) / 2, (y(b.LeftFoot) + y(b.RightFoot)) / 2] }   /* toe and ankle heights with the feet flat, before any clip */
   if (D.h) c.root.scale.setScalar(D.h / 1.8);
   if (D.armour && !D.ownArmour) armourUp(e);   /* 0.4.0: the SWAT models and the boss wear their own armour */
   c.root.position.set(e.x, e.y + e.lift, e.z); S.add(c.root);
@@ -124,7 +137,8 @@ export function spawnCrook(a) {
   play(c, a.rope && c.acts.rope ? 'rope' : a.pop || a.climb || a.rope ? idleOf(e) : walkOf(e), { fade: 0, ts: a.rope && c.acts.rope ? 0 : 1 });
   CR.push(e); return e;
 }
-const idleOf = e => e.D.civ ? 'idle_civ' : 'idle', walkOf = e => e.D.civ ? 'walk_civ' : 'walk', runOf = e => e.D.civ ? 'run_civ' : 'run';
+/* 0.8.6: the firebomber has no gun, so he moves with his arms free, not in the pistol hold; the boss struts */
+const idleOf = e => e.D.civ || e.bomb ? 'idle_civ' : 'idle', walkOf = e => e.D.civ || e.bomb ? 'walk_civ' : e.c.acts.swagger ? 'swagger' : 'walk', runOf = e => e.D.civ || e.bomb ? 'run_civ' : 'run';
 
 export const crooksLeft = () => { let n = 0; for (const e of CR) if (e.alive && !e.D.civ && e.state !== 'gone') n++; return n };
 export const busy = () => CR.some(e => e.fall && e.state !== 'gone');
@@ -226,7 +240,8 @@ export function hitCrook(h, d, dmg = 1, power = 1) {
   else if (z === 'gut' || z === 'hips') { kick(e, zb.gut, side, -11); kick(e, zb.head, side, -6) }   /* doubles over */
   else if (/arm/.test(z)) { kick(e, zb[z], side, 22); kick(e, zb.chest, UP, (z.endsWith('R') ? 1 : -1) * 9) }
   else { kick(e, zb[z], side, 15); e.knee = 0.7; kick(e, zb.hips, side, -4) }   /* a leg buckles */
-  if (march) { for (const k of e.kicks) k.v *= 0.55; shake(0.03) } else { hitStop(boss ? 0.02 : 0.035); shake(boss ? 0.04 : 0.06) }
+  if (march) { for (const k of e.kicks) k.v *= 0.25;   /* 0.8.6: he shrugs rounds off as he struts; at 0.55 rapid fire had him bobbing */
+    shake(0.03) } else { hitStop(boss ? 0.02 : 0.035); shake(boss ? 0.04 : 0.06) }
   if (e.hp <= 0) { e.alive = false; die(e, dir, side, z); HOOK.onKill && HOOK.onKill(e, z, p); return }
   // a hit always breaks the aim (the genre's rule): the ring resets and he staggers through a directional reaction
   if (boss ? e.arrived && Math.random() < 0.35 : true) {   /* 0.8.2: nothing stops the boss on his way out: he can't be pinned in the doorway */ const nm = hitClip(e, dir, z), ts = boss ? 1.5 : 1.25; e.state = 'stagger'; e.t = 0; e.aimT = 0;
@@ -307,6 +322,8 @@ function hold(e, w) { const bn = e.c.bn, gun = bn.Gun; if (!gun || !bn.RightFore
 
 // ---------- each frame ----------
 const _cp = new V3(), _fq = new THREE.Quaternion();
+/* the firebomber's throw: where the clip starts, its speed, when the bottle leaves his hand and when he is done (seconds) */
+const THROW = { t0: 0.9, ts: 1, go: 0.62, end: 1.35 };
 export function stepCrooks(dt, view) {
   HITLIGHT.value.w = Math.max(0, HITLIGHT.value.w - dt * 9);   /* gone in about 110 ms */
   let aiming = 0; for (const e of CR) if (e.state === 'aim') aiming++;
@@ -320,18 +337,18 @@ export function stepCrooks(dt, view) {
     else if (e.state === 'enter') { while (e.pi < e.path.length - 1 && Math.hypot(e.path[e.pi][0] - e.x, e.path[e.pi][1] - e.z) < 0.3) e.pi++;
       const to = e.path[e.pi], dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz), sp = a.run ? 4.2 : 2.2;
       if (L < 0.08) { e.x = to[0]; e.z = to[1]; e.arrived = true; if (e.D.civ) { e.state = a.away ? 'flee' : 'cower'; e.t = 0; if (!a.away) play(c, 'cower', { fade: 0.25 }) } else { e.state = 'ready'; e.t = 0; play(c, idleOf(e), { fade: 0.25 }) } }
-      else { const s = Math.min(L, sp * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); const n = a.run ? runOf(e) : walkOf(e); play(c, n, { ts: strideTs(c, n, sp), fade: e.rk > 0 ? 0.25 : 0.15 }) } }
+      else { const s = Math.min(L, sp * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); const n = a.run ? runOf(e) : walkOf(e); play(c, n, { ts: strideTs(c, n, sp * 1.8 / (e.D.h || 1.8)) * (e.bomb && a.run ? 0.86 : 1), fade: e.rk > 0 ? 0.25 : 0.15 }) } }
     else if (e.state === 'ready') { e.face = turn(e.face, toCam, dt * 9);
       /* fair play: a crook only takes aim when the camera can see him (view.seen); hidden too long, he slips away (game.js) */
       /* 0.4.1 (from Dead Man's Hand): the sight check runs 5 times a second per man, not every frame */
       if ((e.losT = (e.losT || 0) - dt) <= 0) { e.losT = 0.2; e.vis = !view.seen || view.seen(e) }
       const vis = e.vis; e.hid = vis ? 0 : (e.hid || 0) + dt;
       if (e.bomb) { if (e.gun && !e.gun.visible && e.cool < 1.1) e.gun.visible = true;
-        if ((e.cool -= dt) <= 0 && vis && (!view.canThrow || view.canThrow())) { e.state = 'throw'; e.t = 0; e.thrown = false } }
+        if ((e.cool -= dt) <= 0 && vis && (!view.canThrow || view.canThrow())) { e.state = 'throw'; e.t = 0; e.thrown = false; if (c.acts.throw) { play(c, 'throw', { once: true, fade: 0.18, ts: THROW.ts }); c.acts.throw.time = THROW.t0 } } }
       else if ((e.cool -= dt) <= 0 && vis && aiming < (view.maxAim || 2)) { e.state = 'aim'; e.aimT = 0; aiming++; snd('rack', { vol: 0.25, x: e.x, z: e.z, gap: 0.2 }) } }
     else if (e.state === 'throw') { e.face = turn(e.face, toCam, dt * 12);
-      if (!e.thrown && e.t > 0.62) { e.thrown = true; if (e.gun) { e.gun.getWorldPosition(_cp); e.gun.visible = false } HOOK.onThrow && HOOK.onThrow(_cp.clone()) }
-      if (e.t > 1.05) { e.state = 'ready'; e.t = 0; e.cool = rnd(2.4, 3.2) } }
+      if (!e.thrown && e.t > THROW.go) { e.thrown = true; if (e.gun) { e.gun.getWorldPosition(_cp); e.gun.visible = false } HOOK.onThrow && HOOK.onThrow(_cp.clone()) }
+      if (e.t > THROW.end) { e.state = 'ready'; e.t = 0; e.cool = rnd(2.4, 3.2); play(c, idleOf(e), { fade: 0.3 }) } }
     else if (e.state === 'aim') { e.face = turn(e.face, toCam, dt * 12); e.aimT += dt * (view.tellK || 1);
       if (e.aimT >= e.D.tell) fireAt(e) }
     else if (e.state === 'recoil') { if (e.t > 0.4) { e.shots++;
@@ -364,18 +381,20 @@ export function stepCrooks(dt, view) {
     if (e.state === 'rope' && c.acts.rope) c.acts.rope.time = 0.13 + 0.11 * Math.sin(e.t * 3.2);
     if (c.mx) c.mx.update(dt);
     if (e.rk > 0) onRope(e, dt);
+    if (e.alive && !e.lift && e.state !== 'pop') plant(e);
     /* up on a container or the deck: the death clip's travel is shortened so the body stays on its perch */
     if (e.fall && e.y > 0.5 && c.hips && c.hips0) { c.hips.position.x = c.hips0.x + (c.hips.position.x - c.hips0.x) * 0.35; c.hips.position.z = c.hips0.z + (c.hips.position.z - c.hips0.z) * 0.35 }
     // the gun: low ready (muzzle at the ground ahead), raised onto the camera while the ring closes, held through the shot, lowered after
     const want = e.state === 'aim' ? clamp(e.aimT / (e.D.tell * 0.45), 0, 1) : e.state === 'recoil' ? (e.t < 0.25 ? 1 : 0) : 0;
     e.aw += (want - e.aw) * Math.min(1, dt * (want > e.aw ? 9 : 5));
     /* the throw: the arm winds up over the shoulder, then whips forward; between throws it hangs with the clip */
-    if (e.bomb && e.alive) { if (e.state === 'throw' && c.bn.RightArm && c.bn.RightHand) { const f = e.face, u = e.t, up = u < 0.45 ? Math.min(1, u / 0.32) : 1, sw = clamp((u - 0.45) / 0.2, 0, 1), a0 = -0.9 + sw * 2.6, dn = clamp((u - 0.75) / 0.3, 0, 1);
+    if (e.bomb && e.alive) { if (e.state === 'throw' && !c.acts.throw && c.bn.RightArm && c.bn.RightHand) { const f = e.face, u = e.t, up = u < 0.45 ? Math.min(1, u / 0.32) : 1, sw = clamp((u - 0.45) / 0.2, 0, 1), a0 = -0.9 + sw * 2.6, dn = clamp((u - 0.75) / 0.3, 0, 1);
         c.root.updateMatrixWorld(true); c.bn.RightArm.getWorldPosition(_tg); _tg.x += Math.sin(f) * Math.sin(a0) * 2; _tg.z += Math.cos(f) * Math.sin(a0) * 2; _tg.y += Math.cos(a0) * 2;
         swing(c.bn.RightArm, c.bn.RightHand, _tg, up * (1 - dn)); kick2(e, sw) }
-      if (e.gun && e.gun.visible && (e.trT = (e.trT || 0) + dt) > 0.05) { e.trT = 0; e.gun.getWorldPosition(_cp); FX.fire.add({ x: _cp.x, y: _cp.y + 0.24, z: _cp.z, vy: rnd(0.4, 0.8), vx: 0, vz: 0, life: rnd(0.2, 0.35), s0: 0.26, s1: 0.08, c: [1, 0.75, 0.4], a0: 0.95, a1: 0, vr: rnd(-2, 2) }) } }
+      if (e.gun) upright(e);
+      if (e.gun && e.gun.visible && (e.trT = (e.trT || 0) + dt) > 0.05) { e.trT = 0; _cp.set(0, BTOP, 0); e.gun.children[0].localToWorld(_cp); FX.fire.add({ x: _cp.x, y: _cp.y + 0.05, z: _cp.z, vy: rnd(0.4, 0.8), vx: 0, vz: 0, life: rnd(0.2, 0.35), s0: 0.26, s1: 0.08, c: [1, 0.75, 0.4], a0: 0.95, a1: 0, vr: rnd(-2, 2) }) } }
     else if (e.gun && e.alive && e.state !== 'rope' && e.state !== 'climb') { const k = e.aw * e.aw * (3 - 2 * e.aw), s = (e.D.h || 1.8) / 1.8;
-      const wm = e.state === 'stagger' ? 0.25 : e.state === 'enter' || e.state === 'leave' ? 0.6 : 1;
+      const wt = e.state === 'stagger' ? 0.25 : e.state === 'enter' || e.state === 'leave' ? (c.acts.swagger ? 0 : 0.6) : 1, wm = e.wm = e.wm === undefined || !c.acts.swagger ? wt : e.wm + (wt - e.wm) * Math.min(1, dt * 7);
       _tg.set(e.x + Math.sin(e.face) * 1.6 * s, e.y + 0.15, e.z + Math.cos(e.face) * 1.6 * s);
       aimArm(e, _tg, wm * (1 - k)); if (k > 0.01) hold(e, k * wm) }
     if (e.state === 'climb') gripEdge(e, clamp(-e.lift / 0.7, 0, 1));
