@@ -129,9 +129,10 @@ export function spawnCrook(a) {
   const e = { a, D, c, k: a.k, tpl: key, x: from[0], z: from[1], y: a.y || 0, hp: D.hp, max: D.hp, alive: true, state: a.pop ? 'pop' : a.climb ? 'climb' : a.rope ? 'rope' : 'enter', path, pi: 0, lv: 0, t: 0,
     aimT: 0, aw: 0, flashU, flashF: 0, cool: rnd(0.2, 0.7), shots: 0, gun: null, kicks: [], kb: new V3(), fall: null, juggle: 0, face: 0, lift: a.pop ? -0.95 : a.climb ? -2.05 : a.rope || 0, dead: 0 };
   if (path[0]) e.face = Math.atan2(path[0][0] - e.x, path[0][1] - e.z);
+  c.hands = handsOf(key, c); if (c.hands && c.hands.gs) { const o = new THREE.Object3D(); o.name = 'GunPalm'; o.position.copy(c.hands.gs); c.bn.Gun.add(o); c.bn.Gun = o }
   if (!D.civ && D.gun) e.gun = a.bomb ? null : arm(c, D.gun);
   if (a.bomb) { e.bomb = true; e.gun = bottleArm(c); e.cool = rnd(0.3, 0.6) }   /* 0.8.0: a firebomber: a lit bottle instead of a pistol */
-  c.sole = soleOf(key, c); c.hands = handsOf(key, c);
+  c.sole = soleOf(key, c);
   if (D.h) c.root.scale.setScalar(D.h / 1.8);
   if (D.armour && !D.ownArmour) armourUp(e);   /* 0.4.0: the SWAT models and the boss wear their own armour */
   c.root.position.set(e.x, e.y + e.lift, e.z); S.add(c.root);
@@ -309,22 +310,27 @@ function ik2(up, lo, end, tgt, pole, w) { if (!up || !lo || !end || w < 0.01) re
   swing(up, lo, el, w); const t2 = _E.copy(_S).addScaledVector(_ad, c); swing(lo, end, t2, w) }
 /* 0.8.9: the hands. Read once a character from his bind pose: which way each hand's fingers point, which way the palm faces, and the axis every finger
    joint bends round. The clips left the fingers spread, so the gun lay on an open hand with the other one floating under it */
-const HANDS = {};
+/* 0.8.11: the dealer's left wrist joint sits in the middle of his palm: metres from that joint to the real wrist in the bind pose, then how far
+   the hand reaches on along its fingers and up, and how much its fingers curl */
+const HANDS = {}, WRIST = { thug_dealer: { Left: [-0.018, 0.075, 0, 0.012, 0.035, 1.1] } };
 function handsOf(key, c) { if (HANDS[key]) return HANDS[key]; const b = c.bn, out = {}; c.root.updateMatrixWorld(true); const P = n => b[n] && b[n].getWorldPosition(new V3());
-  for (const sd of ['Right', 'Left']) { const H = P(sd + 'Hand'), M = P(sd + 'HandMiddle1') || P(sd + 'HandIndex1'), I = P(sd + 'HandIndex1'), K = P(sd + 'HandPinky1') || P(sd + 'HandRing1'); if (!H || !I || !K) return HANDS[key] = null;
+  for (const sd of ['Right', 'Left']) { const H = P(sd + 'Hand'), M = P(sd + 'HandMiddle1') || P(sd + 'HandIndex1'), I = P(sd + 'HandIndex1'), K = P(sd + 'HandPinky1') || P(sd + 'HandRing1'); if (!H || !I || !K) return HANDS[key] = null; const wo = WRIST[key] && WRIST[key][sd] ? new V3(...WRIST[key][sd].slice(0, 3)).multiplyScalar(c.root.scale.y) : null; if (wo) H.add(wo);
     const fd = M.clone().sub(H).normalize(), ac = K.clone().sub(I); ac.addScaledVector(fd, -ac.dot(fd)).normalize(); const pn = sd === 'Right' ? fd.clone().cross(ac) : ac.clone().cross(fd);
     const hq = b[sd + 'Hand'].getWorldQuaternion(new THREE.Quaternion()).invert(), ax = fd.clone().cross(pn).normalize(), J = [];
     const bend = (n, deg, a = ax) => { const o = b[sd + 'Hand' + n]; if (o) J.push([sd + 'Hand' + n, o.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(a.clone().applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion()).invert()), deg * Math.PI / 180))]) };
-    const R = sd === 'Right'; for (const [f, k] of [['Middle', 1], ['Ring', 1.04], ['Pinky', 1.08]]) { bend(f + 1, (R ? 62 : 48) * k); bend(f + 2, (R ? 88 : 66) * k); bend(f + 3, (R ? 48 : 34) * k) }
-    bend('Index1', R ? 26 : 44); bend('Index2', R ? 44 : 62); bend('Index3', R ? 22 : 32);
+    const R = sd === 'Right', cu = wo ? WRIST[key][sd][5] : 1; for (const [f, k] of [['Middle', cu], ['Ring', 1.04 * cu], ['Pinky', 1.08 * cu]]) { bend(f + 1, (R ? 62 : 48) * k); bend(f + 2, (R ? 88 : 66) * k); bend(f + 3, (R ? 48 : 34) * k) }
+    bend('Index1', R ? 26 : 44 * cu); bend('Index2', R ? 44 : 62 * cu); bend('Index3', R ? 22 : 32 * cu);
     { const T1 = P(sd + 'HandThumb1'), T2 = P(sd + 'HandThumb2'); if (T1 && T2) { const td = T2.sub(T1).normalize(), to = fd.clone().addScaledVector(pn, R ? 0.35 : 0.2).addScaledVector(ac, -0.15).normalize(), q = new THREE.Quaternion().setFromUnitVectors(td, to), an = 2 * Math.acos(Math.min(1, q.w)), a = new V3(q.x, q.y, q.z); if (a.lengthSq() > 1e-6) bend('Thumb1', an * 0.8 * 180 / Math.PI, a.normalize()); bend('Thumb2', R ? 14 : 4); bend('Thumb3', R ? 16 : 4) } }
-    out[sd] = { J, len: M.distanceTo(H) / c.root.scale.y, m: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(fd, pn, fd.clone().cross(pn))).premultiply(hq) } }
+    out[sd] = { J, wo: wo && wo.clone().applyQuaternion(hq), on: wo && WRIST[key][sd].slice(3, 5), len: M.distanceTo(H) / c.root.scale.y, m: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(fd, pn, fd.clone().cross(pn))).premultiply(hq) } }
+  /* 0.8.11: the gun belongs about 5 cm behind the knuckles. The dealer's rig has its right wrist joint part-way up the forearm, which left the gun at the heel of his glove */
+  { const M = P('RightHandMiddle1'), H = P('RightHand'), G = P('Gun'); if (M && G) { const fd = M.clone().sub(H).normalize(), s = c.root.scale.y, off = -0.049 * s - G.clone().sub(M).dot(fd); if (Math.abs(off) > 0.015 * s) { out.gs = b.Gun.worldToLocal(G.clone().addScaledVector(fd, off)) } } }
   return HANDS[key] = out }
 function grasp(e, sd, w) { const h = e.c.hands && e.c.hands[sd]; if (!h || w < 0.01) return; for (const [n, q] of h.J) { const b = e.c.bn[n]; if (w > 0.99) b.quaternion.copy(q); else b.quaternion.slerp(q, w) } }
 /* turn a hand so its fingers point along fd with the palm facing pn */
 const _hm = new THREE.Matrix4(), _hx = new V3(), _hy = new V3(), _hz = new V3(), _hq = new THREE.Quaternion();
-function turnHand(e, sd, fd, pn, w) { const b = e.c.bn[sd + 'Hand']; _hx.copy(fd).normalize(); _hy.copy(pn).addScaledVector(_hx, -pn.dot(_hx)).normalize(); _hz.crossVectors(_hx, _hy);
-  _hq.setFromRotationMatrix(_hm.makeBasis(_hx, _hy, _hz)).multiply(_q2.copy(e.c.hands[sd].m).invert()); b.getWorldQuaternion(_wq); _hq.multiply(_wq.invert()); worldTurn(b, _qi.identity().slerp(_hq, w)) }
+function handQ(e, sd, fd, pn) { _hx.copy(fd).normalize(); _hy.copy(pn).addScaledVector(_hx, -pn.dot(_hx)).normalize(); _hz.crossVectors(_hx, _hy);
+  return _hq.setFromRotationMatrix(_hm.makeBasis(_hx, _hy, _hz)).multiply(_q2.copy(e.c.hands[sd].m).invert()) }
+function turnHand(e, sd, fd, pn, w) { const b = e.c.bn[sd + 'Hand']; handQ(e, sd, fd, pn); b.getWorldQuaternion(_wq); _hq.multiply(_wq.invert()); worldTurn(b, _qi.identity().slerp(_hq, w)) }
 /* 0.8.10: the clips stand side-on with the gun shoulder pulled back, so the gun arm had to cut across the chest. The whole body turns from the hips
    until the shoulders are square to the cop (slowly, so a run keeps its swing), the spine takes up what is left, and the neck turns back so the face
    stays where the clip put it. A bone the mixer did not rewrite this frame is put back first, so the turns never pile up */
@@ -343,6 +349,7 @@ function hold(e, k, w, wl = w, dt = 0.016) { const bn = e.c.bn, gun = bn.Gun; if
   _up.subVectors(cam.position, _tw); _up.y -= 0.35; _up.normalize();   /* toward the cop's chest */
   const grip = new V3().copy(_tw).addScaledVector(_up, 0.5 * sc); grip.x += rx * 0.05 * sc; grip.z += rz * 0.05 * sc;
   _g0.set(_tw.x + (fx * 0.35 + rx * 0.1) * sc, _tw.y - 0.25 * sc, _tw.z + (fz * 0.35 + rz * 0.1) * sc); grip.lerp(_g0, 1 - k); grip.y += Math.sin(k * Math.PI) * 0.03;
+  const lg = e.c.hands ? e.c.hands.Right.len - 0.11 : 0; if (lg > 0.03) { _dn.subVectors(grip, bn.RightArm.getWorldPosition(_a)).normalize(); grip.addScaledVector(_dn, -lg * sc) }   /* a wrist joint set back up the forearm: keep the gun at arm's length, where the other hand reaches */
   ik2(bn.RightArm, bn.RightForeArm, bn.RightHand, grip, _pl.set(rx, -0.6, rz), w);
   /* the wrist: barrel along the aim line turned 12 degrees, slide on top */
   const aim = new V3().copy(_up).applyAxisAngle(UP, TURN); _dn.set(fx * 0.72 - rx * 0.32, -0.62, fz * 0.72 - rz * 0.32).normalize(); aim.lerp(_dn, 1 - k).normalize();
@@ -352,7 +359,8 @@ function hold(e, k, w, wl = w, dt = 0.016) { const bn = e.c.bn, gun = bn.Gun; if
   /* the support hand: its palm against the left of the grip, fingers wrapped forward and down over the gun hand's, thumb along the frame */
   if (!e.c.hands || wl < 0.01) return; const gr = new V3().crossVectors(aim, want), fl = new V3().copy(aim).addScaledVector(want, -0.45).addScaledVector(gr, 0.25).normalize();
   gun.getWorldPosition(_b); const sup = _b.clone().addScaledVector(want, -0.045 * sc).addScaledVector(gr, -0.05 * sc).addScaledVector(fl, -e.c.hands.Left.len * sc * 0.62);
-  ik2(bn.LeftArm, bn.LeftForeArm, bn.LeftHand, sup, _pl.set(-rx, -0.6, -rz), wl); turnHand(e, 'Left', fl, new V3().copy(gr).addScaledVector(aim, -0.15), wl) }
+  const lp = new V3().copy(gr).addScaledVector(aim, -0.15), wo = e.c.hands.Left.wo; if (wo) sup.addScaledVector(fl, e.c.hands.Left.on[0] * sc).addScaledVector(want, e.c.hands.Left.on[1] * sc).sub(_w.copy(wo).multiplyScalar(sc).applyQuaternion(handQ(e, 'Left', fl, lp)));
+  ik2(bn.LeftArm, bn.LeftForeArm, bn.LeftHand, sup, _pl.set(-rx, -0.6, -rz), wl); turnHand(e, 'Left', fl, lp, wl) }
 
 // ---------- each frame ----------
 const _cp = new V3(), _fq = new THREE.Quaternion();
