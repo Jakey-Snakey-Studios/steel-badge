@@ -2,7 +2,7 @@
 
 Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller where the game has one, 60 fps cap). The iPad mini is no longer the target or the release gate: keep touch play working where it exists, but never trade PC quality for it. Only Scrap Dome stays iPad mini first.
 
-Stage: First Playable   Current version: 0.8.0
+Stage: First Playable   Current version: 0.8.1
 
 **Lead light gun game (Jacob, Dec 20, 2026).** Steel Badge is the light gun game to finish first, and it is cabinet-first: built for Jacob's 2-player arcade cabinet (two light guns, two joysticks, RTX 3050 desktop, TV), then mouse on PC and touch on iPad. Nobody Leaves Hollis Street and Erebus are paused until Steel Badge reaches 1.0. Cabinet spec: `docs/cabinet-layer.md`.
 
@@ -17,6 +17,7 @@ Stage: First Playable   Current version: 0.8.0
 - [ ] Jacob's sign-off on the cabinet
 
 ## P1 (Fix Now)
+- [x] 0.8.1 phone and iPad memory fix: works on Jacob's phone, live. Still to check on a real iPad — Dec 22, 2026
 - [ ] Cabinet layer step 1: top 10 high scores with initials, coin/start keys (5/6 coin, 1/2 start), Free Play default — Dec 20, 2026
 - [ ] Cabinet layer step 2: attract mode (bot demo, high-score table, Press Start) after 60 s idle — Dec 20, 2026
 - [ ] Cabinet layer step 3: two-player state, HUD, P2 drop-in (P2 on a gamepad gun), per-player continues — Dec 20, 2026

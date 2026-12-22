@@ -3,7 +3,7 @@
 // the cursor (mouse, light gun, touch or pad) is the aim. Crooks step out of cover, a lock-on ring closes before each
 // one fires, hits land where they strike (crooks.js). This file is the rail, the cop's pistol and the arcade layer.
 // Built on the studio's light-gun engine (core, world, fx, audio, cast); the level is harbor.js, the episode levels.js.
-import { THREE, $, S, R, cam, glowTex, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, POST } from './core.js';
+import { TOUCH, THREE, $, S, R, cam, glowTex, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, POST } from './core.js';
 import { loadSfx, snd, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight, burst, armourHit } from './fx.js';
 import { LEVELS } from './levels.js';
@@ -25,8 +25,9 @@ export const CHANGES = [
     'Fights are closer again at the stacks, the warehouse and the pier', 'Crooks no longer walk through each other, and bodies no longer lie through crates'],
   ['0.8.2', 'Crooks never appear out of thin air: they come out of doors and open containers, slide down ropes from the warehouse roof, climb over edges, or step round real cover',
     'The pier and boss fights are closer: you push right up to them, and Brick Halloran kicks his way out of a container',
-    'Shots go past the van and the car where you can see past them', 'Nobody walks through an open door any more', 'Fixed the flickering brick on the guard hut and the gap in the warehouse roof line'],
-  ['0.8.1', 'A new gun: a big futuristic police sidearm, with no hand or grip in the way', 'No more 60 fps cap: the game draws as fast as your screen does', 'The gun fires on the click itself, clicks made during a reload are kept, and hits no longer hold the trigger', 'Police lights and tyre dust look the same at any frame rate', 'The crosshair and gun follow the mouse without lag, and the walk between fights is quicker'],
+    'Shots go past the van and the car where you can see past them', 'Nobody walks through an open door any more', 'Fixed the flickering brick on the guard hut and the gap in the warehouse roof line',
+    'A new gun: a big futuristic police sidearm, with no hand or grip in the way', 'No more 60 fps cap: the game draws as fast as your screen does', 'The gun fires on the click itself, clicks made during a reload are kept, and hits no longer hold the trigger', 'Police lights and tyre dust look the same at any frame rate', 'The crosshair and gun follow the mouse without lag, and the walk between fights is quicker'],
+  ['0.8.1', 'Phones and iPads load smaller pictures, so the game should no longer run out of memory and close', 'PC graphics are unchanged, and a touchscreen PC now gets the full PC picture'],
   ['0.8.0', 'The docks relit: a real afternoon sky, sunlight and deep shadows, wet ground that mirrors the sky, ribbed steel, built crates, moving water, and a warehouse lit by its skylight and lamps',
     'Shoot the scenery: fuel drums and gas bottles blow up and take the crooks beside them, and the load hanging in the warehouse drops on whoever is under it',
     'Firebombers: shoot the bottle out of the air, or out of his hand, before it reaches you',
@@ -536,7 +537,7 @@ function toTitle() { G.state = 'title'; G.paused = false; clearCrooks(); clearFX
 function dayLook() {
   const L = LV.all[LV.cur], m = L && L.mood; if (!m || !m.day) return;
   if (W.hemi) { W.hemi.color.setHex(0xbcd6f2); W.hemi.groundColor.setHex(0x8a7b62) }
-  if (W.moon) { W.moon.color.setHex(0xfff0d6); const sc = W.moon.shadow.camera; Object.assign(sc, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 130 }); sc.updateProjectionMatrix(); W.moon.shadow.mapSize.setScalar(2048); if (W.moon.shadow.map) { W.moon.shadow.map.dispose(); W.moon.shadow.map = null } }
+  if (W.moon) { W.moon.color.setHex(0xfff0d6); const sc = W.moon.shadow.camera; Object.assign(sc, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 130 }); sc.updateProjectionMatrix(); W.moon.shadow.mapSize.setScalar(TOUCH ? 1024 : 2048); if (W.moon.shadow.map) { W.moon.shadow.map.dispose(); W.moon.shadow.map = null } }
   if (W.torch) { W.torch.visible = false; W.torch.intensity = 0 } if (W.heroL) W.heroL.intensity = 0;
   S.background = new THREE.Color(m.fog); S.fog = new THREE.Fog(m.fog, W.skyEnv ? 40 : 34, W.skyEnv ? 230 : 120); R.toneMappingExposure = 1.05;
   if (W.skyEnv) { S.environment = W.skyEnv; S.environmentIntensity = 0.62; W.moon.color.setHex(0xffe6c0); W.moon.shadow.mapSize.setScalar(3072); W.moon.shadow.bias = -0.0003; W.moon.shadow.normalBias = 0.025; W.sunOff = [-20, 26, 16] }
