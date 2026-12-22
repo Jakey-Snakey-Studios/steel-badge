@@ -14,8 +14,10 @@ import { play } from './cast.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage } from './stage.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.8.2';
+export const VERSION = '0.8.3';
 export const CHANGES = [
+  ['0.8.3', 'Brick Halloran strides out of his container without a stutter, out of real shadow', 'Only the SWAT men come down on ropes, with a better grip',
+    'Fights are closer again at the stacks, the warehouse and the pier', 'Crooks no longer walk through each other, and bodies no longer lie through crates'],
   ['0.8.2', 'Crooks never appear out of thin air: they come out of doors and open containers, slide down ropes from the warehouse roof, climb over edges, or step round real cover',
     'The pier and boss fights are closer: you push right up to them, and Brick Halloran kicks his way out of a container',
     'Shots go past the van and the car where you can see past them', 'Nobody walks through an open door any more', 'Fixed the flickering brick on the guard hut and the gap in the warehouse roof line'],

@@ -1,5 +1,14 @@
 # Steel Badge Changelog
 
+## 0.8.3 (Dec 22, 2026)
+Jacob's notes on Review 2: the rope pose, only the SWAT man should rappel, men too far on the pier, the boss stutters and floats, and two clips.
+- Boss: hits no longer shove him back or freeze the picture while he walks out.
+- Men coming out of a doorway or a container fade up from black (uFlash below 0 darkens), so the dark never slices them. The open containers have a lit floor and walls that take shadows.
+- Living men steer round each other (keepApart). Falling and lying bodies slide clear of crates and walls (clearBody).
+- Ropes: guard_swat only. New grip, still posed in code; a Mixamo clip is the plan.
+- The camera pushes up further at The Stacks, The Warehouse and The Pier. The pier men come over the edge, from behind crates or from the container, at 4 to 9 m; two stay on the ship's deck in the first wave.
+- tools/qa/entrance.mjs also checks the boss under fire, two men in one doorway, and 24 bodies behind cover.
+
 ## 0.8.2 (Dec 22, 2026)
 Jacob's notes on Review 1: men who "appear out of nowhere", one clipping through a door, a hit box blocked by the van, a gap in the roof, a texture on the guard hut, and a pier that's "too far away".
 - Every entrance rewritten (src/levels.js). New in src/crooks.js: `via` corners, `climb` over an edge, `rope` from the roof, and doors that walk the man straight out past the leaf. Shot on the rope he falls; shot on the edge he drops back.

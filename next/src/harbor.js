@@ -117,7 +117,7 @@ export const DOORS = {}; const holeM = new THREE.MeshBasicMaterial({ color: 0x0b
 /* 0.8.2: o.right hangs the leaf on the other side (the side he isn't walking to); o.geo/o.mat a leaf of its own; o.swing how far it opens; o.bare no frame */
 function door(id, x, y0, z, ry, w = 1.0, h = 2.1, o = {}) {
   const c = Math.cos(ry), s = Math.sin(ry), hole = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.08, h + 0.05), holeM);
-  hole.position.set(x + s * (0.012 - (o.deep || 0)), y0 + h / 2, z + c * (0.012 - (o.deep || 0))); hole.rotation.y = ry; hole.userData.dyn = true; ROOT.add(hole);
+  hole.position.set(x + s * (0.012 - (o.deep || 0)), y0 + h / 2, z + c * (0.012 - (o.deep || 0))); hole.rotation.y = ry; if (o.deep) { hole.scale.y = 1.12; hole.position.y -= 0.04 } hole.userData.dyn = true; ROOT.add(hole);
   /* the frame: two jambs and a head, steel, proud of the wall */
   if (!o.bare) { const fm = mat('steel', { c: 0x8a8f94, r: 0.6, m: 0.3 }); for (const [dx, wy, hy, yy] of [[-(w / 2 + 0.05), 0.08, h + 0.08, h / 2 + 0.04], [w / 2 + 0.05, 0.08, h + 0.08, h / 2 + 0.04], [0, w + 0.18, 0.08, h + 0.06]]) {
     const g = new THREE.BoxGeometry(wy, hy, 0.06); metricUV(g, 1); g.translate(dx, y0 + yy, 0.03); g.rotateY(ry); g.translate(x, 0, z); add(g, fm, false) } }
@@ -126,18 +126,18 @@ function door(id, x, y0, z, ry, w = 1.0, h = 2.1, o = {}) {
   DOORS[id] = { piv, ry, x, z, a: sd * (o.swing || 1.75), open: 0, want: 0, t: 0 } }
 /* 0.8.2: an open container (x, z: the middle of its south end): real walls, roof and floor, end doors that swing right back, and a corrugated
    inside that falls away into the dark, which is where the men come from. Rounds go in through the doorway and stop at the walls */
-const DEEP = 1.8;
+const DEEP = 2.2;
 function openBox(id, x, z, ci) { const m = mat('cont_' + CC[ci % 6], { r: 0.7, m: 0.15 }), zc = z - 3.03, part = (w, h, d, lx, y, lz) => { const g = atlasBox(w, h, d, CF); g.translate(lx, y, lz); place(g, m, x, 0, zc, Math.PI / 2) };
   for (const s of [-1, 1]) part(6.06, 2.59, 0.07, 0, 1.295, s * 1.185); part(6.06, 0.07, 2.3, 0, 2.555, 0); part(0.07, 2.52, 2.3, 2.995, 1.26, 0); part(0.1, 0.12, 2.3, -2.98, 2.46, 0);
   const P = [], U = [], C = [], q = (a, b, c, d, ua, ub, n) => { for (const [p, u, v] of [[a, 0, 1], [b, ub, 1], [c, ub, 0], [a, 0, 1], [c, ub, 0], [d, 0, 0]]) { P.push(...p); U.push(ua + u, 0.5 + v * 0.5); const k = p[2] < -0.1 ? 0 : n; C.push(k, k, k) } };
   const w = 1.145, h = 2.51, l = DEEP + 0.02, u = l / 6.06;
-  q([-w, h, 0], [-w, h, -l], [-w, 0.05, -l], [-w, 0.05, 0], 0.02, u, 0.5); q([w, h, 0], [w, h, -l], [w, 0.05, -l], [w, 0.05, 0], 0.02, u, 0.36); q([-w, h, 0], [w, h, 0], [w, h, -l], [-w, h, -l], 0.02, 0.3, 0.16);
+  q([-w, h, 0], [-w, h, -l], [-w, 0.01, -l], [-w, 0.01, 0], 0.02, u, 0.95); q([w, h, 0], [w, h, -l], [w, 0.01, -l], [w, 0.01, 0], 0.02, u, 0.95); q([-w, h, 0], [w, h, 0], [w, h, -l], [-w, h, -l], 0.02, 0.3, 0.7);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-  const wall = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: m.map, vertexColors: true, side: THREE.DoubleSide })); wall.position.set(x, 0, z - 0.02);
-  const F = [], FU = [], FC = []; for (const [px, pz] of [[-w, 0], [w, 0], [w, -l], [-w, 0], [w, -l], [-w, -l]]) { F.push(px, 0.05, pz); FU.push(px / 1.6, pz / 1.6); const k = pz < -0.1 ? 0 : 0.55; FC.push(k, k, k) }
+  g.computeVertexNormals(); const wall = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: m.map, vertexColors: true, side: THREE.DoubleSide, roughness: 0.9, envMapIntensity: 0.5 })); wall.position.set(x, 0, z - 0.02);
+  const F = [], FU = [], FC = []; for (const [px, pz] of [[-w, 0], [w, 0], [w, -l], [-w, 0], [w, -l], [-w, -l]]) { F.push(px, 0.012, pz); FU.push(px / 1.6, pz / 1.6); const k = pz < -0.1 ? 0 : 1; FC.push(k, k, k) }
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(F, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(FU, 2)); fg.setAttribute('color', new THREE.Float32BufferAttribute(FC, 3));
-  const flr = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ map: mat('planks').map, vertexColors: true, side: THREE.DoubleSide })); flr.position.set(x, 0, z - 0.02);
-  for (const o of [wall, flr]) { o.userData.dyn = true; ROOT.add(o) }
+  fg.computeVertexNormals(); const flr = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: mat('planks').map, vertexColors: true, side: THREE.DoubleSide, roughness: 0.9, envMapIntensity: 0.6 })); flr.position.set(x, 0, z - 0.02);
+  for (const o of [wall, flr]) { o.userData.dyn = true; o.receiveShadow = true; ROOT.add(o) }
   addBox(x, z - DEEP - (6.06 - DEEP) / 2, 1.22, (6.06 - DEEP) / 2, 0, 2.6); for (const s of [-1, 1]) addBox(x + s * 1.185, z - DEEP / 2, 0.04, DEEP / 2, 0, 2.6);
   for (const [k, sd] of [['', -1], ['2', 1]]) { const u0 = sd < 0 ? 0 : 128; door(id + k, x + sd * 0.575, 0.06, z + 0.005, 0, 1.14, 2.45, { bare: true, deep: DEEP, right: sd > 0, swing: 2.5, mat: m, geo: atlasBox(1.13, 2.45, 0.06, { pz: [u0, 256, u0 + 128, 512], nz: [u0, 256, u0 + 128, 512], d: [300, 300, 340, 340] }) }) }
   Object.assign(DOORS[id], { x, mate: id + '2', deep: DEEP }); DOORS[id + '2'].mated = true }

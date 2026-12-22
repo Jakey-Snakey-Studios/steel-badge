@@ -39,22 +39,22 @@ export const LEVELS = [
         { t: 0.7, k: 'thug', from: [8.0, 13.6], via: [[6.2, 14.6]], to: [2.6, 17.2], run: true }] },
       { p: [1.0, 20.5] },
       { p: [0, 16], stop: { name: 'The Stacks', beats: [
-        { look: [0, 2], acts: [
+        { look: [0, 2], go: 1.0, acts: [
           { t: 0.3, k: 'thug', via: [[-4.4, 3.6]], to: [-4.6, 7.8], door: 'wh_fw', run: true },
           { t: 0.8, k: 'thug', from: [8.4, 6.5], via: [[6.2, 6.5]], to: [4.6, 7.4] },
           { t: 1.5, k: 'thug', to: [2.2, 5.9], pop: true },
           { t: 2.3, k: 'thug', from: [9.5, 4.8], to: [7.3, 4.8], y: 2.6, climb: true }] },
-        { look: [0, 2], acts: [
+        { look: [0, 2], go: 2.0, acts: [
           { t: 0.2, k: 'suit', to: [-2.8, 5.7], pop: true },
           { t: 0.7, k: 'thug', bomb: true, from: [5.4, -7.8], via: [[2.6, -7.6], [1.2, -3.0]], to: [0.4, 5.4], run: true },
           { t: 1.4, k: 'thug', from: [-8.4, 6.5], via: [[-6.2, 6.5]], to: [-5.0, 7.2] },
           { t: 2.4, k: 'thug', from: [8.4, 6.5], via: [[6.2, 6.5], [5.2, 8.0], [2.6, 8.3]], to: [2.0, 10.2], run: true }] },
-        { look: [0, 2], go: 1.5, acts: [
+        { look: [0, 2], go: 2.5, acts: [
           { t: 0.3, k: 'guard', from: [-5.4, -7.8], via: [[-2.6, -7.6], [-1.4, -3.0]], to: [-0.6, 6.4], run: true },
           { t: 0.8, k: 'suit', to: [-2.8, 5.7], pop: true },
-          { t: 1.4, k: 'thug', from: [8.4, 6.5], via: [[6.2, 6.5]], to: [5.0, 7.6] },
-          { t: 2.0, k: 'suit', from: [9.5, 4.4], to: [7.3, 4.4], y: 2.6, climb: true },
-          { t: 2.6, k: 'thug', from: [-8.4, 6.5], via: [[-6.2, 6.5]], to: [-4.6, 7.6] }] }] } },
+          { t: 1.4, k: 'thug', from: [8.4, 6.5], via: [[6.2, 6.5]], to: [4.1, 6.8] },
+          { t: 2.0, k: 'suit', from: [9.5, 3.0], to: [7.0, 3.0], y: 2.6, climb: true },
+          { t: 2.6, k: 'thug', from: [-8.4, 6.5], via: [[-6.2, 6.5]], to: [-4.2, 7.7] }] }] } },
       { p: [0, 8] },
       { p: [0, 2], stop: { name: 'Loading Bay', beats: [
         { look: [0, -8], acts: [
@@ -65,12 +65,12 @@ export const LEVELS = [
         { look: [0, -8], acts: [
           { t: 0.4, k: 'thug', to: [-4.3, -4.2], door: 'wh_fw' },
           { t: 0.8, k: 'thug', to: [4.4, -4.2], door: 'wh_fe' },
-          { t: 1.4, k: 'guard', from: [0.2, -8.0], to: [0.2, -5.2], rope: 8.0 },
+          { t: 1.4, k: 'guard', tpl: 'guard_swat', from: [0.2, -8.0], to: [0.2, -5.2], rope: 8.0 },
           { t: 2.6, k: 'thug', from: [-5.6, -7.9], via: [[-2.7, -7.7]], to: [-1.8, -3.6], run: true }] },
         { look: [0, -8], go: 1.0, acts: [
           { t: 0.2, k: 'thug', bomb: true, from: [-5.6, -8.4], via: [[-2.8, -8.2]], to: [-1.4, -8.0], run: true },
           { t: 0.8, k: 'suit', from: [5.6, -8.0], via: [[2.8, -7.8]], to: [2.4, -6.8], run: true },
-          { t: 1.8, k: 'guard', from: [0.6, -7.8], to: [0.6, -5.4], rope: 8.0 }] }] } },
+          { t: 1.8, k: 'guard', tpl: 'guard_swat', from: [0.6, -7.8], to: [0.6, -5.4], rope: 8.0 }] }] } },
       { p: [0, -5.4], look: [0, -14], amb: [
         { t: 0.1, k: 'thug', to: [5.4, -13.1], pop: true },
         { t: 0.6, k: 'thug', to: [-6.0, -15.1], pop: true }] },
@@ -78,17 +78,17 @@ export const LEVELS = [
         { look: [0, -27, 1.9], acts: [
           { t: 0.3, k: 'thug', to: [-5, -22.9], pop: true },
           { t: 0.8, k: 'thug', to: [4.5, -24.9], pop: true },
-          { t: 1.2, k: 'thug', from: [0.6, -21.6], to: [0.8, -20.6], rope: 8.0 },
+          { t: 1.2, k: 'guard', tpl: 'guard_swat', from: [0.6, -21.6], to: [0.8, -20.6], rope: 8.0 },
           { t: 1.9, k: 'thug', from: [-5.6, -35.4], via: [[-2.6, -35.2]], to: [-1.6, -25.8], run: true }] },
-        { look: [0, -27, 2.4], go: 3, acts: [
+        { look: [0, -27, 2.4], go: 4.5, acts: [
           { t: 0.3, k: 'suit', to: [-6, -31.4], y: 3.6, door: 'cw_bw' },
           { t: 0.8, k: 'suit', to: [6, -31.4], y: 3.6, door: 'cw_be' },
-          { t: 1.4, k: 'guard', from: [-0.8, -25.6], to: [-1.2, -24.0], rope: 8.0 },
+          { t: 1.4, k: 'guard', tpl: 'guard_swat', from: [-0.8, -25.6], to: [-1.2, -24.0], rope: 8.0 },
           { t: 2.4, k: 'thug', from: [5.6, -35.4], via: [[2.6, -35.2]], to: [2.0, -24.4], run: true }] },
-        { look: [0, -30, 2.4], go: 6, acts: [
+        { look: [0, -30, 2.4], go: 8, acts: [
           { t: 0.2, k: 'thug', bomb: true, to: [5.0, -31.2], y: 3.6, door: 'cw_be' },
-          { t: 0.6, k: 'thug', to: [-7.6, -31.3], y: 3.6, door: 'cw_w', run: true },
-          { t: 1.0, k: 'guard', from: [1.3, -27.4], to: [1.4, -26.6], rope: 8.0 },
+          { t: 0.6, k: 'thug', to: [-6.2, -31.3], y: 3.6, door: 'cw_w', run: true },
+          { t: 1.0, k: 'guard', tpl: 'guard_swat', from: [1.3, -27.4], to: [1.4, -26.6], rope: 8.0 },
           { t: 1.8, k: 'suit', from: [-5.6, -35.4], via: [[-2.6, -35.2]], to: [-1.8, -28.4], run: true },
           { t: 2.6, k: 'suit', from: [5.6, -35.4], via: [[2.6, -35.2]], to: [3.0, -28.4], run: true }] }] } },
       { p: [0, -33], look: [0, -44], amb: [
@@ -96,21 +96,21 @@ export const LEVELS = [
         { t: 0.6, k: 'thug', from: [7.4, -36.6], to: [2.4, -40.0], run: true }] },
       /* 0.8.2: the pier: he pushes up to the men, and they come out of the container, over the pier's edge from a boat, or from behind the crates */
       { p: [0, -42], stop: { name: 'The Pier', beats: [
-        { look: [-9, -54, 2.2], acts: [
+        { look: [-9, -54, 2.0], go: 2.5, acts: [
           { t: 0.3, k: 'thug', to: [-9.2, -48.6], y: 3.05, pop: true },
           { t: 0.9, k: 'thug', to: [-8.9, -51.4], y: 3.05, pop: true },
           { t: 1.5, k: 'thug', from: [-6.5, -49.8], to: [-3.9, -48.6], climb: true },
-          { t: 2.3, k: 'suit', to: [-9.0, -53.6], y: 3.05, pop: true }] },
-        { look: [0.6, -56], go: 2.5, acts: [
+          { t: 2.3, k: 'suit', from: [-6.5, -50.8], via: [[-4.8, -50.6]], to: [-2.2, -49.9], climb: true }] },
+        { look: [0.6, -56], go: 3.0, acts: [
           { t: 0.3, k: 'thug', to: [3.6, -50.0], door: 'pc' },
           { t: 0.8, k: 'thug', to: [2.2, -52.5], pop: true },
           { t: 1.3, k: 'thug', to: [-3.4, -52.9], pop: true },
           { t: 2.2, k: 'guard', via: [[3.4, -50.3]], to: [1.0, -49.9], door: 'pc', run: true }] },
-        { look: [-0.4, -56, 1.7], go: 3.5, acts: [
-          { t: 0.2, k: 'thug', bomb: true, to: [-9.0, -58.8], y: 3.05, pop: true },
-          { t: 0.6, k: 'suit', to: [3.4, -50.6], door: 'pc' },
-          { t: 1.2, k: 'guard', from: [-6.5, -53.6], via: [[-4.6, -53.6], [-2.2, -53.4]], to: [-1.4, -51.2], climb: true, run: true },
-          { t: 2.0, k: 'thug', from: [4.8, -59.9], via: [[2.4, -59.6]], to: [0.6, -51.8], run: true }] }] } },
+        { look: [0.4, -56], go: 4.0, acts: [
+          { t: 0.2, k: 'thug', bomb: true, to: [-3.4, -52.9], pop: true },
+          { t: 0.6, k: 'suit', to: [3.2, -50.9], door: 'pc' },
+          { t: 1.6, k: 'guard', via: [[3.6, -50.6]], to: [0.9, -50.2], door: 'pc', run: true },
+          { t: 2.4, k: 'thug', from: [-6.5, -52.6], via: [[-4.8, -51.2]], to: [-1.6, -50.8], climb: true, run: true }] }] } },
       { p: [0, -50] },
       { p: [0, -60], stop: { name: 'The Enforcer', beats: [
         { look: [0, -70], boss: true, acts: [
@@ -119,8 +119,8 @@ export const LEVELS = [
           { t: 9.0, k: 'thug', to: [-3.8, -66.5], pop: true },
           { t: 13.0, k: 'suit', from: [6.5, -65.3], to: [3.0, -65.2], climb: true }],
           rage: [
-          { t: 0.6, k: 'thug', bomb: true, to: [1.0, -68.4], door: 'bc', run: true },
-          { t: 1.7, k: 'guard', to: [-0.6, -65.4], door: 'bc', run: true },
-          { t: 5.0, k: 'suit', from: [6.5, -65.3], to: [3.0, -65.2], climb: true }] }] } }
+          { t: 0.6, k: 'thug', bomb: true, from: [6.5, -65.3], to: [3.0, -65.0], climb: true },
+          { t: 1.7, k: 'guard', from: [-6.5, -64.0], to: [-3.0, -64.0], climb: true },
+          { t: 6.0, k: 'suit', to: [3.5, -67.8], pop: true }] }] } }
     ] }
 ];
