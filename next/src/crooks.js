@@ -7,7 +7,7 @@ import { THREE, S, cam, rnd, clamp, opt, hitStop, shake, CLOCK } from './core.js
 import { template, rig, play, TPL, strideTs, clipLen, HITLIGHT } from './cast.js';
 import { snd, impact } from './audio.js';
 import { W } from './world.js';
-import { sparks, FX, muzzleLight, burst, impactHit } from './fx.js';
+import { sparks, FX, muzzleLight, burst, impactHit, armourHit } from './fx.js';
 
 const V3 = THREE.Vector3;
 /* who is who: model variants, hits to drop, lock-on time (s; 0.3.0: all inside the genre's measured 1.2-1.7 s), score. armour halves torso damage. tint: clothing colour variants */
@@ -224,11 +224,15 @@ function jolt(e, dir, side, z, power, p) { const f = e.fall; if (!f) return;
   if (e.y < 0.5) { f.vx += dir.x * 0.9 * power; f.vz += dir.z * 0.9 * power }   /* a shove along the ground only: no upward launch (0.3.0) */
   const zb = e.c.zbone; kick(e, zb[z] || zb.chest, side, 18); kick(e, zb.chest, side, 10); kick(e, zb.head, side, 13); kick(e, zb.hips, UP, rnd(-6, 6));
   f.rest = 0; f.vt = 0; e.c.root.visible = true; e.juggle++; hitStop(0.02); HOOK.onJuggle && HOOK.onJuggle(e, e.juggle, p) }
+let hlFade = 9;
 export function hitCrook(h, d, dmg = 1, power = 1) {
   const e = h.e, z = h.zone, boss = !!e.D.boss, dir = new V3(d.x, 0, d.z).normalize(), side = _ax.crossVectors(UP, dir).normalize().clone();
   const p = h.p, zb = e.c.zbone;
   /* 0.7.0 (Jacob, 21 Dec 2026): no more white body flash. Every hit, juggles included, throws an arcade hit star at the point it strikes, and lights the body round it */
-  impactHit(p.x, p.y, p.z, cam.position.distanceTo(p), z === 'head', dir.x, dir.z); HITLIGHT.value.set(p.x, p.y, p.z, 1);
+  const far = cam.position.distanceTo(p); let glow = 1; hlFade = 9;
+  if (e.D.armour) { glow = 0.85 + 0.55 * armourHit(e, p.x, p.y, p.z, far, z === 'head'); hlFade = 6 }   /* 0.8.8: SWAT and the boss: needles and a glow that build up under fire */
+  else impactHit(p.x, p.y, p.z, far, z === 'head', dir.x, dir.z);
+  HITLIGHT.value.set(p.x, p.y, p.z, glow);
   // the strike at the hit point
   if (z === 'fist') { sparks(p.x, p.y, p.z, 8, [1, 0.85, 0.45], 7); snd('rico' + (1 + ((Math.random() * 3) | 0)), { vol: 0.5, x: p.x, z: p.z }); impact('metal', p.x, p.z) }
   else impact('flesh', p.x, p.z);
@@ -331,7 +335,7 @@ const _cp = new V3(), _fq = new THREE.Quaternion();
 /* the firebomber's throw: where the clip starts, its speed, when the bottle leaves his hand and when he is done (seconds) */
 const THROW = { t0: 0.9, ts: 1, go: 0.62, end: 1.35 };
 export function stepCrooks(dt, view) {
-  HITLIGHT.value.w = Math.max(0, HITLIGHT.value.w - dt * 9);   /* gone in about 110 ms */
+  HITLIGHT.value.w = Math.max(0, HITLIGHT.value.w - dt * hlFade);   /* gone in about 110 ms */
   let aiming = 0; for (const e of CR) if (e.state === 'aim') aiming++;
   for (let i = CR.length - 1; i >= 0; i--) { const e = CR[i], c = e.c, a = e.a; e.t += dt;
     const camX = cam.position.x, camZ = cam.position.z, toCam = Math.atan2(camX - e.x, camZ - e.z);

@@ -161,6 +161,7 @@ export function initFX() {
   FX.glow = new Sheet(glowTex, 1, 1, true, 200);
   FX.burst = new Sheet(burstTex(), 1, 1, true, 24); FX.burst.mesh.material.depthTest = false; FX.burst.mesh.renderOrder = 8;   /* 0.3.0: the hit starburst, drawn over the body it strikes */
   FX.impact = new Sheet(impactTex(), 2, 2, false, 32); FX.impact.mesh.material.depthTest = false; FX.impact.mesh.renderOrder = 8;   /* the arcade hit star (four variants) */
+  FX.arm = new Sheet(armTex(), 2, 2, false, 6); FX.arm.mesh.material.depthTest = false; FX.arm.mesh.renderOrder = 8; FX.needles = new Needles(3, TOUCH ? 8 : 12);   /* 0.8.8: rounds on armour */
   FX.lines = new Lines(TOUCH ? 160 : 260);
   FX.lasers = new Lines(24);
   FX.scorch = new Decals(fxTex('assets/fx2/scorch_01.webp'), 40, 0x0b0a09, 0.92);
@@ -171,13 +172,14 @@ export function initFX() {
   FX.blobs = new Blobs(TOUCH ? 280 : 420);  // 0.29.0: room for the horde (was 64)
 }
 export function stepFX(dt) {
-  for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'burst', 'impact']) FX[k].step(dt);
+  FX.needles.step(dt);
+  for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'burst', 'impact', 'arm']) FX[k].step(dt);
   FX.lines.step(dt); FX.lasers.step(dt); FX.chunks.step(dt); stepWaves(dt);
   for (const l of LIGHTS) { const u = l.userData; if (l.intensity > 0) { u.t += dt; const k = Math.max(0, 1 - u.t / u.d); l.intensity = u.i0 * k * k; if (k <= 0) l.intensity = 0 } }
   { const u = MZ.userData; u.hot -= dt; u.lvl = u.hot > 0 ? Math.min(1, u.lvl + dt * 40) : Math.max(0, u.lvl - dt / 0.08); MZ.intensity = u.lvl * MZ_CAP * (0.88 + Math.random() * 0.12) }
 }
 export const beginFX = () => FX.rings.clear();
-export function clearFX() { for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'burst', 'impact', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'ichor']) FX[k].clear() }
+export function clearFX() { for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'burst', 'impact', 'arm', 'needles', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'ichor']) FX[k].clear() }
 
 /* 0.3.0: a small bright starburst of 8 spikes (pale cyan-white), drawn once into a canvas */
 function burstTex() { const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), h = N / 2;
@@ -208,6 +210,49 @@ export function impactHit(x, y, z, dist, head = false, dx = 0, dz = 0) {
   const fleck = (n, col, sp, life, w, len, up) => { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), u = rnd(0.5, 1) * sp; FX.lines.add({ p: [x - dx * 0.2, y, z - dz * 0.2], v: [Math.cos(a) * u - dx * u * 0.4, rnd(-1, up) * sp * 0.8, Math.sin(a) * u - dz * u * 0.4], len: len * rnd(0.6, 1), grav: 14, life: rnd(0.6, 1) * life, w, c: col }) } };
   fleck(head ? 12 : 8, [1, 0.1, 0.06], 4.6, 0.32, 0.03, 0.1, 1.2); fleck(head ? 11 : 9, [1, 0.95, 0.78], 8.5, 0.2, 0.024, 0.62, 0.7);
 }
+
+/* 0.8.8: rounds on armour (SWAT and the boss), measured frame by frame from Crisis Zone (PS2): a soft white ball in an orange glow, and long tapered
+   white needles that start at full length, stay fixed to the hit and are redrawn about 50 times a second, so they crackle. Each round adds heat: the ball
+   and the needles grow while the rounds keep coming, then thin out in about 170 ms. */
+function armTex() { const N = 256, c = document.createElement('canvas'); c.width = c.height = N * 2; const g = c.getContext('2d');
+  let sd = 29; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const blob = (x, y, r, st) => { const q = g.createRadialGradient(x, y, 0, x, y, r); for (const [k, col] of st) q.addColorStop(k, col); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2) };
+  for (let v = 0; v < 4; v++) { const x = (v % 2) * N + N / 2, y = ((v / 2) | 0) * N + N / 2, h = N / 2 - 3, ring = (n, d, r, st) => { for (let i = 0; i < n; i++) { const a = R() * 6.28, u = h * d * (0.6 + R() * 0.4); blob(x + Math.cos(a) * u, y + Math.sin(a) * u, h * r, st) } };
+    blob(x, y, h, [[0, 'rgba(255,170,70,0.7)'], [0.5, 'rgba(255,150,54,0.38)'], [1, 'rgba(255,130,40,0)']]);
+    ring(9, 0.46, 0.42, [[0, 'rgba(255,190,90,0.6)'], [1, 'rgba(255,160,60,0)']]);
+    ring(8, 0.34, 0.42, [[0, 'rgba(255,232,150,0.95)'], [0.5, 'rgba(255,222,130,0.6)'], [1, 'rgba(255,200,90,0)']]);
+    ring(7, 0.24, 0.4, [[0, '#ffffff'], [0.55, 'rgba(255,253,236,0.95)'], [1, 'rgba(255,240,180,0)']]);
+    blob(x, y, h * 0.52, [[0, '#ffffff'], [0.6, '#ffffff'], [1, 'rgba(255,250,220,0)']]) }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace;   /* the shader writes straight to the screen: decoded, the orange went red */
+  return t }
+class Needles {
+  constructor(slots, per) { const n = slots * per * 3, g = new THREE.BufferGeometry(), A = k => new THREE.BufferAttribute(new Float32Array(n * k), k).setUsage(THREE.DynamicDrawUsage);
+    this.p = A(3); this.q = A(3); g.setAttribute('position', this.p); g.setAttribute('q', this.q); g.setDrawRange(0, 0); this.g = g; this.per = per;
+    this.H = Array.from({ length: slots }, () => ({ key: null, t: 9, heat: 0, tick: 0, N: [] }));
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
+      vertexShader: 'attribute vec3 q;varying vec3 vQ;void main(){vQ=q;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.0);}',
+      fragmentShader: 'varying vec3 vQ;void main(){float e=1.0-abs(vQ.x)/max(1.0-vQ.y,0.001);float a=smoothstep(0.0,0.35,e)*(1.0-0.45*vQ.y)*vQ.z;gl_FragColor=vec4(mix(vec3(1.0,0.78,0.36),vec3(1.0),smoothstep(0.05,0.5,e)),a);}' }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; this.mesh.layers.set(1); S.add(this.mesh) }
+  hit(key, x, y, z, s, head) { let h = this.H.find(o => o.key === key && o.t < 1.2); if (!h) { h = this.H.reduce((a, b) => a.t > b.t ? a : b); this.drop(h); h.key = key; h.heat = 0; h.N.length = 0 }
+    h.heat = Math.min(1, h.heat + 0.24); h.x = x; h.y = y; h.z = z; h.s = s * (head ? 1.1 : 1); h.t = 0; h.tick = 0; h.fresh = true; return h.heat }
+  drop(h) { if (h.b) { h.b.life = 0; h.b = null } }
+  needle(h) { return { a: rnd(0, 6.2832), L: rnd(0.45, 1) ** 1.3, w: rnd(0.035, 0.085), n: 2 + ((Math.random() * 3) | 0) } }
+  step(dt) { let n = 0; const e = cam.matrixWorld.elements, P = this.p.array, Q = this.q.array, LIFE = 0.17;
+    const put = (x, y, z, a, b, c) => { P[n * 3] = x; P[n * 3 + 1] = y; P[n * 3 + 2] = z; Q[n * 3] = a; Q[n * 3 + 1] = b; Q[n * 3 + 2] = c; n++ };
+    for (const h of this.H) { if (h.t > 2) continue; if (h.fresh) h.fresh = false; else h.t += dt; h.heat *= Math.exp(-dt / 0.55); const k = h.t / LIFE; if (k >= 1) { this.drop(h); h.N.length = 0; continue }
+      const f = k < 0.3 ? 1 : 1 - (k - 0.3) / 0.7, size = h.s * (0.62 + 0.75 * h.heat);   /* one round: about a third of his height with the glow; rapid fire: twice that */
+      h.tick -= dt; const redraw = h.tick <= 0; if (redraw) h.tick = 0.02;
+      if (redraw) { const want = Math.round((5 + 6 * h.heat) * (0.35 + 0.65 * f)); h.N = h.N.filter(o => --o.n > 0); while (h.N.length > want) h.N.pop(); while (h.N.length < Math.min(want, this.per)) h.N.push(this.needle(h)) }
+      if (!h.b || h.b.t >= h.b.life) h.b = FX.arm.add({ x: h.x, y: h.y, z: h.z, life: 99, s0: 1, f0: 0, f1: 0 });
+      const b = h.b; b.t = 0; b.x = h.x; b.y = h.y; b.z = h.z; b.s0 = b.s1 = size * (0.55 + 0.45 * f); b.a0 = b.a1 = Math.min(1, f * 1.5); if (redraw) { b.r = rnd(0, 6.28); b.f0 = b.f1 = (Math.random() * 4) | 0 }
+      for (const o of h.N) { const c = Math.cos(o.a), s = Math.sin(o.a), r0 = size * 0.12, L = r0 + h.s * o.L * (1.05 + 0.5 * h.heat), w = o.w * h.s * (0.8 + 0.5 * h.heat) * (0.3 + 0.7 * f) * 0.5;
+        const dx = e[0] * c + e[4] * s, dy = e[1] * c + e[5] * s, dz = e[2] * c + e[6] * s, ox = e[4] * c - e[0] * s, oy = e[5] * c - e[1] * s, oz = e[6] * c - e[2] * s;
+        put(h.x + dx * r0 - ox * w, h.y + dy * r0 - oy * w, h.z + dz * r0 - oz * w, -1, 0, 1); put(h.x + dx * r0 + ox * w, h.y + dy * r0 + oy * w, h.z + dz * r0 + oz * w, 1, 0, 1); put(h.x + dx * L, h.y + dy * L, h.z + dz * L, 0, 1, 1) } }
+    this.g.setDrawRange(0, n); if (n) this.p.needsUpdate = this.q.needsUpdate = true }
+  clear() { for (const h of this.H) { h.b = null; h.key = null; h.t = 9; h.heat = 0; h.N.length = 0 } this.g.setDrawRange(0, 0) }
+}
+/* returns the heat (0 to 1), for the light on his body */
+export function armourHit(key, x, y, z, dist, head = false) { return FX.needles.hit(key, x, y, z, Math.min(1.6, Math.max(1, dist * 0.15)), head) }
 
 // ---------- recipes ----------
 const WHITE = [1, 1, 1];

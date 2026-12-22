@@ -1,5 +1,9 @@
 # Steel Badge Changelog
 
+## 0.8.8 (Dec 22, 2026)
+Jacob asked for the Crisis Zone hit on the armoured men.
+- SWAT and the boss: a burst from the PS2 version of Crisis Zone was read frame by frame. A soft white ball in an orange glow, with long tapered needles redrawn about 50 times a second. Quick follow-up rounds make it grow; it thins out about 170 ms after the last one. Everyone else keeps the hit star.
+
 ## 0.8.7 (Dec 22, 2026)
 Jacob: "bullet impacts need to be larger, can you screen grab some arcade shooter hits and compare?" and, on the boss's container: "clipping the container into the ground?"
 - Hits: stills of Time Crisis II, Time Crisis 3 and Crisis Zone were scaled to the same man height. Their flash is up to 48% of the man, ours was about 20%. It is now about half, melts from white through yellow to uneven orange points, and throws long white-hot sparks (Crisis Zone). The light on the body is warmer and reaches further.
