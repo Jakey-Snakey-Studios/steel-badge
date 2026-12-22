@@ -1,5 +1,10 @@
 # Steel Badge Changelog
 
+## 0.8.4 (Dec 22, 2026)
+Jacob on the rope men: "looks weird, is there an animation or pose online for this?"
+- Mixamo's "Climbing A Rope" (With Hands And Feet), moved onto the SWAT skeleton by tools/cast/build.py and cut out by tools/cast/rope.py into assets/cast/mx/rope.json. It loads as an extra clip, so the cast files are unchanged.
+- He hangs back with his boots on the line and his hands locked to the rope, gun away until he lands, then eases into his stance. The posed-in-code grip is gone.
+
 ## 0.8.3 (Dec 22, 2026)
 Jacob's notes on Review 2: the rope pose, only the SWAT man should rappel, men too far on the pier, the boss stutters and floats, and two clips.
 - Boss: hits no longer shove him back or freeze the picture while he walks out.

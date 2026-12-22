@@ -42,7 +42,7 @@ let HOOK = {}; export const crookHooks = h => HOOK = h;
 const GUNM = {};
 
 export async function loadCrooks() {
-  await Promise.all(FILES.map(k => template(k, 'assets/cast/mx/' + k + '.glb', 1.8, { rim: [0.1, 0.1, 0.12], prepare: PIXEL })));
+  await Promise.all(FILES.map(k => template(k, 'assets/cast/mx/' + k + '.glb', 1.8, { rim: [0.1, 0.1, 0.12], prepare: PIXEL, extra: k === 'guard_swat' ? 'assets/cast/mx/rope.json' : null })));
   const [p, r] = await Promise.all([opt('assets/people/pistol_1.glb'), opt('assets/people/revolver_1.glb')]);
   GUNM.pistol = p && p.scene; GUNM.revolver = r && r.scene;
   for (const g of Object.values(GUNM)) if (g) g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.material.flatShading = true; m.material.transparent = false; m.material.opacity = 1; m.material.alphaTest = 0; m.material.needsUpdate = true } });
@@ -120,8 +120,8 @@ export function spawnCrook(a) {
   if (dr) { e.dr = dr; e.shade = 0; e.dk = [Math.sin(dr.ry), Math.cos(dr.ry), dr.deep ? dr.deep * 0.95 : 0.5, dr.deep || 0] }
   /* a door act: the door swings open first, he steps through 0.35 s later (hidden in the dark doorway until then) */
   if (a.door) { e.state = 'wait'; c.root.visible = false }
-  if (a.rope) { c.root.visible = false; e.face = Math.atan2(cam.position.x - e.x, cam.position.z - e.z) + 0.45; dropRope(e, a.rope) }
-  play(c, a.pop || a.climb || a.rope ? idleOf(e) : walkOf(e), { fade: 0 });
+  if (a.rope) { c.root.visible = false; e.face = Math.atan2(cam.position.x - e.x, cam.position.z - e.z) + 0.45; dropRope(e, a.rope); e.rk = 1; if (e.gun) e.gun.visible = false }
+  play(c, a.rope && c.acts.rope ? 'rope' : a.pop || a.climb || a.rope ? idleOf(e) : walkOf(e), { fade: 0, ts: a.rope && c.acts.rope ? 0 : 1 });
   CR.push(e); return e;
 }
 const idleOf = e => e.D.civ ? 'idle_civ' : 'idle', walkOf = e => e.D.civ ? 'walk_civ' : 'walk', runOf = e => e.D.civ ? 'run_civ' : 'run';
@@ -153,11 +153,13 @@ function clearBody(e, dt) { let px = 0, pz = 0; for (const n of LIMBS) { const b
 const solidAt = (x, z, y) => W.boxes.some(b => { if (!b.on || b.h < y + 0.4) return false; const dx = x - b.cx, dz = z - b.cz; return Math.abs(dx * b.c - dz * b.s) < b.hx + 0.2 && Math.abs(dx * b.s + dz * b.c) < b.hz + 0.2 });
 function stepRopes(dt) { for (let i = ROPES.length - 1; i >= 0; i--) { const r = ROPES[i]; r.t += dt; if (r.e.state !== 'rope') r.up += dt; const k = clamp(r.t / 0.3, 0.02, 1), u = clamp((r.up - 1.0) / 0.7, 0, 1); r.m.scale.y = r.L * k * (1 - u * u);
   r.m.rotation.z = Math.sin(r.t * 5) * 0.012 * (1 + r.up * 2); if (u >= 1) { S.remove(r.m); ROPES.splice(i, 1) } } }
-/* on the rope: hands one above the other over his head, knees up and boots clamped on the line; going over an edge: both hands on its lip */
-const _ht = new V3(), _hp = new V3();
-function gripRope(e) { const bn = e.c.bn, f = e.face, fx = Math.sin(f), fz = Math.cos(f), s = (e.D.h || 1.8) / 1.8, x = e.x + fx * ROPEF, z = e.z + fz * ROPEF, y = e.y + e.lift; e.c.root.updateMatrixWorld(true);
-  ik2(bn.RightArm, bn.RightForeArm, bn.RightHand, _ht.set(x, y + 1.93 * s, z), _hp.set(-fz, -0.7, fx), 1); ik2(bn.LeftArm, bn.LeftForeArm, bn.LeftHand, _ht.set(x, y + 1.42 * s, z), _hp.set(fz, -0.8, -fx), 1);
-  ik2(bn.LeftUpLeg, bn.LeftLeg, bn.LeftFoot, _ht.set(x + fz * 0.06, y + 0.24 * s, z - fx * 0.06), _hp.set(fx * 0.7 + fz, 0.1, fz * 0.7 - fx), 1); ik2(bn.RightUpLeg, bn.RightLeg, bn.RightFoot, _ht.set(x - fz * 0.05, y + 0.16 * s, z + fx * 0.05), _hp.set(fx * 0.7 - fz, 0.1, fz * 0.7 + fx), 1) }
+/* 0.8.4: on the rope: Mixamo's "Climbing A Rope" (its hanging part, breathing slowly). He leans back so his boots meet the line his hands are on,
+   and the whole man is moved so that line is the rope; it eases off over a quarter second once he lands, is hit or lets go. rk: how much of it is on */
+const _ht = new V3(), _hp = new V3(), RLEAN = 0.2, RDROP = 0.72;
+function onRope(e, dt) { const c = e.c, bn = c.bn, on = e.state === 'rope', s = (e.D.h || 1.8) / 1.8; if (!on) { e.rk = Math.max(0, e.rk - dt * 4); if (e.gun && !e.gun.visible) e.gun.visible = true }
+  const w = e.rk * e.rk * (3 - 2 * e.rk); c.root.rotation.order = 'YXZ'; c.root.rotation.x = RLEAN * w; c.root.position.y -= RDROP * s * w;
+  if (on && bn.RightHand && bn.LeftHand) { c.root.updateMatrixWorld(true); bn.RightHand.getWorldPosition(_ht); bn.LeftHand.getWorldPosition(_hp); _ht.add(_hp).multiplyScalar(0.5); e.rx = e.x + Math.sin(e.face) * ROPEF - _ht.x; e.rz = e.z + Math.cos(e.face) * ROPEF - _ht.z }
+  c.root.position.x += (e.rx || 0) * w; c.root.position.z += (e.rz || 0) * w }
 function gripEdge(e, w) { const bn = e.c.bn, f = e.face, fx = Math.sin(f), fz = Math.cos(f); if (w < 0.02) return; e.c.root.updateMatrixWorld(true);
   for (const [A, B, C, k] of [[bn.RightArm, bn.RightForeArm, bn.RightHand, -0.24], [bn.LeftArm, bn.LeftForeArm, bn.LeftHand, 0.24]]) ik2(A, B, C, _ht.set(e.x + fx * 0.38 + fz * k, e.y + 0.08, e.z + fz * 0.38 - fx * k), _hp.set(fz * k * 4, 0.3, -fx * k * 4), w) }
 
@@ -314,7 +316,7 @@ export function stepCrooks(dt, view) {
     else if (e.state === 'enter') { while (e.pi < e.path.length - 1 && Math.hypot(e.path[e.pi][0] - e.x, e.path[e.pi][1] - e.z) < 0.3) e.pi++;
       const to = e.path[e.pi], dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz), sp = a.run ? 4.2 : 2.2;
       if (L < 0.08) { e.x = to[0]; e.z = to[1]; e.arrived = true; if (e.D.civ) { e.state = a.away ? 'flee' : 'cower'; e.t = 0; if (!a.away) play(c, 'cower', { fade: 0.25 }) } else { e.state = 'ready'; e.t = 0; play(c, idleOf(e), { fade: 0.25 }) } }
-      else { const s = Math.min(L, sp * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); const n = a.run ? runOf(e) : walkOf(e); play(c, n, { ts: strideTs(c, n, sp) }) } }
+      else { const s = Math.min(L, sp * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); const n = a.run ? runOf(e) : walkOf(e); play(c, n, { ts: strideTs(c, n, sp), fade: e.rk > 0 ? 0.25 : 0.15 }) } }
     else if (e.state === 'ready') { e.face = turn(e.face, toCam, dt * 9);
       /* fair play: a crook only takes aim when the camera can see him (view.seen); hidden too long, he slips away (game.js) */
       /* 0.4.1 (from Dead Man's Hand): the sight check runs 5 times a second per man, not every frame */
@@ -355,7 +357,9 @@ export function stepCrooks(dt, view) {
     e.flashU.value = e.flashF > 0 ? 0.88 : e.shade < 1 ? e.shade - 1 : 0; if (e.armM) for (const m of e.armM) m.emissive.setScalar(e.flashU.value); if (e.flashF > 0) e.flashF--;
     c.root.position.set(e.x, e.y + e.lift - (e.knee ? 0.22 : 0), e.z);
     c.root.rotation.set(0, e.face, 0);
+    if (e.state === 'rope' && c.acts.rope) c.acts.rope.time = 0.13 + 0.11 * Math.sin(e.t * 3.2);
     if (c.mx) c.mx.update(dt);
+    if (e.rk > 0) onRope(e, dt);
     /* up on a container or the deck: the death clip's travel is shortened so the body stays on its perch */
     if (e.fall && e.y > 0.5 && c.hips && c.hips0) { c.hips.position.x = c.hips0.x + (c.hips.position.x - c.hips0.x) * 0.35; c.hips.position.z = c.hips0.z + (c.hips.position.z - c.hips0.z) * 0.35 }
     // the gun: low ready (muzzle at the ground ahead), raised onto the camera while the ring closes, held through the shot, lowered after
@@ -370,7 +374,7 @@ export function stepCrooks(dt, view) {
       const wm = e.state === 'stagger' ? 0.25 : e.state === 'enter' || e.state === 'leave' ? 0.6 : 1;
       _tg.set(e.x + Math.sin(e.face) * 1.6 * s, e.y + 0.15, e.z + Math.cos(e.face) * 1.6 * s);
       aimArm(e, _tg, wm * (1 - k)); if (k > 0.01) hold(e, k * wm) }
-    if (e.state === 'rope') gripRope(e); else if (e.state === 'climb') gripEdge(e, clamp(-e.lift / 0.7, 0, 1));
+    if (e.state === 'climb') gripEdge(e, clamp(-e.lift / 0.7, 0, 1));
     // the springs on the struck bones (after the clip has posed them)
     for (let j = e.kicks.length - 1; j >= 0; j--) { const k = e.kicks[j]; k.v += (-190 * k.a - 15 * k.v) * dt; k.a += k.v * dt;
       if (Math.abs(k.a) < 0.002 && Math.abs(k.v) < 0.05) { e.kicks.splice(j, 1); continue } k.b.quaternion.multiply(_fq.setFromAxisAngle(k.ax, clamp(k.a, -1.1, 1.1))) }
