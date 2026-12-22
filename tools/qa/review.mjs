@@ -14,6 +14,7 @@ try { const pg = await br.newPage({ viewport: { width: W, height: H } }); pg.on(
   await pg.evaluate(n => { __da.manual(true); if (n) __da.toStop(n) }, +(process.argv[5] || 0)); await cdp.send('Animation.enable'); await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.2 });   /* the HUD's own animations run on real time: slowed to about match */
   const bursts = []; let t = 0, T = Date.now();
   const SP = process.env.SPOTS ? process.env.SPOTS.split(',').map(q => q.split(':').map(Number)) : null, TOT = SP ? SP.length : N;
+  if (SP) await pg.addStyleTag({ content: '#msg{display:none!important}' });   /* the stop's title runs on real time and would hang over every slow-captured burst */
   while (bursts.length < TOT) {
     if (SP) await pg.evaluate(([st, bt, sk]) => { const D = __da, G = D.G; D.toStop(st); D.P.lives = D.P.max; if (bt) { const n = G.stopNode, b = n.stop.beats[bt]; G.beat = bt; G.beatT = 0; G.acts = b.acts.slice().sort((x, y) => x.t - y.t); G.evs = (b.ev || []).slice(); G.goal = n.s + (b.go || 0); G.s = n.s + (n.stop.beats[bt - 1].go || 0); D.VIEW.lx = b.look[0]; D.VIEW.lz = b.look[1] } document.querySelectorAll('.banner,#ban').forEach(e => e.classList.remove('on')); for (let i = 0; i < Math.round((sk ?? 0.5) * 60); i++) D.tick(1 / 60, i % 10 === 0) }, SP[bursts.length]);
     const fr = [], t0 = Math.round(t * 1000); let s;

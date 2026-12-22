@@ -140,11 +140,11 @@ function openBox(id, x, z, ci) { const m = mat('cont_' + CC[ci % 6], { r: 0.7, m
   for (const o of [wall, flr]) { o.userData.dyn = true; ROOT.add(o) }
   addBox(x, z - DEEP - (6.06 - DEEP) / 2, 1.22, (6.06 - DEEP) / 2, 0, 2.6); for (const s of [-1, 1]) addBox(x + s * 1.185, z - DEEP / 2, 0.04, DEEP / 2, 0, 2.6);
   for (const [k, sd] of [['', -1], ['2', 1]]) { const u0 = sd < 0 ? 0 : 128; door(id + k, x + sd * 0.575, 0.06, z + 0.005, 0, 1.14, 2.45, { bare: true, deep: DEEP, right: sd > 0, swing: 2.5, mat: m, geo: atlasBox(1.13, 2.45, 0.06, { pz: [u0, 256, u0 + 128, 512], nz: [u0, 256, u0 + 128, 512], d: [300, 300, 340, 340] }) }) }
-  Object.assign(DOORS[id], { x, mate: id + '2', deep: DEEP }) }
+  Object.assign(DOORS[id], { x, mate: id + '2', deep: DEEP }); DOORS[id + '2'].mated = true }
 export function openDoor(id) { const d = DOORS[id]; if (d) { d.want = 1; d.t = 0; if (d.mate) openDoor(d.mate) } return d }
 export function resetDoors() { for (const d of Object.values(DOORS)) { d.open = d.want = 0; d.piv.rotation.y = d.ry } }
 /* doors swing out fast (about 0.3 s, eased), stand open 3 s, then swing shut */
-export function stepDoors(dt) { for (const d of Object.values(DOORS)) { if (d.want) { d.t += dt; if (d.t > 3.3) d.want = 0 }
+export function stepDoors(dt) { for (const d of Object.values(DOORS)) { if (d.want) { d.t += dt; if (d.t > (d.deep || d.mated ? 5.5 : 3.3)) d.want = 0 }
   const k = d.want ? 1 - Math.exp(-dt * 9) : 1 - Math.exp(-dt * 3); const o = d.open + ((d.want ? 1 : 0) - d.open) * k; if (Math.abs(o - d.open) < 1e-5) continue; d.open = o; d.piv.rotation.y = d.ry - o * d.a } }
 let SEED = 7; const rnd = () => { SEED = (SEED * 16807) % 2147483647; return (SEED - 1) / 2147483646 };
 /* a crate of side s (cover). 0.8.0: a built crate, not a box: the boards sit back behind a proud frame and a diagonal brace, cut exactly where the

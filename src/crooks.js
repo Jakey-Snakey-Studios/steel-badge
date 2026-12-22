@@ -204,7 +204,7 @@ export function hitCrook(h, d, dmg = 1, power = 1) {
   hitStop(boss ? 0.02 : 0.035); shake(boss ? 0.04 : 0.06);
   if (e.hp <= 0) { e.alive = false; die(e, dir, side, z); HOOK.onKill && HOOK.onKill(e, z, p); return }
   // a hit always breaks the aim (the genre's rule): the ring resets and he staggers through a directional reaction
-  if (!boss || Math.random() < 0.35) { const nm = hitClip(e, dir, z), ts = boss ? 1.5 : 1.25; e.state = 'stagger'; e.t = 0; e.aimT = 0;
+  if (boss ? e.arrived && Math.random() < 0.35 : true) {   /* 0.8.2: nothing stops the boss on his way out: he can't be pinned in the doorway */ const nm = hitClip(e, dir, z), ts = boss ? 1.5 : 1.25; e.state = 'stagger'; e.t = 0; e.aimT = 0;
     e.stag = clamp(clipLen(e.c, nm) / ts * 0.72, 0.4, 1.1) + (e.knee ? 0.25 : 0); play(e.c, nm, { once: true, fade: 0.06, ts }) }
   HOOK.onHit && HOOK.onHit(e, z, p);
 }
