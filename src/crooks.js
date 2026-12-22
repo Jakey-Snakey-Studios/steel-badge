@@ -152,13 +152,16 @@ function clearBody(e, dt) { let px = 0, pz = 0; for (const n of LIMBS) { const b
   const L = Math.hypot(px, pz); if (L < 0.005) return; const s = Math.min(1, dt * 5 / L); e.x += px * s; e.z += pz * s; e.fall.vx *= 0.8; e.fall.vz *= 0.8 }
 const solidAt = (x, z, y) => W.boxes.some(b => { if (!b.on || b.h < y + 0.4) return false; const dx = x - b.cx, dz = z - b.cz; return Math.abs(dx * b.c - dz * b.s) < b.hx + 0.2 && Math.abs(dx * b.s + dz * b.c) < b.hz + 0.2 });
 function stepRopes(dt) { for (let i = ROPES.length - 1; i >= 0; i--) { const r = ROPES[i]; r.t += dt; if (r.e.state !== 'rope') r.up += dt; const k = clamp(r.t / 0.3, 0.02, 1), u = clamp((r.up - 1.0) / 0.7, 0, 1); r.m.scale.y = r.L * k * (1 - u * u);
-  r.m.rotation.z = Math.sin(r.t * 5) * 0.012 * (1 + r.up * 2); if (u >= 1) { S.remove(r.m); ROPES.splice(i, 1) } } }
+  r.m.rotation.z = Math.sin(r.up * 5) * 0.012 * Math.min(1, r.up * 3) * (1 + r.up * 2);   /* 0.8.4: straight while he hangs on it, swings once he lets go */
+  if (u >= 1) { S.remove(r.m); ROPES.splice(i, 1) } } }
 /* 0.8.4: on the rope: Mixamo's "Climbing A Rope" (its hanging part, breathing slowly). He leans back so his boots meet the line his hands are on,
    and the whole man is moved so that line is the rope; it eases off over a quarter second once he lands, is hit or lets go. rk: how much of it is on */
 const _ht = new V3(), _hp = new V3(), RLEAN = 0.2, RDROP = 0.72;
+/* the middle of the grip, not the wrist: most of the way to the middle finger's base. The raised hand counts most, it is the one you see */
+const _pm = new V3(); function palm(h, o) { let m = h.userData.mid; if (m === undefined) { m = null; h.traverse(b => { if (!m && /HandMiddle1$/.test(b.name)) m = b }); h.userData.mid = m } h.getWorldPosition(o); if (m) o.lerp(m.getWorldPosition(_pm), 0.8); return o }
 function onRope(e, dt) { const c = e.c, bn = c.bn, on = e.state === 'rope', s = (e.D.h || 1.8) / 1.8; if (!on) { e.rk = Math.max(0, e.rk - dt * 4); if (e.gun && !e.gun.visible) e.gun.visible = true }
   const w = e.rk * e.rk * (3 - 2 * e.rk); c.root.rotation.order = 'YXZ'; c.root.rotation.x = RLEAN * w; c.root.position.y -= RDROP * s * w;
-  if (on && bn.RightHand && bn.LeftHand) { c.root.updateMatrixWorld(true); bn.RightHand.getWorldPosition(_ht); bn.LeftHand.getWorldPosition(_hp); _ht.add(_hp).multiplyScalar(0.5); e.rx = e.x + Math.sin(e.face) * ROPEF - _ht.x; e.rz = e.z + Math.cos(e.face) * ROPEF - _ht.z }
+  if (on && bn.RightHand && bn.LeftHand) { c.root.updateMatrixWorld(true); palm(bn.RightHand, _ht); palm(bn.LeftHand, _hp); _ht.lerp(_hp, 0.2); e.rx = e.x + Math.sin(e.face) * ROPEF - _ht.x; e.rz = e.z + Math.cos(e.face) * ROPEF - _ht.z }
   c.root.position.x += (e.rx || 0) * w; c.root.position.z += (e.rz || 0) * w }
 function gripEdge(e, w) { const bn = e.c.bn, f = e.face, fx = Math.sin(f), fz = Math.cos(f); if (w < 0.02) return; e.c.root.updateMatrixWorld(true);
   for (const [A, B, C, k] of [[bn.RightArm, bn.RightForeArm, bn.RightHand, -0.24], [bn.LeftArm, bn.LeftForeArm, bn.LeftHand, 0.24]]) ik2(A, B, C, _ht.set(e.x + fx * 0.38 + fz * k, e.y + 0.08, e.z + fz * 0.38 - fx * k), _hp.set(fz * k * 4, 0.3, -fx * k * 4), w) }
