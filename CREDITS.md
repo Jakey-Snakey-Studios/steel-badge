@@ -39,6 +39,7 @@ Steel Badge is an original game: its name, characters, story, stages, palette an
 All recorded, from the Sonniss GDC Game Audio Bundles in Jacob's Game Assets library (royalty free): Pole Position (Desert Eagle .44 for the pistol, Warfare 2, Lynx 50 shells, Metal Hit Sweeteners), Dramatic Cat (magazine and slide), BluezoneCorp (Stone Impact), Mechanical Wave (Metal, Glass), Justsoundeffects (ricochets), Sonic Bat (Videogame Foley II), Chupapsound (Traffic In Paris ambience), 344 Audio (Air Designed), Rescopic Sound (User Interaction).
 
 - 0.8.0 set pieces: DavidDumais Explosion SFX Pack (drums, car, wood crash), Mechanical Wave Glass (bottle), InMotionAudio UK Police Vehicle (van door), all Sonniss GDC; tyre squeal: "Chrysler tire squeal" by audible-edge, Freesound 71737, CC0.
+- 0.8.13 bullet strikes (Freesound, CC0): "bullet impacts" by pushkin (144444, steel), "bullets hit" by Woodingp (116645, concrete), "bullet hits the car" by BorekPL (399550).
 
 ## Music
 - Gustav Holst, "Mars, the Bringer of War" from The Planets, performed by the United States Air Force Heritage of America Band (public domain recording, Wikimedia Commons). Placeholder until Jacob picks licensed tracks (see BACKLOG.md).

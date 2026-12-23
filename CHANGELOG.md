@@ -1,5 +1,11 @@
 # Steel Badge Changelog
 
+## 0.8.13 (Dec 22, 2026)
+Jacob: "bullet sounds need to be real ... hitting objects and ricochet sounds", "feels slow when moving".
+- Bullet strikes have their own recorded takes (6 steel, 5 concrete, 3 car body; `tools/bullet_sfx.py`), picked by the surface (`b.m` on cover boxes), louder and a beat after the shot. Boots landing and guns dropping keep the old sounds. The ricochet whine is still the old one.
+- Walk between fights 6 to 8 m/s, pushing up in a fight 1.7 to 3 m/s, pause between waves 0.9 to 0.5 s.
+- The title screen warns when the browser draws on the built-in Intel chip.
+
 ## 0.8.12 (Dec 22, 2026)
 Jacob: "poor framerate and graphics? how is this possible".
 - three.js was re-checking 131 materials in full every frame; now about 2 (`steadyMats` in src/game.js). Causes: the 0.8.0 effects pass couldn't see the lights, so the light setup seemed to change twice a frame; two-sided glass was drawn in two goes; car parts shared materials between meshes with and without tangents. Stills before and after match.

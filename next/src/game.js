@@ -4,7 +4,7 @@
 // one fires, hits land where they strike (crooks.js). This file is the rail, the cop's pistol and the arcade layer.
 // Built on the studio's light-gun engine (core, world, fx, audio, cast); the level is harbor.js, the episode levels.js.
 import { TOUCH, THREE, $, S, R, cam, glowTex, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, fullRes, POST } from './core.js';
-import { loadSfx, snd, impact, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
+import { loadSfx, snd, strike as bulletHit, music, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight, burst, armourHit } from './fx.js';
 import { LEVELS } from './levels.js';
 import { openDoor, resetDoors, stepDoors, DOORS } from './harbor.js';
@@ -14,8 +14,9 @@ import { play } from './cast.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage } from './stage.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.8.12';
+export const VERSION = '0.8.13';
 export const CHANGES = [
+  ['0.8.13', 'Bullets sound like what they hit: steel, concrete and car bodies, from real recordings', 'The cop moves faster between fights and when pushing up', 'The title screen says so when the browser is using the slow graphics chip'],
   ['0.8.12', 'Smoother: far less wasted work in every frame, same picture'],
   ['0.8.11', 'The tattooed dealer holds his gun properly, with both hands round the grip'],
   ['0.8.10', 'Crooks stand square to you with their elbows out, so their gun arms no longer cut through their chests'],
@@ -373,8 +374,8 @@ function scan(o, d, tracerOn, strike, surfaceOnly = false) {
   if (h) { hitCrook(h, d, 1, 1); if (tracerOn && Math.random() < 0.5) tracer(o, d, h.t); return h }
   if (strike && stopT < 120) {  /* the round reached a surface: a debris kick off cover, dust off the ground */
     const x = o.x + d.x * stopT, y = o.y + d.y * stopT, z = o.z + d.z * stopT;
-    if (prop) { sparks(x, y, z, 4, [1, 0.85, 0.55], 6); sparks(x, y, z, 3, [0.55, 0.5, 0.45], 4); dust(x, z, -d.x, -d.z); impact(y > 0.4 ? 'metal' : 'stone', x, z) }
-    else { dust(x, z, -d.x, -d.z); sparks(x, y + 0.02, z, 3, [0.7, 0.66, 0.6], 4); if (Math.random() < 0.6) impact('stone', x, z) }
+    if (prop) { sparks(x, y, z, 4, [1, 0.85, 0.55], 6); sparks(x, y, z, 3, [0.55, 0.5, 0.45], 4); dust(x, z, -d.x, -d.z); bulletHit(prop.m || 'metal', x, z) }
+    else { dust(x, z, -d.x, -d.z); sparks(x, y + 0.02, z, 3, [0.7, 0.66, 0.6], 4); bulletHit(z < -38 && Math.abs(x) < 6 ? 'wood' : 'stone', x, z, 0.8) }
     if (tracerOn && Math.random() < 0.5) tracer(o, d, stopT) }
   return null;
 }
@@ -454,25 +455,27 @@ function startStop(ni) {
 }
 /* civilians still on the scene when a beat clears run off to safety (a hostage is freed) */
 function freeCivilians() { for (const e of CR) if (e.alive && e.D.civ && e.state === 'cower') { if (!e.a.away) e.a.away = [e.x + (e.x < VIEW.x ? -10 : 10), e.z + 4]; e.t = 1e3; e.a = Object.assign({}, e.a, { hold: 0 }) } }
+/* 0.8.13 (Jacob: feels slow when moving): metres a second between fights (was 6) and pushing up during one (was 1.7) */
+const RUN = 8, PUSH = 3;
 function stepDirector(dt) {
   if (G.phase === 'move') {
     const next = ROUTE[STOPS[G.stop + 1]], goal = next ? next.s : ROUTE_LEN;
     /* 0.8.0: ambushes on the move: a route point with amb sends men out as the cop passes; he slows to a walk and holds up 1.5 m on until they're down */
     if (G.ambI === undefined) G.ambI = 0; for (; G.ambI < ROUTE.length && ROUTE[G.ambI].s <= G.s + 0.01; G.ambI++) { const n = ROUTE[G.ambI]; if (n.amb) { G.amb = { s: n.s, look: n.look, t: 0 }; G.ambA = n.amb.slice() } }
-    let cap = 6; if (G.amb) { G.amb.t += dt; while (G.ambA.length && G.ambA[0].t <= G.amb.t) spawnCrook(G.ambA.shift()); if (!G.ambA.length && crooksLeft() === 0) { G.amb = null; G.moveT0 = CLOCK.t } else cap = 1.5 * clamp((G.amb.s + 1.5 - G.s) / 0.6, 0, 1) }
-    const left = goal - G.s, want = Math.min(cap, 6 * clamp(Math.min(left / 1.5, (CLOCK.t - G.moveT0) / 0.25), 0.25, 1)); G.sp = (G.sp || 0) + (want - (G.sp || 0)) * Math.min(1, dt * 7); const sp = G.sp; G.speedK = sp / 5.2;
+    let cap = RUN; if (G.amb) { G.amb.t += dt; while (G.ambA.length && G.ambA[0].t <= G.amb.t) spawnCrook(G.ambA.shift()); if (!G.ambA.length && crooksLeft() === 0) { G.amb = null; G.moveT0 = CLOCK.t } else cap = 2.2 * clamp((G.amb.s + 1.5 - G.s) / 0.6, 0, 1) }
+    const left = goal - G.s, want = Math.min(cap, RUN * clamp(Math.min(left / 2, (CLOCK.t - G.moveT0) / 0.18), 0.2, 1)); G.sp = (G.sp || 0) + (want - (G.sp || 0)) * Math.min(1, dt * 9); const sp = G.sp; G.speedK = sp / 5.2;
     G.s = Math.min(goal, G.s + sp * dt); VIEW.bob += dt * sp * 1.5;
     if (G.s >= goal - 0.02 && !G.amb) { if (next) startStop(ROUTE.indexOf(next)); else win() }
   } else if (G.phase === 'stop') {
     /* pushing up during a fight: a steady walk to the beat's mark */
-    { const l = G.goal - G.s, sp = P.dead ? 0 : Math.min(1.7, l * 1.6 + 0.02); if (l > 0.01) { G.s = Math.min(G.goal, G.s + sp * dt); VIEW.bob += dt * sp * 1.7 } G.speedK += ((l > 0.05 ? sp / 5.2 * 1.4 : 0) - G.speedK) * Math.min(1, dt * 5); G.sp = 0 }
+    { const l = G.goal - G.s, sp = P.dead ? 0 : Math.min(PUSH, l * 2.2 + 0.02); if (l > 0.01) { G.s = Math.min(G.goal, G.s + sp * dt); VIEW.bob += dt * sp * 1.7 } G.speedK += ((l > 0.05 ? sp / 5.2 * 1.4 : 0) - G.speedK) * Math.min(1, dt * 5); G.sp = 0 }
     while (G.evs && G.evs.length && G.evs[0].t <= G.beatT) { const v = G.evs.shift(); if (v.k === 'van') sendMover('van') }
     if (!P.dead) { G.beatT += dt;
       /* the acts come on cue (0.5 s after the camera settles on the beat) */
       while (G.acts.length && G.acts[0].t + 0.5 <= G.beatT) { const a = G.acts.shift(), e = spawnCrook(a); if (a.k === 'boss') { G.boss = e; $('boss').classList.add('on'); G.hpDirty = true } } }
     if (!G.acts.length && crooksLeft() === 0 && !G.boss && !bottlesUp()) {
       freeCivilians();
-      if (G.beat + 1 < G.stopNode.stop.beats.length) { G.phase = 'gap'; G.gapT = 0.9 }
+      if (G.beat + 1 < G.stopNode.stop.beats.length) { G.phase = 'gap'; G.gapT = 0.5 }
       else { const bonus = 1000 * (G.stop + 1) + (G.stopTaken === 0 ? 2000 : 0); addScore(bonus); banner(G.stopTaken === 0 ? 'Flawless' : 'Clear', '+' + bonus.toLocaleString()); snd('radio', { vol: 0.5 });
         if (G.stop === STOPS.length - 1) { G.phase = 'done'; later(1.8, win) } else { G.phase = 'move'; G.moveT0 = CLOCK.t; G.stopNode = null } }
     }
@@ -651,6 +654,9 @@ function frame(now) { requestAnimationFrame(frame); if (G.manual) return;
 /* the test page (or ?stats) shows frames a second, the size drawn and the graphics chip by the version number */
 const STAT = /\/next\/|[?&]stats/.test(location.href) && (() => { let t = 0, n = 0, w = 0; const g = R.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'), chip = ((x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '').match(/RTX \d+|Intel|Radeon|Apple/) || ['?'])[0], el = $('ver');
   return raw => { t += raw; n++; w = Math.max(w, raw); if (t < 1) return; el.textContent = `v${VERSION} \u00b7 ${Math.round(n / t)} fps \u00b7 slowest ${Math.round(w * 1000)} ms \u00b7 ${g.drawingBufferWidth}x${g.drawingBufferHeight} \u00b7 ${chip}`; t = n = w = 0 } })();
+
+/* 0.8.13: some browser windows (the one inside the Claude app, for one) draw on the laptop's slow built-in chip: say so on the title screen */
+{ const g = R.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); if (!TOUCH && x && /Intel|SwiftShader|Basic Render/.test(g.getParameter(x.UNMASKED_RENDERER_WEBGL))) $('slow').style.display = 'block' }
 
 // ---------- title buttons and settings ----------
 function applySet() { document.documentElement.classList.toggle('lg', SET.lg); document.documentElement.classList.toggle('noxh', !SET.xh);

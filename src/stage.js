@@ -3,7 +3,7 @@
 // a load on a chain hoist drops on whoever stands under it; first-aid boxes give a life back; the gang's van and car burn when hit enough.
 import { THREE, S, cam, rnd, clamp, glowTex, hitStop, shake, CLOCK } from './core.js';
 import { FX, explosion, carBlast, sparks, flash, shockwave } from './fx.js';
-import { snd, impact } from './audio.js';
+import { snd, impact, strike } from './audio.js';
 import { blastCrooks, HIT } from './crooks.js';
 import { W, rayCover3 } from './world.js';
 
@@ -23,7 +23,7 @@ export function pickStage(o, d, maxT) { let best = null;
   return best }
 export function hitStage(q, o, d) { const x = o.x + d.x * q.t, y = o.y + d.y * q.t, z = o.z + d.z * q.t;
   if (q.bottle) { burstBottle(q.bottle, true); return }
-  const it = q.it; sparks(x, y, z, 8, [1, 0.85, 0.5], 8); impact('metal', x, z);
+  const it = q.it; sparks(x, y, z, 8, [1, 0.85, 0.5], 8); strike(it.kind === 'car' ? 'car' : 'metal', x, z);
   if (it.kind === 'med') { it.on = false; it.o.visible = false; snd('ping', { vol: 0.6 }); snd('radio', { vol: 0.35, delay: 0.1 }); for (let i = 0; i < 8; i++) FX.glow.add({ x: it.c.x + rnd(-0.2, 0.2), y: it.c.y + rnd(0, 0.3), z: it.c.z + rnd(-0.2, 0.2), vy: rnd(0.8, 1.8), life: rnd(0.4, 0.7), s0: 0.3, s1: 0.05, c: [0.4, 1, 0.55], a0: 0.9, a1: 0 }); ST.hook.onMed && ST.hook.onMed(it); return }
   if (it.kind === 'load') { it.on = false; it.fall = 0; it.vy = 0; snd('hitmetal', { vol: 0.8 }); sparks(it.c.x, it.c.y + it.h.y, it.c.z, 14, [1, 0.8, 0.4], 9); return }
   if (--it.hp <= 0) boom(it) }
