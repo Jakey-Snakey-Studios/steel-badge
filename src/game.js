@@ -307,7 +307,7 @@ function stepView(dt, rdt) {
   if (b) { tx = b.look[0]; tz = b.look[1]; ty = b.look[2] || 1.5 } else if (al) { tx = al[0]; tz = al[1] } else { tx = VIEW.x + VIEW.tx * 12; tz = VIEW.z + VIEW.tz * 12 }
   if (b && HELI.on) { const p = HELI.p; tx = b.look[0] + clamp(p.x - b.look[0], -9, 9) * 0.7; tz = p.z; ty = clamp(p.y * 0.75 + 0.6, 1.2, 5) }
   /* 0.8.0: the view leans a little toward the men still standing, slowly enough that it never pulls an aim off */
-  if (b || al) { let n = 0, sx2 = 0; for (const e of CR) if (e.alive && !e.D.civ && e.state !== 'wait') { n++; sx2 += Math.atan2(e.x - VIEW.x, Math.max(1, VIEW.z - e.z)) } const L = Math.max(4, VIEW.z - tz), w = n ? clamp(sx2 / n, -0.5, 0.5) * (RX.k > 0 ? 0.75 : 0.22) * L : 0; VIEW.lean = (VIEW.lean || 0) + (w - (VIEW.lean || 0)) * (1 - Math.exp(-rdt * (RX.k > 0 ? 3.5 : 1.1))); tx += VIEW.lean } else VIEW.lean = 0;
+  if (b || al) { let n = 0, sx2 = 0; for (const e of RX.k > 0 ? RX.seen : CR) if (e.alive && !e.D.civ && !e.D.heli && e.state !== 'wait') { n++; sx2 += Math.atan2(e.x - VIEW.x, Math.max(1, VIEW.z - e.z)) } const L = Math.max(4, VIEW.z - tz), w = n ? clamp(sx2 / n, -0.5, 0.5) * (RX.k > 0 ? 0.75 : 0.22) * L : 0; VIEW.lean = (VIEW.lean || 0) + (w - (VIEW.lean || 0)) * (1 - Math.exp(-rdt * (RX.k > 0 ? 3.5 : 1.1))); tx += VIEW.lean } else VIEW.lean = 0;
   const k = 1 - Math.exp(-rdt * (b ? 3.4 : 4.2)); VIEW.lx += (tx - VIEW.lx) * k; VIEW.ly += (ty - VIEW.ly) * k; VIEW.lz += (tz - VIEW.lz) * k;
   CAM.trauma = Math.max(0, CAM.trauma - rdt * 1.6); const s = CAM.trauma * CAM.trauma, t = CLOCK.t * 31;
   const sx = s * 0.16 * (Math.sin(t * 1.3) + Math.sin(t * 2.9) * 0.5), sy = s * 0.12 * Math.cos(t * 1.7);
@@ -461,7 +461,8 @@ function dive(by) { if (!(RX.m >= 1) || reflexOn() || P.dead || G.phase === 'don
   if (h) men.push(HELI.e);
   if (!startReflex(men, cam.position, { x: VIEW.lx, z: VIEW.lz }, by, SET.easy)) return false; GS.rel = 0; GS.mag = GUN[GS.w].mag; hudAmmo(); G.dives = (G.dives || 0) + 1; if (G.dives === 1) banner('Reflex', 'Time Slows, Your Gun Does Not'); return true }
 /* outnumbered: two or more in view and one of them well into his aim; or the boss about to fire */
-function stepDive() { if (RX.m < 1) RX.wait = 0; else if (G.phase === 'stop' && !reflexOn()) RX.wait = (RX.wait || 0) + (CLOCK.sd || 0);   /* the longer it has been ready, the less it takes */
+function stepDive() { if (RX.st === 'fp' && CLOCK.f % 6 === 0) { RX.seen = upMen().filter(seen); RX.vis = RX.seen.length > 0 || (HELI.on && HELI.st !== 'down') || bottlesUp() > 0 || !!ST.kit }
+  if (RX.m < 1) RX.wait = 0; else if (G.phase === 'stop' && !reflexOn()) RX.wait = (RX.wait || 0) + (CLOCK.sd || 0);   /* the longer it has been ready, the less it takes */
   if (RX.m < 1 || reflexOn() || G.phase !== 'stop' || (CLOCK.f & 7)) return; if (HELI.on && HELI.ring > 0.75 && HELI.n > 2) { dive(null); return } const men = upMen(), a = men.find(e => e.state === 'aim' && e.aimT / e.D.tell > (e.D.boss ? 0.75 : Math.max(0.12, 0.6 - RX.wait * 0.08))); if (!a) return; if (a.D.boss || men.filter(seen).length >= 2) dive(null) }
 function loseLife(civ, by) {
   if (G.state !== 'play' || P.dead || G.phase === 'done') return; if (!civ && P.inv > 0) return; if (!civ && (reflexOn() || dive(by))) return;
