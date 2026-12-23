@@ -24,8 +24,10 @@ Stage: First Playable   Current version: 0.8.1
 - [ ] Cabinet layer step 4: calibration and gun-test screen — Dec 20, 2026
 
 ## P2 (Planned)
+- [x] 0.9.1 UI and menu design pass on the test page — Dec 23, 2026
+- [x] Jacob signed off 0.9.1 and it went live, with Episode 2 — Dec 23, 2026
 - [ ] X-Gunner check on the cabinet when it arrives: does it have a joystick (gamepad) mode, so two guns can be told apart in the browser? Button map, off-screen reload, calibration — Dec 20, 2026
-- [x] Episode 2: Tower Siege (Medium), on the test page in 0.9.0, waiting for Jacob's play. Bank tower hostage takeover, lobby to the rooftop. Boss: an attack helicopter — Dec 20, 2026
+- [x] Episode 2: Tower Siege (Medium), live in 0.9.1. Bank tower hostage takeover, lobby to the rooftop. Boss: an attack helicopter — Dec 20, 2026
 - [x] Reflex dives and health recovery (0.10.0, test page), waiting for Jacob's play — Dec 23, 2026
 - [ ] Episode 3: Midnight Line (Hard). Elevated train chase, tunnel and rail yard. Boss: an armoured truck — Dec 20, 2026
 - [ ] Episode 4: Meridian Point (Final). The syndicate's island refinery HQ. Boss: the syndicate leader — Dec 20, 2026

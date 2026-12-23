@@ -23,6 +23,7 @@ export const CHANGES = [
     'It fires by itself, also when you are outnumbered. Pull the trigger to cut the dive short and get straight to shooting. Takedowns in Reflex pay double',
     'Your officer on screen for the first time: Port Halcyon Police armour, shield and visor',
     'Badges grow back: takedowns rebuild a lost badge (headshots and disarms count double), and the more you have lost, the quicker it goes. A stop cleared without a hit gives one back, and when you are down to two, a downed man drops a field kit: shoot it', 'The gunship\'s rockets now stay on screen all the way in, so every one can be shot down'],
+  ['0.9.1', 'New title screen, menus and HUD: a navy slab with the harbor in full view beside it', 'A new heavy italic typeface that looks the same on every computer, phone and iPad', 'Settings, How To Play and Credits each have their own screen', 'Each episode has its own button on the title screen: shoot the one you want', 'Your rank is pinned up as a gold badge at the end', 'Bigger text everywhere, and it grows with your screen', 'Arrow keys and Enter work in every menu'],
   ['0.9.0', 'Episode 2, Tower Siege: storm the Halcyon Trust tower from the plaza to the roof', 'Five shootouts, two lift rides, and a gunship over the helipad: break its gun runs, shoot its rockets down and hit the engines'],
   ['0.8.14', 'Real ricochets: recorded .22 rounds whining off steel, concrete and cars'],
   ['0.8.13', 'Bullets sound like what they hit: steel, concrete and car bodies, from real recordings', 'The cop moves faster between fights and when pushing up', 'The title screen says so when the browser is using the slow graphics chip'],
@@ -121,7 +122,7 @@ const edge = (x, y) => x <= 1 || y <= 1 || x >= innerWidth - 2 || y >= innerHeig
 addEventListener('pointermove', e => { AIM.x = e.clientX; AIM.y = e.clientY; AIM.out = edge(e.clientX, e.clientY); placeXH() });   /* 0.8.1: the crosshair moves with the mouse at the screen's own rate (it waited for the 60 fps game frame) */
 addEventListener('pointerdown', e => {
   unlock(); AIM.x = e.clientX; AIM.y = e.clientY; AIM.out = edge(e.clientX, e.clientY);
-  if (G.state === 'cont' && e.button === 0 && !e.target.closest('.btn')) { doContinue(); return }
+  if (G.state === 'cont' && e.button === 0 && !e.target.closest('.btn')) { if (G.contT < 9.2) doContinue(); return }
   if (G.state !== 'play' || G.paused) return;
   if (e.button === 2 || AIM.out) { startReload(); return }
   if (e.button === 1 || e.button === 3 || e.button === 4) { e.preventDefault(); return }
@@ -134,7 +135,7 @@ addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('auxclick', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (e.repeat) return; const k = e.key.toLowerCase();
-  if (k === 'escape' || k === 'p') { if (G.state === 'play') G.paused ? resume() : pause(); return }
+  if (k === 'escape' || k === 'p') { if (sheet()) return; if (G.state === 'play') G.paused ? resume() : pause(); return }
   if (G.state !== 'play' || G.paused) return;
   if (k === 'r') startReload();
 });
@@ -161,7 +162,7 @@ function stepPad(rdt) {
   const a = gp.axes, l = stick(a[0] || 0, a[1] || 0), r = stick(a[2] || 0, a[3] || 0);
   if (held.some(Boolean) || l[0] || l[1] || r[0] || r[1]) { if (!PADS.on) { PADS.on = true; document.documentElement.classList.add('padxh') } }
   if (edge(9)) {   // Start: pause and resume (the kit leaves Start to us), or start from the title
-    if (G.state === 'play' && !G.bot) G.paused ? resume() : pause();
+    if (sheet()) ; else if (G.state === 'play' && !G.bot) G.paused ? resume() : pause();
     else if (G.state === 'title' && $('bPlay').style.display !== 'none') { unlock(); start() }
   }
   if (PADS.on && G.state === 'play' && !G.paused && !G.bot) {
@@ -176,11 +177,12 @@ function stepPad(rdt) {
   PADS.prev = held;
 }
 window.JSS_PAD = {
+  sheet: () => sheet(),
   playing: () => G.state === 'play' && !G.paused,
   start: () => {},   // stepPad() handles Start
   anyA: () => { if (G.state === 'cont') doContinue() },
   back: () => {
-    if ($('changes').classList.contains('on')) { $('changes').classList.remove('on'); return true }
+    if (sheet()) return true;
     if (G.state === 'play' && G.paused) { resume(); return true }
     return true;   // the title, continue and end screens have nothing to go back to
   }
@@ -583,7 +585,7 @@ function tally() {
   const a = G.lv0, kills = G.kills - a.kills, hs = G.hs - a.hs, dis = G.disarms - a.disarms, shots = G.shots - a.shots, hits = G.hits - a.hits, acc = shots ? Math.round(hits / shots * 100) : 0, secs = Math.round(CLOCK.t - a.t), lost = G.lost - a.lost;
   $('tH').textContent = LVL.clear; $('tT').textContent = 'Episode ' + (G.lv + 1) + ' \u00b7 ' + LVL.name; $('tR').innerHTML = '<small>Rank</small>' + rankOf(acc, kills + dis ? (hs + dis) / (kills + dis) : 0, lost, G.conts - a.conts, true);
   $('tS').innerHTML = [['Kills', kills], ['Headshots', hs], ['Disarms', dis], ['Accuracy', acc + '%'], ['Lives Lost', lost], ['Time', tm(secs)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
-  const N = LEVELS[G.lv + 1]; $('tN').textContent = 'Next \u00b7 Episode ' + (G.lv + 2) + ' \u00b7 ' + (N.full || N.name);
+  const N = LEVELS[G.lv + 1]; $('tN').textContent = 'Next \u00b7 Episode ' + (G.lv + 2) + ' \u00b7 ' + N.name;
   setTimeout(() => lvLoad(G.lv + 1), 700);   /* the next episode loads while the score is up */
   $('tally').classList.add('on'); post(LVL.clear); G.tallyT = G.bot ? 2.5 : 15; snd('radio', { vol: 0.5 });
 }
@@ -729,28 +731,32 @@ const STAT = /\/next\/|[?&]stats/.test(location.href) && (() => { let t = 0, n =
 
 // ---------- title buttons and settings ----------
 function applySet() { document.documentElement.classList.toggle('lg', SET.lg); document.documentElement.classList.toggle('noxh', !SET.xh);
-  $('bLG').textContent = 'Lightgun Mode: ' + (SET.lg ? 'On' : 'Off'); $('bXH').textContent = 'Crosshair: ' + (SET.xh ? 'On' : 'Off');
+  $('bLG').textContent = SET.lg ? 'On' : 'Off'; $('bXH').textContent = SET.xh ? 'On' : 'Off';
   /* 0.4.1 Easy mode (from Dead Man's Hand, for Jakey): lock-on rings take two thirds longer, one crook aims at a time, hit areas 30% bigger,
      2 s safe after a hit, and the gun reloads itself when empty. Normal is unchanged */
   if (/[?&]easy\b/.test(location.search)) SET.easy = true; else if (/[?&]normal\b/.test(location.search)) SET.easy = false;
-  VIEWK.tellK = SET.easy ? 0.6 : 1; VIEWK.maxAim = SET.easy ? 1 : 2; HIT.k = SET.easy ? 1.3 : 1; $('bEZ').textContent = 'Mode: ' + (SET.easy ? 'Easy' : 'Normal');
+  VIEWK.tellK = SET.easy ? 0.6 : 1; VIEWK.maxAim = SET.easy ? 1 : 2; HIT.k = SET.easy ? 1.3 : 1; for (const b of $('bEZ').children) { const on = (b.dataset.ez === '1') === SET.easy; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on) }
   try { localStorage.setItem('sb_lg', SET.lg ? '1' : '0'); localStorage.setItem('sb_xh', SET.xh ? '1' : '0'); localStorage.setItem('sb_easy', SET.easy ? '1' : '0') } catch (e) {} }
 $('bLG').onclick = () => { SET.lg = !SET.lg; SET.xh = !SET.lg; applySet() };
 $('bXH').onclick = () => { SET.xh = !SET.xh; applySet() };
-$('bEZ').onclick = () => { SET.easy = !SET.easy; applySet() };
+$('bEZ').onclick = e => { const b = e.target.closest('[data-ez]'); if (b) { SET.easy = b.dataset.ez === '1'; applySet() } };
 $('bPlay').onclick = () => { unlock(); start(0) };
 $('bAgain').onclick = () => start(G.runFrom || 0);
-$('lvRow').innerHTML = LEVELS.length > 1 ? LEVELS.map((L, i) => `<button class="btn g" data-lv="${i}">Episode ${i + 1} \u00b7 ${L.name}</button>`).join('') : '';
+$('lvRow').innerHTML = LEVELS.slice(1).map((L, i) => `<button class="btn r" data-lv="${i + 1}"><small>Episode ${i + 2}</small>${L.name}</button>`).join('');
 $('lvRow').addEventListener('click', e => { const b = e.target.closest('[data-lv]'); if (b) { unlock(); start(+b.dataset.lv) } });
 $('bNext').onclick = nextLevel; $('bMenu').onclick = toTitle; $('bCont').onclick = doContinue;
 $('pResume').onclick = resume; $('pRestart').onclick = () => { resume(); start(G.lv || 0) }; $('pQuit').onclick = toTitle;
 /* 0.8.0: the artists whose CC BY work is in play (full list with links: CREDITS.md) */
 const CREDITS = [['Characters', 'Adobe Mixamo; DJMaesen; entropy9ine; syedabbas0815'], ['First-Person Gun', '"Cyberpunk Pistol" by asdasd1211'], ['Gunship', '"AH-1W Supercobra Attack Helicopter" by MirzaArrafiERV_45'], ['Vehicles', '"Mercedes Benz Sprinter 2006" by Max; "Range Rover Evoque" by minghauLoh; "Generic Civil Service Vehicles Pack" by Comrade1280'],
-  ['Effects', '"Machine Gun Muzzle Flash Test Effect" by maxi.ariani; Kenney'], ['Props, Sky And Surfaces', 'Poly Haven; ambientCG; Quaternius (CC0)'], ['Sound', 'Sonniss GDC Bundles; audible-edge (CC0)'], ['Music', 'Holst, "Mars", United States Air Force Heritage of America Band']];
-const PANEL = { news: "<h3>What's New</h3>" + CHANGES.map(c => `<h4>${c[0]}</h4><ul>${c.slice(1).map(x => `<li>${x}</li>`).join('')}</ul>`).join(''), cred: '<h3>Credits</h3>' + CREDITS.map(c => `<h4>${c[0]}</h4><ul><li>${c[1]}</li></ul>`).join('') + '<ul><li>Sketchfab models by the named artists are used under CC BY 4.0 (creativecommons.org/licenses/by/4.0), resized and retextured for the game.</li></ul>' };
-let panelOn = ''; const panel = k => { const p = $('changes'), on = !(p.classList.contains('on') && panelOn === k); panelOn = k; p.innerHTML = PANEL[k] + '<button class="btn g" id="cClose">Close</button>'; p.scrollTop = 0; p.classList.toggle('on', on) };
-$('bNew').onclick = () => panel('news'); $('bCred').onclick = () => panel('cred');
-$('changes').addEventListener('click', e => { if (e.target.id === 'cClose') $('changes').classList.remove('on') });
+  ['Effects', '"Machine Gun Muzzle Flash Test Effect" by maxi.ariani; Kenney'], ['Props, Sky And Surfaces', 'Poly Haven; ambientCG; Quaternius (CC0)'], ['Sound', 'Sonniss GDC Bundles; audible-edge (CC0)'], ['Music', 'Holst, "Mars", United States Air Force Heritage of America Band'], ['Lettering', 'Sofia Sans, SIL Open Font License']];
+/* 0.9.0 sheets (Settings, How To Play, What's New, Credits) open over the title or the pause screen; Back, B or Esc closes the one on top */
+const SHEETS = ['set', 'how', 'changes', 'cred'], lst = (h, l) => `<h4>${h}</h4><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
+function sheet() { const id = SHEETS.find(i => $(i).classList.contains('on')); if (!id) return false; $(id).classList.remove('on'); return true }
+document.addEventListener('click', e => { const o = e.target.closest && e.target.closest('[data-open]'); if (o) { sheet(); $(o.dataset.open).classList.add('on'); const s = $(o.dataset.open).querySelector('.scroll'); if (s) s.scrollTop = 0 } else if (e.target.closest && e.target.closest('[data-back]')) sheet() });
+$('chgB').innerHTML = CHANGES.map(c => lst(c[0], c.slice(1))).join('');
+$('credB').innerHTML = CREDITS.map(c => lst(c[0], [c[1]])).join('') + '<p style="margin-top:1.4em">Sketchfab models by the named artists are used under CC BY 4.0 (creativecommons.org/licenses/by/4.0), resized and retextured for the game.</p>';
+$('pz').onclick = () => { if (G.state === 'play' && !G.paused) pause() };
+if (TOUCH) { $('bCont').textContent = 'Tap To Continue'; $('hAim').textContent = 'Tap to shoot.'; $('hRel').textContent = 'Tap the edge of the screen. On Easy, an empty gun reloads itself.'; $('rlH').textContent = 'Tap The Edge Of The Screen' }
 $('ver').textContent = 'v' + VERSION; applySet();
 
 // ---------- steady materials ----------
@@ -788,7 +794,7 @@ function steadyMats(root) { const kinds = new Map();
     R.compile(S, cam); R.shadowMap.needsUpdate = true; draw(); for (const o of culled) o.frustumCulled = true }
   clearCrooks(); clearFX(); resetDoors(); resetStage(); warmCop(false); soot.forEach(o => S.remove(o)); vmFlash.visible = false; if (VM2.on) { VM.visible = vmOn; VM2.flash.visible = false }
   R.shadowMap.needsUpdate = true; draw();   /* the first real shadow pass, now that everything is placed */
-  $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; $('lvRow').style.display = 'flex';
+  $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; $('lvRow').style.display = 'flex'; $('title').classList.add('in');
   G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
   if (SHOWCASE) start();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup \u00b7 Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });

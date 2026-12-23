@@ -31,9 +31,6 @@ Steel Badge is an original game: its name, characters, story, stages, palette an
   - Police car: from "Generic civil service vehicles pack" by Comrade1280, https://sketchfab.com/3d-models/generic-civil-service-vehicles-pack-8ff2a13f30914932a70c7950cfa58465
 - Arms crates, tool crates, first-aid box and bottle (0.8.0): Poly Haven, CC0. Sky (sky2.webp): Poly Haven "Kloofendal 48d Partly Cloudy", CC0. Relief and roughness maps: ambientCG and Poly Haven, CC0 (tools/harbor_pbr.py).
 
-- Gunship (assets/tower/props/heli.glb, 0.9.0): "AH-1W Supercobra Attack Helicopter" by MirzaArrafiERV_45, CC BY 4.0, Sketchfab (resized, retextured, rotors split off to spin).
-- Tower furniture and surfaces (assets/tower, 0.9.0): Poly Haven and ambientCG, CC0 (tools/tower_assets.mjs, tools/tower_tex.py).
-
 ## Effects
 - Particle sprites and the scorch and smoke decals: Kenney Particle Pack and explosion sheets (kenney.nl), CC0 (assets/fx, assets/fx2).
 - Muzzle flash: "Machine Gun Muzzle Flash Test effect" by maxi.ariani, CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/machine-gun-muzzle-flash-test-effect-b96c7578853a4fa98c7893aa8f777636. Cut into a 4x4 atlas (assets/fx3/muzzle_star.webp).
@@ -52,3 +49,6 @@ All recorded, from the Sonniss GDC Game Audio Bundles in Jacob's Game Assets lib
 
 ## Code
 - three.js, MIT licence (lib/THREE-LICENSE.txt). Engine forked from the studio's Dead Aim light-gun game.
+
+## Typeface
+- Sofia Sans Extra Condensed (0.9.1, test page), SIL Open Font License, `fonts/OFL-Sofia-Sans.txt`.

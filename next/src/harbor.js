@@ -171,6 +171,8 @@ function car(k, x, z, ry, len, o = {}) { const w = norm(k, true); if (!w) return
 /* 0.8.2: a vehicle's side profile as boxes nose to tail: [from, to (metres along its length, + = nose), height] */
 const SUVP = [[-2.35, -2.1, 1.2], [-2.1, 0.45, 1.6], [0.45, 0.8, 1.44], [0.8, 1.7, 1.24], [1.7, 2.2, 1.05]];
 function profile(x, z, ry, hw, P) { return P.map(([a, b, h]) => addBox(x + Math.sin(ry) * (a + b) / 2, z + Math.cos(ry) * (a + b) / 2, hw, (b - a) / 2, ry, h)).map(b => (b.m = 'car', b)) }
+/* 0.10.0: a field kit a downed man drops (stage.js throws it) */
+export function medKit() { const w = norm('medbox'); if (!w) return null; const o = new THREE.Group(); w.rotation.x = Math.PI / 2; w.position.y = 0.1; o.add(w); o.traverse(m => { if (m.isMesh) m.castShadow = true }); return o }
 function firstAid(x, y, z, ry = 0) { const w = norm('medbox'); if (!w) return; const o = new THREE.Group(); w.rotation.x = Math.PI / 2 - 0.25; w.scale.setScalar(0.95); w.position.y = 0.24; o.add(w); o.position.set(x, y, z); o.rotation.y = ry; o.traverse(m => { if (m.isMesh) m.castShadow = true }); ROOT.add(dyn(o));
   shootable('med', o, new V3(x, y + 0.25, z), new V3(0.36, 0.3, 0.2)) }
 /* a wooden pallet (1.2 x 1.0 x 0.14): three runners and a deck of five boards */

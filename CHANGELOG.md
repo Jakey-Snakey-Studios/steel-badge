@@ -8,6 +8,19 @@ Jacob: "more ways to regenerate health, not too much but enough to help stay ali
 - Fixed from the editor pass: gunship rockets fly straight at the visor and stay on screen to the end (each one used to slide off it for its last 0.3 s); the two lobby balcony men, only heads above a wall, now run in on the floor.
 - In Reflex the picture cools, the edges streak while the camera is outside, rounds can be seen in the air, and the music drags.
 
+## 0.9.1 (Dec 23, 2026) New Menus And HUD (Live)
+Design pass on every screen. Went live on Dec 23, 2026 with Episode 2, Tower Siege.
+- **Title.** Harbor Run and Tower Siege each have their own big button; Easy and Normal are both visible.
+- **Look.** A navy slab with a red, white and blue stripe on the left, the harbour in full view on the right. The scanlines are gone.
+- **Type.** Sofia Sans Extra Condensed, bundled in `fonts/`. The old headline relied on Impact being on the computer, so phones and iPads showed something else.
+- **HUD.** Bigger badges for lives, rounds you can count, and it scales with the screen.
+- **Results.** The rank is pinned up as a gold badge.
+- How To Play, Settings, What's New and Credits each have their own screen, over the title and over the pause screen.
+- The title and its buttons fit in a short browser window.
+- Arrow keys, Enter and Esc work in every menu (`jss-menu.js`).
+- A Pause button on phones and iPads, where there was no way to pause.
+- `tools/next.mjs` refuses to overwrite `next/` when it is newer than the root.
+
 ## 0.9.0 (Dec 22, 2026)
 Jacob: "move to the next phase and expand this game it's looking good".
 - **Episode 2: Tower Siege** (src/tower.js, src/heli.js, levels.js). One ride up the Halcyon Trust tower at sunset: The Plaza, The Lobby, a lift, Trading Floor, The Vault, a lift, Roof Access, The Helipad. 15 waves, about two and a half minutes for the bot.
