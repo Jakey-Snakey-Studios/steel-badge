@@ -14,9 +14,9 @@ const ambBus = AC.createGain(); ambBus.gain.value = 1; ambBus.connect(master);
 const BUF = {}, BED = {};
 const G = {
   rifle: 6, tail: 4, shell: 4, boom: 2, hitstone: 3, hitmetal: 3, hitcar: 2, hitglass: 2, flesh: 4, bstep: 3, ashot: 2,
-  bmetal: 6, bstone: 5, bcar: 3, bric: 6,   /* 0.8.13: recorded bullet strikes; 0.8.14: real .22 ricochets (tools/bullet_sfx.py) */
+  bmetal: 6, bstone: 5, bcar: 3, bric: 6, bpass: 2,   /* 0.8.13: recorded bullet strikes; 0.8.14: real .22 ricochets (tools/bullet_sfx.py) */
 };
-const ONE = ['shotgun', 'pump', 'rocket', 'pistol', 'reload', 'rack', 'pin', 'sub', 'dalert', 'dcharge', 'hurt', 'swish', 'ping', 'click', 'radio', 'crumble', 'jet', 'ship', 'skid', 'vandoor', 'woodcrash', 'carboom', 'drumboom', 'bottle', 'ambcity', 'ambhum', 'ambfire', 'ambwind', 'rotor', 'liftdoor', 'lifthum', 'liftding'];
+const ONE = ['shotgun', 'pump', 'rocket', 'pistol', 'reload', 'rack', 'pin', 'sub', 'dalert', 'dcharge', 'hurt', 'swish', 'ping', 'click', 'radio', 'crumble', 'jet', 'ship', 'skid', 'vandoor', 'woodcrash', 'carboom', 'drumboom', 'bottle', 'ambcity', 'ambhum', 'ambfire', 'ambwind', 'rotor', 'liftdoor', 'lifthum', 'liftding', 'rxin', 'rxout'];
 const NAMES = [...ONE, ...Object.entries(G).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + (i + 1)))];
 export const loadSfx = () => Promise.all(NAMES.map(n => fetch('sfx/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(d => BUF[n] = d).catch(() => {})));
 const last = {}, recent = {};
@@ -104,12 +104,14 @@ const TR = { fight: new Audio('music/mars_fight.mp3'), boss: new Audio('music/ma
 for (const a of Object.values(TR)) { a.loop = true; a.volume = 0; a.preload = 'auto' }
 TR.boss.preload = 'none';   /* 0.5.2: the boss track (1.9 MB) streams when the boss stop starts, so it no longer competes with the models during loading */
 let cur = null, want = 0.2, musicOn = true, paused = false;
-export function music(name) { if (cur === TR[name]) return; const old = cur; cur = name ? TR[name] : null; if (cur) { cur.currentTime = 0; if (musicOn) cur.play().catch(() => {}) } fade(old, cur) }
+export function music(name) { if (cur === TR[name]) return; const old = cur; cur = name ? TR[name] : null; if (cur) { cur.playbackRate = 1; cur.currentTime = 0; if (musicOn) cur.play().catch(() => {}) } fade(old, cur) }
 let fading = null;
 function fade(old, nu) { let t = 0; clearInterval(fading); fading = setInterval(() => { t += 0.05; if (old) old.volume = Math.max(0, want * (1 - t)); if (nu) nu.volume = Math.min(want, want * t); if (t >= 1) { clearInterval(fading); fading = null; if (old) old.pause() } }, 50) }
 // music ducks with the ambience (HTML audio volume, so it follows on a 50 ms tick)
 setInterval(() => { if (!cur || fading) return; const k = performance.now() < duckT ? 0.45 : 1; const v = want * k; cur.volume += (v - cur.volume) * 0.35 }, 50);
 export function unlock() { if (paused || asleep || document.hidden) return; if (AC.state !== 'running') AC.resume(); if (cur && cur.paused && musicOn && !paused) cur.play().catch(() => {}) }
+/* 0.10.0: the band drags with the slow motion (speed 1 = normal) */
+export function musicSpeed(k) { if (cur && Math.abs(cur.playbackRate - k) > 0.02) { cur.preservesPitch = false; cur.playbackRate = k } }
 export function setMusicVol(v) { want = v; if (cur) cur.volume = v }
 // 0.33.2: when the page is hidden (home screen, app switcher, lock) every sound stops, in any game state. Before, only a running
 // mission paused the audio, so a tap on the pause menu woke it and the fire loop kept playing on the iPhone after leaving the game
