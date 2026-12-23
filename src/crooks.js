@@ -235,7 +235,7 @@ export function hitCrook(h, d, dmg = 1, power = 1) {
   else impactHit(p.x, p.y, p.z, far, z === 'head', dir.x, dir.z);
   HITLIGHT.value.set(p.x, p.y, p.z, glow);
   // the strike at the hit point
-  if (z === 'fist') { sparks(p.x, p.y, p.z, 8, [1, 0.85, 0.45], 7); snd('rico' + (1 + ((Math.random() * 3) | 0)), { vol: 0.5, x: p.x, z: p.z }); impact('metal', p.x, p.z) }
+  if (z === 'fist') { sparks(p.x, p.y, p.z, 8, [1, 0.85, 0.45], 7); snd('bric', { vol: 0.5, x: p.x, z: p.z }); impact('metal', p.x, p.z) }
   else impact('flesh', p.x, p.z);
   if (e.D.civ) { if (e.alive) { e.alive = false; die(e, dir, side, z); HOOK.onCivilian && HOOK.onCivilian(e) } else jolt(e, dir, side, z, power, p); return }
   // already falling or lying: every round jolts the body again and scores a juggle

@@ -14,8 +14,9 @@ import { play } from './cast.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage } from './stage.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.8.13';
+export const VERSION = '0.8.14';
 export const CHANGES = [
+  ['0.8.14', 'Real ricochets: recorded .22 rounds whining off steel, concrete and cars'],
   ['0.8.13', 'Bullets sound like what they hit: steel, concrete and car bodies, from real recordings', 'The cop moves faster between fights and when pushing up', 'The title screen says so when the browser is using the slow graphics chip'],
   ['0.8.12', 'Smoother: far less wasted work in every frame, same picture'],
   ['0.8.11', 'The tattooed dealer holds his gun properly, with both hands round the grip'],

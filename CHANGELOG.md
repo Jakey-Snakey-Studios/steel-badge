@@ -1,5 +1,8 @@
 # Steel Badge Changelog
 
+## 0.8.14 (Dec 22, 2026)
+- Six real .22 ricochets (Freesound, CC0) replace the old gadget-pack whine everywhere, about 4 in 10 shots off steel, fewer off concrete and cars. Boots landing and guns dropping no longer set one off.
+
 ## 0.8.13 (Dec 22, 2026)
 Jacob: "bullet sounds need to be real ... hitting objects and ricochet sounds", "feels slow when moving".
 - Bullet strikes have their own recorded takes (6 steel, 5 concrete, 3 car body; `tools/bullet_sfx.py`), picked by the surface (`b.m` on cover boxes), louder and a beat after the shot. Boots landing and guns dropping keep the old sounds. The ricochet whine is still the old one.
