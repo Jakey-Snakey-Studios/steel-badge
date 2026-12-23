@@ -1,5 +1,11 @@
 # Steel Badge Changelog
 
+## 0.11.1 (Dec 23, 2026)
+Jacob's two notes on Review 9.
+- **Gunship flight.** It slid on springs and rocked about its skids, with a fast shake when hit. New flight model (src/flight.js): the pilot asks for a lean, the lean is what moves it, it leans back to stop, and the body hangs from a point under the mast. A jammed gun is one shove it recovers from; pistol rounds no longer rock it. It comes in over the edge and flares nose-up. The crash rolls slowly instead of shaking. `node tools/qa/flight.mjs` checks the motion as numbers.
+- **Floating sign.** The orange SUNWAVE board by the helipad was a street billboard with nothing holding it up. Removed. The big blank wall it hid in the skyline photo now has windows (tools/sky_wall.py).
+- **Bodies melt into the ground.** Jacob's new rule for every game: the dead lie 3 s, then sink and dissolve over 1.9 s (crooks.js vanish, cast.js). They used to blink out. Crooks who give up dissolve standing.
+
 ## 0.11.0 (Dec 23, 2026)
 Jacob's thirteen notes on Review 8.
 - **Officer.** The Mixamo model's own relief and shine maps, dropped by the first build, are back, over a midnight blue finish (tools/polish_tex.py). A struck metal badge with real relief sits over the heart.
