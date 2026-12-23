@@ -70,7 +70,7 @@ function metricUV(g, su, sv = su, v0 = 0) { const p = g.attributes.position, n =
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g }
 /* an axis-aligned box from its extents, metric UVs; col: true adds collision to its top */
 function mbox(x0, x1, y0, y1, z0, z1, m, su = 2, sv = su, o = {}) { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-  metricUV(g, su, sv, o.v0 || 0); const r = add(g, m, o.cast !== false); if (o.col) { const b = addBox((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, typeof o.col === 'number' ? o.col : y1); if (m.map && (m.map === TX.brick || m.map === TX.conc)) b.m = 'stone' } return r }   /* b.m: what a bullet hits (audio.js strike); steel when unset */
+  metricUV(g, su, sv, o.v0 || 0); const r = add(g, m, o.cast !== false); if (o.col) { const b = addBox((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, typeof o.col === 'number' ? o.col : y1); if (m.map && (m.map.userData.sf || m.map === TX.brick || m.map === TX.conc)) b.m = m.map.userData.sf || 'stone' } return r }   /* b.m: what a bullet hits (audio.js strike); steel when unset */
 /* a box whose six faces map to pixel rects of a 512 atlas: f = { px, nx, py, ny, pz, nz } each [x0, y0, x1, y1]; d = default rect */
 const FACE = ['px', 'nx', 'py', 'ny', 'pz', 'nz'];
 function atlasBox(w, h, d, f, A = 512) { const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, AW = A.length ? A[0] : A, AH = A.length ? A[1] : A;
@@ -538,3 +538,5 @@ void main(){float e=smoothstep(0.0,0.12,u.x)*smoothstep(1.0,0.88,u.x);float k=e*
   regLevel('harbor', out, st, { hemi: W.skyEnv ? 0.3 : 1.15, moon: W.skyEnv ? 4.6 : 2.7, fog: 0x9fb2c8, lamp: { I: 0, R: 1, col: [1, 1, 1] }, day: true });
   return out;
 }
+/* 0.9.0: the building helpers, shared with the other episodes. use(root) points them at another level's group and returns the old one */
+export const KIT = { TX, M, mat, add, mbox, cyl, beam, ground, place, metricUV, atlasBox, norm, put, door, crate, fuel, car, firstAid, dyn, use(r) { const o = ROOT; ROOT = r; return o } };

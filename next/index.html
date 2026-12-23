@@ -46,7 +46,7 @@
 <title>Steel Badge (Test Page)</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Steel Badge"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./next/src/audio.js":"./next/src/audio.js?v=0.8.14-mxzfu7v4","./next/src/cast.js":"./next/src/cast.js?v=0.8.14-mxzfu7v4","./next/src/core.js":"./next/src/core.js?v=0.8.14-mxzfu7v4","./next/src/crooks.js":"./next/src/crooks.js?v=0.8.14-mxzfu7v4","./next/src/fx.js":"./next/src/fx.js?v=0.8.14-mxzfu7v4","./next/src/game.js":"./next/src/game.js?v=0.8.14-mxzfu7v4","./next/src/harbor.js":"./next/src/harbor.js?v=0.8.14-mxzfu7v4","./next/src/levels.js":"./next/src/levels.js?v=0.8.14-mxzfu7v4","./next/src/lowmem.js":"./next/src/lowmem.js?v=0.8.14-mxzfu7v4","./next/src/post.js":"./next/src/post.js?v=0.8.14-mxzfu7v4","./next/src/stage.js":"./next/src/stage.js?v=0.8.14-mxzfu7v4","./next/src/world.js":"./next/src/world.js?v=0.8.14-mxzfu7v4"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./next/src/audio.js":"./next/src/audio.js?v=0.9.0-mxzgk89e","./next/src/cast.js":"./next/src/cast.js?v=0.9.0-mxzgk89e","./next/src/core.js":"./next/src/core.js?v=0.9.0-mxzgk89e","./next/src/crooks.js":"./next/src/crooks.js?v=0.9.0-mxzgk89e","./next/src/fx.js":"./next/src/fx.js?v=0.9.0-mxzgk89e","./next/src/game.js":"./next/src/game.js?v=0.9.0-mxzgk89e","./next/src/harbor.js":"./next/src/harbor.js?v=0.9.0-mxzgk89e","./next/src/heli.js":"./next/src/heli.js?v=0.9.0-mxzgk89e","./next/src/levels.js":"./next/src/levels.js?v=0.9.0-mxzgk89e","./next/src/lowmem.js":"./next/src/lowmem.js?v=0.9.0-mxzgk89e","./next/src/post.js":"./next/src/post.js?v=0.9.0-mxzgk89e","./next/src/stage.js":"./next/src/stage.js?v=0.9.0-mxzgk89e","./next/src/tower.js":"./next/src/tower.js?v=0.9.0-mxzgk89e","./next/src/world.js":"./next/src/world.js?v=0.9.0-mxzgk89e"}}</script>
 <style>
 /* Steel Badge: a mid-90s arcade cabinet in daylight. Navy panels, police blue, badge gold, signal red, white figures.
    Type: a heavy condensed system sans (Impact on Windows and Mac; no web font, none of the studio's unused fonts fit). Title Case, 13 px minimum. */
@@ -161,7 +161,7 @@ html.sc #stw{display:none}
 <div id="xh"><i></i><i></i><i></i><i></i><b></b></div>
 <div id="title" class="scr on"><div class="panel">
   <div class="logo long">Steel <b>Badge</b><span>Port Halcyon Task Force</span></div>
-  <div class="tag">Episode 1 · Harbor Run</div>
+  <div class="tag">Episodes 1 And 2 · Harbor Run · Tower Siege</div>
   <div id="ld">Loading</div>
   <button class="btn r" id="bPlay" style="display:none">Start</button>
   <div id="slow" style="display:none;font:700 15px/1.45 var(--fb);letter-spacing:.03em;color:#ffd35a;margin:8px auto 0;max-width:34em">This window is using the slow built-in graphics chip. Open the game in Edge or Chrome for the full picture and frame rate.</div>
@@ -178,7 +178,7 @@ html.sc #stw{display:none}
 <div id="pause" class="scr"><div class="panel"><div class="logo" style="font-size:96px">Paused</div><button class="btn r" id="pResume">Resume</button><button class="btn g" id="pRestart">Restart</button><button class="btn g" id="pQuit">Quit To Title</button></div></div>
 <div id="changes"></div><div id="ver"></div>
 <script src="jss-pad.js?v=0.7.0"></script>
-<script type="module">import * as THREE from 'three'; const own = new Set([]); THREE.DefaultLoadingManager.setURLModifier(u => own.has(u) ? 'next/' + u + '?v=0.8.14-mxzfu7v4' : u); import('./next/src/game.js')</script>
+<script type="module">import * as THREE from 'three'; const own = new Set([]); THREE.DefaultLoadingManager.setURLModifier(u => own.has(u) ? 'next/' + u + '?v=0.9.0-mxzgk89e' : u); import('./next/src/game.js')</script>
 <script>window.JSS_CFG={slug:'steel-badge',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

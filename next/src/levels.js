@@ -10,6 +10,7 @@
 // 0.8.2: nobody appears in the open: tools/qa/entrance.mjs checks that every man is out of sight when he arrives and walks clear of doors and cover
 // 0.3.0: every gunman has a visible entrance: a door, a gap, a run in, or a rise from behind solid cover (never from behind see-through rails)
 import { buildHarbor } from './harbor.js';
+import { buildTower, OX } from './tower.js';
 
 export const LEVELS = [
   { id: 'harbor', name: 'Harbor Run', full: 'Episode 1 · Harbor Run', place: 'Port Halcyon Docks', time: 'Afternoon', clear: 'Docks Secured', build: buildHarbor,
@@ -122,5 +123,98 @@ export const LEVELS = [
           { t: 0.6, k: 'thug', bomb: true, from: [6.5, -65.3], to: [3.0, -65.0], climb: true },
           { t: 1.7, k: 'guard', from: [-6.5, -64.0], to: [-3.0, -64.0], climb: true },
           { t: 6.0, k: 'suit', to: [3.5, -67.8], pop: true }] }] } }
+    ] },
+  /* Episode 2 (0.9.0): one ride from the plaza to the roof, two lifts between. x from the tower's centre line; shifted to its place in the world below */
+  { id: 'tower', name: 'Tower Siege', full: 'Episode 2 \u00b7 Tower Siege', place: 'Halcyon Trust Tower', time: 'Sunset', clear: 'Tower Secured', build: buildTower, ox: OX,
+    boss: { name: 'Black Kite', sub: 'Black Meridian Gunship' },
+    route: [
+      { p: [0, 53] },
+      { p: [0, 44], stop: { name: 'The Plaza', beats: [
+        { look: [0, 33], acts: [
+          { t: 0.3, k: 'thug', to: [-5.6, 34.4], pop: true },
+          { t: 0.9, k: 'thug', to: [5.2, 34.4], pop: true },
+          { t: 1.5, k: 'thug', from: [-7.8, 28.6], via: [[-6.2, 28.2], [-4.9, 30.8], [-4.4, 33.7]], to: [-0.8, 35.4], run: true }] },
+        { look: [0, 32], go: 3, acts: [
+          { t: 0.3, k: 'thug', bomb: true, to: [-4.6, 34.4], pop: true },
+          { t: 0.9, k: 'guard', tpl: 'guard_swat', from: [0.2, 31.7], to: [0.2, 33.6], rope: 6.7 },
+          { t: 1.7, k: 'suit', to: [4.6, 34.4], pop: true },
+          { t: 2.5, k: 'thug', from: [7.8, 28.6], via: [[6.2, 28.2], [5.1, 30.8], [4.6, 33.7]], to: [2.0, 35.0], run: true }] },
+        { look: [0, 30, 1.8], go: 6, acts: [
+          { t: 0.2, k: 'guard', tpl: 'guard_swat', from: [-1.6, 31.7], to: [-0.9, 33.0], rope: 6.7 },
+          { t: 0.6, k: 'guard', tpl: 'guard_swat', from: [1.7, 31.7], to: [1.5, 32.9], rope: 6.7 },
+          { t: 1.5, k: 'thug', from: [-7.9, 28.7], via: [[-6.2, 28.2]], to: [-4.6, 31.2], run: true },
+          { t: 2.3, k: 'suit', from: [7.9, 28.7], via: [[6.2, 28.2]], to: [4.6, 31.0], run: true }] }] } },
+      { p: [0, 28] },
+      { p: [0, 16.2], stop: { name: 'The Lobby', beats: [
+        { look: [0, 6, 1.7], acts: [
+          { t: 0.3, k: 'thug', to: [-4.6, 6.2], pop: true },
+          { t: 0.8, k: 'thug', to: [4.2, 6.2], pop: true },
+          { t: 1.4, k: 'suit', to: [-4.0, 10.4], door: 'lob_l' },
+          { t: 2.2, k: 'thug', to: [4.0, 10.4], door: 'lob_r' }] },
+        { look: [0, 5, 1.7], go: 1.2, acts: [
+          { t: 0.2, k: 'thug', bomb: true, to: [5.6, 6.2], pop: true },
+          { t: 0.5, k: 'thug', via: [[-8.4, 9.9]], to: [-1.7, 10.0], door: 'lob_l', run: true },
+          { t: 1.3, k: 'suit', to: [-3.6, 6.2], pop: true },
+          { t: 2.0, k: 'guard', via: [[8.4, 9.9]], to: [1.6, 9.4], door: 'lob_r', run: true }] },
+        { look: [0, -5, 2.4], go: 11.2, acts: [
+          { t: 0.6, k: 'guard', tpl: 'guard_swat', from: [-1.8, -5.0], to: [-1.5, -3.4], y: 0, rope: 3.6 },
+          { t: 1.0, k: 'suit', to: [-6.4, -6.4], y: 3.6, door: 'mez_l' },
+          { t: 1.5, k: 'thug', from: [10.7, -6.8], via: [[8.4, -7.2]], to: [4.4, -2.8], run: true },
+          { t: 2.0, k: 'guard', tpl: 'guard_swat', from: [1.7, -5.0], to: [1.4, -3.2], rope: 3.6 },
+          { t: 2.6, k: 'suit', to: [6.4, -6.4], y: 3.6, door: 'mez_r' }] }] } },
+      { p: [0, -13.55] },
+      { p: [0, -17], stop: { name: 'Trading Floor', beats: [
+        { look: [0, -28], acts: [
+          { t: 0.3, k: 'thug', to: [-3.7, -25.75], pop: true },
+          { t: 0.9, k: 'thug', to: [3.9, -25.75], pop: true },
+          { t: 1.6, k: 'thug', from: [10.8, -20.5], via: [[10.8, -21.4], [8.0, -21.7]], to: [3.1, -21.8], run: true },
+          { t: 2.4, k: 'suit', to: [-6.2, -25.75], pop: true }] },
+        { look: [0, -30], go: 3, acts: [
+          { t: 0.0, k: 'guard', via: [[-9.4, -38.4], [-0.6, -37.8]], to: [-0.4, -26.6], door: 'off_l', run: true },
+          { t: 0.4, k: 'thug', bomb: true, to: [3.6, -25.75], pop: true },
+          { t: 1.2, k: 'suit', to: [-3.9, -25.75], pop: true },
+          { t: 2.0, k: 'suit', to: [6.9, -30.75], pop: true }] },
+        { look: [0, -35], go: 8, acts: [
+          { t: 0.0, k: 'guard', via: [[9.4, -38.4], [0.8, -37.8]], to: [0.6, -31.4], door: 'off_r', run: true },
+          { t: 0.4, k: 'thug', to: [-3.5, -30.75], pop: true },
+          { t: 1.0, k: 'suit', to: [3.9, -30.75], pop: true },
+          { t: 1.8, k: 'guard', via: [[-9.4, -38.4], [-1.0, -37.8]], to: [-1.0, -32.4], door: 'off_l', run: true }] }] } },
+      { p: [0, -36] },
+      { p: [0, -43.6], stop: { name: 'The Vault', beats: [
+        { look: [0, -54], acts: [
+          { t: 0.3, k: 'thug', to: [-3.6, -51.3], pop: true },
+          { t: 0.9, k: 'thug', to: [3.4, -50.1], pop: true },
+          { t: 1.6, k: 'suit', to: [1.6, -57.6], door: 'vlt_r' }] },
+        { look: [0, -55], go: 2, acts: [
+          { t: 0.2, k: 'guard', via: [[-1.4, -59.2]], to: [-1.0, -52.4], door: 'vlt_l', run: true },
+          { t: 0.8, k: 'thug', bomb: true, to: [3.2, -50.1], pop: true },
+          { t: 1.5, k: 'suit', to: [-3.4, -51.3], pop: true },
+          { t: 2.2, k: 'guard', via: [[1.4, -59.2]], to: [1.2, -53.6], door: 'vlt_r', run: true }] },
+        { look: [0, -57], go: 5, acts: [
+          { t: 0.2, k: 'suit', to: [-3.2, -57.1], pop: true },
+          { t: 0.7, k: 'guard', via: [[1.0, -59.2]], to: [0.7, -54.4], door: 'vlt_r', run: true },
+          { t: 1.4, k: 'suit', to: [3.8, -57.5], pop: true },
+          { t: 2.2, k: 'guard', via: [[-1.2, -59.2]], to: [-0.9, -55.4], door: 'vlt_l', run: true }] }] } },
+      { p: [0, -62.95] },
+      { p: [0, -67], stop: { name: 'Roof Access', beats: [
+        { look: [0, -78], acts: [
+          { t: 0.3, k: 'thug', to: [5.2, -75.5], pop: true },
+          { t: 0.9, k: 'thug', to: [-4.8, -77.7], pop: true },
+          { t: 1.6, k: 'suit', to: [-6.9, -78.4], door: 'roof' }] },
+        { look: [0, -81], go: 2, acts: [
+          { t: 0.2, k: 'thug', bomb: true, to: [4.2, -75.5], pop: true },
+          { t: 0.6, k: 'guard', via: [[-8.6, -78.6]], to: [-1.2, -79.4], door: 'roof', run: true },
+          { t: 1.4, k: 'suit', to: [6.4, -82.5], pop: true },
+          { t: 2.2, k: 'thug', to: [-4.8, -77.7], pop: true }] },
+        { look: [0, -84], go: 7, acts: [
+          { t: 0.2, k: 'guard', from: [-10.4, -87.0], via: [[-7.2, -87.0], [-2.4, -86.8]], to: [-1.6, -82.8], run: true },
+          { t: 0.7, k: 'suit', to: [5.6, -82.5], pop: true },
+          { t: 1.3, k: 'suit', to: [-5.0, -85.7], pop: true },
+          { t: 2.0, k: 'guard', via: [[-8.0, -79.2]], to: [-2.2, -80.6], door: 'roof', run: true }] }] } },
+      { p: [0, -91.5], stop: { name: 'The Helipad', beats: [
+        { look: [0, -109, 3.4], boss: true, acts: [{ t: 0.4, k: 'heli' }] }] } }
     ] }
 ];
+/* an episode built off to one side (ox): move its route and everybody in it there */
+for (const L of LEVELS) if (L.ox) { const mv = p => { if (p) p[0] += L.ox }, act = a => { mv(a.from); mv(a.to); (a.via || []).forEach(mv); (a.marks || []).forEach(mv) };
+  for (const n of L.route) { mv(n.p); mv(n.look); (n.amb || []).forEach(act); if (n.stop) for (const b of n.stop.beats) { mv(b.look); b.acts.forEach(act); (b.rage || []).forEach(act) } } }
