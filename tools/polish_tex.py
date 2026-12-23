@@ -73,7 +73,7 @@ if want('vault'):   # safe-deposit doors in three sizes, brushed steel with bras
         y += hh
     z = lambda q: np.asarray(q).astype(np.float32) / 255; B, D, M = z(bra), z(dk), z(num); H = h + _gb(B, 1.5) * .4 - _gb(D, 1) * .6 - _gb(M, .8) * .15; ao = np.clip(1 - np.clip(_gb(H, 9) - H, 0, 1) * 1.7, .15, 1) * (.35 + .65 * sm(0, .5, h)); br = _gb(rs.rand(N, N), .7); br = np.repeat(br[:, :1], N, 1) * .5 + _gb(noise(300, N), 1) * .5; dirt = fbm(6, N)
     st = np.array([.50, .515, .53]) * tone[..., None] * (.88 + .22 * br[..., None]) * (.82 + .3 * dirt[..., None]); c = st * (1 - B[..., None]) + np.array([.86, .60, .24]) * B[..., None] * (.8 + .3 * dirt[..., None]); c = c * ao[..., None] * (1 - D[..., None] * .95) * (1 - M[..., None] * .85); r = np.clip(.30 + .16 * br + .30 * (dirt - .4) + .3 * (1 - ao), .16, .9)
-    half = lambda a: np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).resize((1024, 1024), Image.BOX)).astype(np.float32) / 255; save(c, TEX, 'boxes', 88); save(nrm(H, 3.2), TEX, 'boxes_n', 90); save(half(np.repeat(r[..., None], 3, 2)), TEX, 'boxes_r', 85)
+    half = lambda a: np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).resize((1024, 1024), Image.BOX)).astype(np.float32) / 255; save(c, TEX, 'vaultbox', 88); save(nrm(H, 3.2), TEX, 'vaultbox_n', 90); save(half(np.repeat(r[..., None], 3, 2)), TEX, 'vaultbox_r', 85)
 if want('marble'):   # black marble with fine pale and gold veins
     N = 1024; w1, w2 = fbm(3, N, 6), fbm(4, N, 6); base = fbm(5, N, 6); v = np.zeros((N, N)); 
     for a, p, wd in ((w1, .5, .010), (w2, .47, .007), (.5 * w1 + .5 * w2, .53, .005), (base, .5, .004)): v = np.maximum(v, np.exp(-np.abs(a - p) / wd) * (.35 + .65 * noise(9, N)))

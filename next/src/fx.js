@@ -251,6 +251,10 @@ class Needles {
     this.g.setDrawRange(0, n); if (n) this.p.needsUpdate = this.q.needsUpdate = true }
   clear() { for (const h of this.H) { h.b = null; h.key = null; h.t = 9; h.heat = 0; h.N.length = 0 } this.g.setDrawRange(0, 0) }
 }
+/* 0.11.0 (Jacob: "seems like these shots missed"): the needles alone were too thin to read on a man half behind cover, so every round that lands on armour also shows the hit star everyone else gets, smaller and white-hot, and knocks chips off the plate */
+const CHIP = new THREE.Color(0x8d949c);
+export function plateHit(x, y, z, dist) { const s = Math.min(1.35, Math.max(0.85, dist * 0.12)); FX.impact.add({ x, y, z, life: 0.075, s0: s, s1: s * 0.45, a0: 1, a1: 1, r: rnd(0, 6.28), f0: (Math.random() * 4) | 0, vr: 6 }); FX.flashS.add({ x, y, z, life: 0.05, s0: s * 0.9, s1: s * 0.5, c: [1, 1, 1], a0: 0.9, a1: 0 });
+  for (let i = 0; i < 4; i++) FX.chunks.add({ x, y, z, vx: rnd(-2.4, 2.4), vy: rnd(1.5, 4), vz: rnd(0.4, 2.6), s: [rnd(0.03, 0.07), 0.012, rnd(0.03, 0.06)], col: CHIP, life: rnd(1, 1.6) }) }
 /* returns the heat (0 to 1), for the light on his body */
 export function armourHit(key, x, y, z, dist, head = false) { return FX.needles.hit(key, x, y, z, Math.min(1.6, Math.max(1, dist * 0.15)), head) }
 

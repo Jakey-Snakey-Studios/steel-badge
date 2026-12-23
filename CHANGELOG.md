@@ -5,10 +5,11 @@ Jacob's thirteen notes on Review 8.
 - **Officer.** The Mixamo model's own relief and shine maps, dropped by the first build, are back, over a midnight blue finish (tools/polish_tex.py). A struck metal badge with real relief sits over the heart.
 - **Roll.** The clip is a rifleman's; the arms and fingers now come from the pistol stance and the support hand is placed on the grip every frame (crooks.js twoHands).
 - **Skylight.** The lobby has a glass skylight; the two SWAT men break through it (levels.js `glass`), with 170 shards and a recorded break. A man hit on the rope holds on and slides faster; he used to stagger in mid-air.
-- **Rooms.** Lobby, trading floor and vault rebuilt: walnut, black marble, brass, carpet tiles, framed prints, desk clutter, vault doors, counting tables, bullion. Each room is photographed once at load and its own surfaces mirror it, corrected for where they stand (tower.js photographRooms); lamps throw pools instead of one even wash.
+- **Rooms.** Lobby, trading floor and vault rebuilt: walnut, black marble, brass, carpet tiles, framed prints, desk clutter, vault doors, counting tables, bullion. Each room has a baked photograph and its own surfaces mirror it, corrected for where they stand (tower.js photographRooms); lamps throw pools instead of one even wash.
 - **Reflex.** Rounds leave rings that bend the picture, a wave opens and closes the dive, dust hangs, casings float, colours split at the edges, fire and brass stay warm while the air goes cold. Still automatic, still one trigger.
 - **Gunship.** Blurred rotor discs that keep their speed in slow motion; panel lines, rivets and worn edges; dark mirrored canopy.
 - **Armour hits.** Rounds on guards showed only thin needles, which read as misses. They now show the hit star and knock chips off the plate.
+- **Loading.** The warm-up built shaders for the wrong picture buffer, so a second set was built on first use. It now builds the right one once. Room reflections are baked files (tools/rooms.mjs; run it twice after changing a room).
 
 ## 0.10.0 (Dec 23, 2026)
 Jacob: "more ways to regenerate health, not too much but enough to help stay alive in proportion to hits" and "a bullet time or reflex mechanic ... including a camera cinematic of the player making dramatic dives".

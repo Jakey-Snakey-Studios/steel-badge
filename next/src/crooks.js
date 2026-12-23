@@ -7,7 +7,7 @@ import { THREE, S, cam, rnd, clamp, opt, hitStop, shake, CLOCK } from './core.js
 import { template, rig, play, TPL, strideTs, clipLen, HITLIGHT } from './cast.js';
 import { snd, impact } from './audio.js';
 import { W } from './world.js';
-import { sparks, FX, muzzleLight, burst, impactHit, armourHit } from './fx.js';
+import { sparks, FX, muzzleLight, burst, impactHit, armourHit, plateHit } from './fx.js';
 
 const V3 = THREE.Vector3;
 /* who is who: model variants, hits to drop, lock-on time (s; 0.3.0: all inside the genre's measured 1.2-1.7 s), score. armour halves torso damage. tint: clothing colour variants */
@@ -231,7 +231,7 @@ export function hitCrook(h, d, dmg = 1, power = 1) {
   const p = h.p, zb = e.c.zbone;
   /* 0.7.0 (Jacob, 21 Dec 2026): no more white body flash. Every hit, juggles included, throws an arcade hit star at the point it strikes, and lights the body round it */
   const far = cam.position.distanceTo(p); let glow = 1; hlFade = 9;
-  if (e.D.armour) { glow = 0.85 + 0.55 * armourHit(e, p.x, p.y, p.z, far, z === 'head'); hlFade = 6 }   /* 0.8.8: SWAT and the boss: needles and a glow that build up under fire */
+  if (e.D.armour) { glow = 0.85 + 0.55 * armourHit(e, p.x, p.y, p.z, far, z === 'head'); hlFade = 6; plateHit(p.x, p.y, p.z, far) }   /* 0.8.8: SWAT and the boss: needles and a glow that build up under fire */
   else impactHit(p.x, p.y, p.z, far, z === 'head', dir.x, dir.z);
   HITLIGHT.value.set(p.x, p.y, p.z, glow);
   // the strike at the hit point
@@ -254,6 +254,8 @@ export function hitCrook(h, d, dmg = 1, power = 1) {
   if (march) { for (const k of e.kicks) k.v *= 0.25;   /* 0.8.6: he shrugs rounds off as he struts; at 0.55 rapid fire had him bobbing */
     shake(0.03) } else { hitStop(boss ? 0.02 : 0.035); shake(boss ? 0.04 : 0.06) }
   if (e.hp <= 0) { e.alive = false; die(e, dir, side, z); HOOK.onKill && HOOK.onKill(e, z, p); return }
+  /* 0.11.0 (Jacob, on the man on the rope: "not right animation"): a round that doesn't kill him used to throw him into a standing stagger in mid-air. He keeps both hands on the rope and comes down faster */
+  if (e.state === 'rope') { e.slip = true; HOOK.onHit && HOOK.onHit(e, z, p); return }
   // a hit always breaks the aim (the genre's rule): the ring resets and he staggers through a directional reaction
   if (boss ? e.arrived && Math.random() < 0.35 : true) {   /* 0.8.2: nothing stops the boss on his way out: he can't be pinned in the doorway */ const nm = hitClip(e, dir, z), ts = boss ? 1.5 : 1.25; e.state = 'stagger'; e.t = 0; e.aimT = 0;
     e.stag = clamp(clipLen(e.c, nm) / ts * 0.72, 0.4, 1.1) + (e.knee ? 0.25 : 0); play(e.c, nm, { once: true, fade: 0.06, ts }) }
@@ -362,6 +364,13 @@ function hold(e, k, w, wl = w, dt = 0.016) { const bn = e.c.bn, gun = bn.Gun; if
   const lp = new V3().copy(gr).addScaledVector(aim, -0.15), wo = e.c.hands.Left.wo; if (wo) sup.addScaledVector(fl, e.c.hands.Left.on[0] * sc).addScaledVector(want, e.c.hands.Left.on[1] * sc).sub(_w.copy(wo).multiplyScalar(sc).applyQuaternion(handQ(e, 'Left', fl, lp)));
   ik2(bn.LeftArm, bn.LeftForeArm, bn.LeftHand, sup, _pl.set(-rx, -0.6, -rz), wl); turnHand(e, 'Left', fl, lp, wl) }
 
+/* 0.11.0: the same support hand for the officer's roll, measured from the gun itself so it stays on whichever way up he is */
+export const copHands = (root, bn) => handsOf('cop', { root, bn });
+export function twoHands(root, bn, hands) { const gun = bn.Gun; if (!gun || !hands || !bn.LeftForeArm) return; const e = { c: { hands, bn } }, k = root.scale.y; grasp(e, 'Right', 1); grasp(e, 'Left', 1); root.updateMatrixWorld(true);
+  gun.getWorldQuaternion(_wq); const aim = new V3(0, 1, 0).applyQuaternion(_wq), want = new V3(0, 0, 1).applyQuaternion(_wq), gr = new V3().crossVectors(aim, want), fl = new V3().copy(aim).addScaledVector(want, -0.45).addScaledVector(gr, 0.25).normalize();
+  const sup = gun.getWorldPosition(new V3()).addScaledVector(want, -0.045).addScaledVector(gr, -0.05).addScaledVector(fl, -hands.Left.len * k * 0.62), pole = bn.LeftArm.getWorldPosition(new V3()).sub(bn.RightArm.getWorldPosition(_a)).normalize().addScaledVector(bn.Spine2.getWorldPosition(_b).sub(bn.Hips.getWorldPosition(_a)).normalize(), -0.8);
+  ik2(bn.LeftArm, bn.LeftForeArm, bn.LeftHand, sup, pole, 1); turnHand(e, 'Left', fl, new V3().copy(gr).addScaledVector(aim, -0.15), 1) }
+
 // ---------- each frame ----------
 const _cp = new V3(), _fq = new THREE.Quaternion();
 /* the firebomber's throw: where the clip starts, its speed, when the bottle leaves his hand and when he is done (seconds) */
@@ -374,7 +383,7 @@ export function stepCrooks(dt, view) {
     if (e.state === 'wait') { if (e.t >= 0.35) { e.state = 'enter'; e.t = 0; c.root.visible = true } }
     else if (e.state === 'pop') { e.lift = Math.min(0, e.lift + dt * 4.2); if (e.lift >= 0) { e.state = 'ready'; e.t = 0 } e.face = turn(e.face, toCam, dt * 10) }
     else if (e.state === 'climb') { e.lift = Math.min(0, e.lift + dt * (e.lift < -1.1 ? 3.4 : 2.7)); if (e.lift >= 0) { e.state = 'enter'; e.t = 0; impact('stone', e.x, e.z) } }
-    else if (e.state === 'rope') { if (e.t > 0.3) { c.root.visible = true; e.lift = Math.max(0, e.lift - dt * Math.min(5.6, 1.6 + e.lift * 3.2)) }
+    else if (e.state === 'rope') { if (e.t > 0.3) { if (a.glass !== undefined && !e.broke) { e.broke = true; HOOK.onGlass && HOOK.onGlass(a.glass, e) } c.root.visible = true; e.lift = Math.max(0, e.lift - dt * Math.min(e.slip ? 7.5 : 5.6, 1.6 + e.lift * 3.2)) }
       if (e.lift <= 0.02) { e.lift = 0; e.state = 'enter'; e.t = 0; impact('stone', e.x, e.z); for (let j = 0; j < 6; j++) FX.puff.add({ x: e.x + rnd(-0.2, 0.2), y: 0.1, z: e.z + rnd(-0.2, 0.2), vx: rnd(-1.2, 1.2), vy: rnd(0.1, 0.5), vz: rnd(-1.2, 1.2), life: rnd(0.4, 0.8), s0: 0.25, s1: 0.9, c: [0.7, 0.67, 0.62], a0: 0.3, a1: 0, drag: 3 }) } }
     else if (e.state === 'enter') { while (e.pi < e.path.length - 1 && Math.hypot(e.path[e.pi][0] - e.x, e.path[e.pi][1] - e.z) < 0.3) e.pi++;
       const to = e.path[e.pi], dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz), sp = a.run ? 4.2 : 2.2;
