@@ -6,6 +6,9 @@ Jacob: "more ways to regenerate health, not too much but enough to help stay ali
 - **The officer** (tools/cast/cop.py): Mixamo's Vanguard in police navy, cyan visor, shield, POLICE on the back, the player's own pistol in hand, aimed at the nearest gunman.
 - **Health.** 9 points of takedowns bring a badge back, a third quicker for each further badge missing; every fifth hit on a boss counts. A stop with no hits gives one back. At two badges or fewer one man per stop drops a field kit, and jamming the gunship's gun can too.
 - Fixed from the editor pass: gunship rockets fly straight at the visor and stay on screen to the end (each one used to slide off it for its last 0.3 s); the two lobby balcony men, only heads above a wall, now run in on the floor.
+- A dive with nobody left in view ends after 0.8 s and puts 70% of the unused time back in the meter.
+- The second pair in the first Lobby wave runs in (they walked 10 m, leaving the screen empty for about 4 s).
+- Shot-down rockets burst into fire and dark smoke (they were a flat red ball), and scores show below the boss bar instead of behind its name.
 - In Reflex the picture cools, the edges streak while the camera is outside, rounds can be seen in the air, and the music drags.
 
 ## 0.9.1 (Dec 23, 2026) New Menus And HUD (Live)
