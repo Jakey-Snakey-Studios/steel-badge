@@ -2,7 +2,7 @@
 
 Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller where the game has one, 60 fps cap). The iPad mini is no longer the target or the release gate: keep touch play working where it exists, but never trade PC quality for it. Only Scrap Dome stays iPad mini first.
 
-Stage: First Playable   Current version: 0.9.1 live, 0.11.1 on the test page
+Stage: First Playable   Current version: 0.11.1 live
 
 **Lead light gun game (Jacob, Dec 20, 2026).** Steel Badge is the light gun game to finish first, and it is cabinet-first: built for Jacob's 2-player arcade cabinet (two light guns, two joysticks, RTX 3050 desktop, TV), then mouse on PC and touch on iPad. Nobody Leaves Hollis Street and Erebus are paused until Steel Badge reaches 1.0. Cabinet spec: `docs/cabinet-layer.md`.
 
@@ -28,9 +28,9 @@ Stage: First Playable   Current version: 0.9.1 live, 0.11.1 on the test page
 - [x] Jacob signed off 0.9.1 and it went live, with Episode 2 — Dec 23, 2026
 - [ ] X-Gunner check on the cabinet when it arrives: does it have a joystick (gamepad) mode, so two guns can be told apart in the browser? Button map, off-screen reload, calibration — Dec 20, 2026
 - [x] Episode 2: Tower Siege (Medium), live in 0.9.1. Bank tower hostage takeover, lobby to the rooftop. Boss: an attack helicopter — Dec 20, 2026
-- [x] Two notes from Review 9: the gunship flies by leaning, the floating billboard is gone; plus the dead melt into the ground, Jacob's rule for every game (0.11.1, test page), waiting for Review 10 — Dec 23, 2026
-- [x] Thirteen notes from Review 8: officer finish and pistol grip, skylight entry, tower interiors, stronger Reflex, gunship finish, armour hits, faster loading (0.11.0, test page), reviewed — Dec 23, 2026
-- [x] Reflex dives and health recovery (0.10.0, test page), waiting for Jacob's play — Dec 23, 2026
+- [x] Two notes from Review 9: the gunship flies by leaning, the floating billboard is gone; plus the dead melt into the ground, Jacob's rule for every game (0.11.1), live — Dec 23, 2026
+- [x] Thirteen notes from Review 8: officer finish and pistol grip, skylight entry, tower interiors, stronger Reflex, gunship finish, armour hits, faster loading (0.11.0), live in 0.11.1 — Dec 23, 2026
+- [x] Reflex dives and health recovery (0.10.0), live in 0.11.1 — Dec 23, 2026
 - [ ] Episode 3: Midnight Line (Hard). Elevated train chase, tunnel and rail yard. Boss: an armoured truck — Dec 20, 2026
 - [ ] Episode 4: Meridian Point (Final). The syndicate's island refinery HQ. Boss: the syndicate leader — Dec 20, 2026
 - [ ] Episode 1 boss rig: Brick Halloran on an armoured forklift. In 0.8.0 he fights beside his car; the asset library has no realistic forklift, so one has to be sourced first — Dec 20, 2026
