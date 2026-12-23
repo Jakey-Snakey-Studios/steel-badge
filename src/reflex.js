@@ -56,14 +56,17 @@ function stepRounds(dt, eye) { for (const b of BUL) { if (b.life <= 0) continue;
 
 // ---------- starting and stopping ----------
 const gunOf = (e, out) => { const g = e.c && e.c.bn && e.c.bn.Gun; return g ? g.getWorldPosition(out) : out.set(e.x, 1.3, e.z) };
+/* is there room to come down on that side? */
+function land(eye, right, s) { for (const f of [0.2, 0.8, 1.4, 2.0]) { _b.set(right.x * s * 2.9 + right.z * f, 0, right.z * s * 2.9 - right.x * f); const L = _b.length(); if (rayCover3(_q3.copy(eye).setY(0.45), _b.divideScalar(L), L + 0.3)) return false } return true }
+const _q3 = new V3();
 /* men: the armed men in the fight; eye: where the cop stands; floor: its height; by: whoever forced it */
 export function startReflex(men, eye, look, by, easy) { if (RX.st !== 'off') return false; RX.st = C.o ? 'cine' : 'fp'; RX.t = 0; RX.m = 0; RX.kills = 0; RX.uses++; RX.dur = easy ? 4.4 : 3.6; RX.men = men.slice(); RX.eye0 = eye.clone(); RX.look = Math.atan2(look.x - eye.x, eye.z - look.z);   /* 0 = straight down the rail (-z) */
-  /* which way and how low: whichever spot sees the most of them, lowest first */
+  /* which way and how low: whichever spot sees the most of them, lowest first: the chest counts for more than the head */
   let bs = -1; const right = _c.set(Math.cos(RX.look), 0, Math.sin(RX.look)).clone(), pref = RX.uses % 2 ? 1 : -1;
-  for (const s of [pref, -pref]) for (const h of [0.62, 0.85, 1.1]) { _a.copy(eye).addScaledVector(right, s * 0.95); _a.y = h; let n = 0; _b.subVectors(_a, eye); const L = _b.length(); if (rayCover3(eye, _b.divideScalar(L), L + 0.25)) n -= 3;
-      for (const e of men) { const hd = e.c.zb && e.c.zb.head || e.c.spine; if (!hd) continue; hd.getWorldPosition(_b).sub(_a); const l = _b.length(); if (!rayCover3(_a, _b.divideScalar(l), l - 0.3)) n++ } if (n > bs + (s === pref ? 0 : 0.5) || bs === -1 && n >= 0) { bs = n; RX.side = s; RX.low = h } }
+  for (const s of [pref, -pref]) for (const h of [0.65, 0.9, 1.15, 1.4]) { _a.copy(eye).addScaledVector(right, s * 0.95); _a.y = h; let n = 0; _b.subVectors(_a, eye); const L = _b.length(); if (rayCover3(eye, _b.divideScalar(L), L + 0.25)) n -= 3; if (!land(eye, right, s)) n -= 1.6;
+      for (const e of men) for (const [q, w] of [[e.c.spine, 1], [e.c.zb && e.c.zb.head, 0.5]]) { if (!q) continue; q.getWorldPosition(_b).sub(_a); const l = _b.length(); if (!rayCover3(_a, _b.divideScalar(l), l - 0.3)) n += w } if (n > bs + 0.25 || bs === -1 && n >= 0) { bs = n; RX.side = s; RX.low = h } }
   if (bs < 0) { RX.side = pref; RX.low = 1.1 }
-  RX.right = right; const M = RX.move = MOVES[(RX.uses - 1) % MOVES.length]; RX.fire = 0; RX.by = by || null;
+  RX.right = right; let M = MOVES[(RX.uses - 1) % MOVES.length]; if (M.id === 'dive' && !land(eye, right, RX.side)) M = MOVES[1]; RX.move = M;   /* no room for a full-length leap: he rolls */ RX.fire = 0; RX.by = by || null;
   if (C.o) { const c = RX.act = C.act[M.clip(RX.side)]; C.mx.stopAllAction(); if (!c) { RX.st = 'fp' } else { c.reset(); c.setLoop(THREE.LoopOnce); c.clampWhenFinished = true; c.play(); RX.ct = M.a; C.mx.setTime(M.a); C.o.position.set(0, 0, 0); C.o.rotation.set(0, 0, 0); C.o.updateMatrixWorld(true); C.bones.Hips.getWorldPosition(C.hips0); C.hips0.y = 0;
       RX.yaw = Math.PI - RX.look - (M.face ? RX.side * M.face : 0); C.o.visible = true; placeCop() } }
   document.body.classList.add('rx'); document.body.classList.toggle('cine', RX.st === 'cine'); snd('rxin', { vol: 0.95, det: 0, gap: 0 }); snd('sub', { vol: 0.5, gap: 0 }); return true }
@@ -96,14 +99,14 @@ export function stepCine(rdt, sdt, fov) { stepRounds(sdt, cam.position); if (RX.
   { let up = 0; for (const [n, r] of FLOOR) { const b = C.bones[n]; if (b) up = Math.max(up, r - b.getWorldPosition(_a).y) } if (up > 0) { C.o.position.y += up; C.o.updateMatrixWorld(true) } }
   const h = C.bones.Hips.getWorldPosition(_a).clone(), fw = _b.set(Math.sin(RX.look), 0, -Math.cos(RX.look)).clone(), s = RX.side, P = new V3(), L = new V3().copy(h);
   /* three ways to see it, always looking on toward the gunmen: from behind and rising, beside him, and right down on the ground */
-  if (M.cam === 'track') P.copy(h).setY(0.42).addScaledVector(fw, -1.0 + 0.5 * u).addScaledVector(RX.right, s * (2.5 - 0.4 * u));
+  if (M.cam === 'track') P.copy(h).setY(0.42).addScaledVector(fw, -1.0 + 0.5 * u).addScaledVector(RX.right, s * (2.45 - 0.4 * u));
   else if (M.cam === 'back') P.copy(RX.eye0).setY(0.75 + 0.35 * u).addScaledVector(fw, -2.3 + 0.7 * u).addScaledVector(RX.right, s * (-0.7 + 1.5 * u));
   else if (M.cam === 'side') P.copy(RX.eye0).setY(1.15 - 0.45 * u).addScaledVector(fw, -1.9).addScaledVector(RX.right, s * (2.0 - 0.7 * u));
   else if (M.cam === 'front') { P.copy(RX.eye0).setY(0.7 - 0.25 * u).addScaledVector(fw, -0.75 - 0.35 * u).addScaledVector(RX.right, s * (3.5 - 0.35 * u)) }
   else P.copy(RX.eye0).setY(0.32 + 0.2 * u).addScaledVector(fw, -2.1 + 0.5 * u).addScaledVector(RX.right, s * (1.7 - 0.9 * u));
   L.addScaledVector(fw, M.cam === 'front' || M.cam === 'track' ? 0.6 : 1.4); L.y = Math.max(0.55, L.y * 0.75 + 0.35);
   /* never through a wall or a crate */
-  _c.subVectors(P, _a.set(RX.eye0.x, 1.2, RX.eye0.z)); const l = _c.length(), hit = rayCover3(_a, _c.divideScalar(l), l + 0.3); if (hit) P.copy(_a).addScaledVector(_c, Math.max(1.2, hit.t - 0.3));
+  _c.subVectors(P, _a.set(RX.eye0.x, 1.2, RX.eye0.z)); const l = _c.length(), hit = rayCover3(_a, _c.divideScalar(l), l + 0.4); if (hit) P.copy(_a).addScaledVector(_c, Math.max(0.9, hit.t - 0.4));
   cam.position.copy(P); cam.lookAt(L); cam.rotateZ(-s * (0.05 + 0.16 * u)); cam.fov = fov * (1.12 - 0.1 * u); cam.updateProjectionMatrix(); cam.updateMatrixWorld() }
 /* clean shooting fills the meter */
 export function charge(n, easy) { if (RX.st !== 'off') return false; const f = RX.m < 1; RX.m = Math.min(1, RX.m + n / (easy ? 9 : RX.need)); return f && RX.m >= 1 }

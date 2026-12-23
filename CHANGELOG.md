@@ -5,6 +5,7 @@ Jacob: "more ways to regenerate health, not too much but enough to help stay ali
 - **Reflex** (src/reflex.js). Takedowns fill a meter (12 points; headshots and disarms 2). When it's full, the next shot that would have cost a badge becomes a dive, and so does being outnumbered. 1.35 s outside the officer (leap left or right, combat roll, slide), then 3.6 s first person, low and tilted, the world at 26% and the gun at full speed. Nothing hurts the cop until it ends. The trigger skips the outside shot. Still one trigger.
 - **The officer** (tools/cast/cop.py): Mixamo's Vanguard in police navy, cyan visor, shield, POLICE on the back, the player's own pistol in hand, aimed at the nearest gunman.
 - **Health.** 9 points of takedowns bring a badge back, a third quicker for each further badge missing; every fifth hit on a boss counts. A stop with no hits gives one back. At two badges or fewer one man per stop drops a field kit, and jamming the gunship's gun can too.
+- Fixed from the editor pass: gunship rockets fly straight at the visor and stay on screen to the end (each one used to slide off it for its last 0.3 s); the two lobby balcony men, only heads above a wall, now run in on the floor.
 - In Reflex the picture cools, the edges streak while the camera is outside, rounds can be seen in the air, and the music drags.
 
 ## 0.9.0 (Dec 22, 2026)

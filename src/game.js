@@ -22,7 +22,7 @@ export const CHANGES = [
   ['0.10.0 Reflex', 'Reflex: clean shooting fills a meter under your badges. When it is full, the next shot that would have hit you becomes a dive: the camera cuts outside to show the officer leap, roll or slide clear, then you are back behind the gun with the world in slow motion and your trigger at full speed',
     'It fires by itself, also when you are outnumbered. Pull the trigger to cut the dive short and get straight to shooting. Takedowns in Reflex pay double',
     'Your officer on screen for the first time: Port Halcyon Police armour, shield and visor',
-    'Badges grow back: takedowns rebuild a lost badge (headshots and disarms count double), and the more you have lost, the quicker it goes. A stop cleared without a hit gives one back, and when you are down to two, a downed man drops a field kit: shoot it'],
+    'Badges grow back: takedowns rebuild a lost badge (headshots and disarms count double), and the more you have lost, the quicker it goes. A stop cleared without a hit gives one back, and when you are down to two, a downed man drops a field kit: shoot it', 'The gunship\'s rockets now stay on screen all the way in, so every one can be shot down'],
   ['0.9.0', 'Episode 2, Tower Siege: storm the Halcyon Trust tower from the plaza to the roof', 'Five shootouts, two lift rides, and a gunship over the helipad: break its gun runs, shoot its rockets down and hit the engines'],
   ['0.8.14', 'Real ricochets: recorded .22 rounds whining off steel, concrete and cars'],
   ['0.8.13', 'Bullets sound like what they hit: steel, concrete and car bodies, from real recordings', 'The cop moves faster between fights and when pushing up', 'The title screen says so when the browser is using the slow graphics chip'],
@@ -307,7 +307,7 @@ function stepView(dt, rdt) {
   if (b) { tx = b.look[0]; tz = b.look[1]; ty = b.look[2] || 1.5 } else if (al) { tx = al[0]; tz = al[1] } else { tx = VIEW.x + VIEW.tx * 12; tz = VIEW.z + VIEW.tz * 12 }
   if (b && HELI.on) { const p = HELI.p; tx = b.look[0] + clamp(p.x - b.look[0], -9, 9) * 0.7; tz = p.z; ty = clamp(p.y * 0.75 + 0.6, 1.2, 5) }
   /* 0.8.0: the view leans a little toward the men still standing, slowly enough that it never pulls an aim off */
-  if (b || al) { let n = 0, sx2 = 0; for (const e of CR) if (e.alive && !e.D.civ && e.state !== 'wait') { n++; sx2 += Math.atan2(e.x - VIEW.x, Math.max(1, VIEW.z - e.z)) } const L = Math.max(4, VIEW.z - tz), w = n ? clamp(sx2 / n, -0.5, 0.5) * 0.22 * L : 0; VIEW.lean = (VIEW.lean || 0) + (w - (VIEW.lean || 0)) * (1 - Math.exp(-rdt * 1.1)); tx += VIEW.lean } else VIEW.lean = 0;
+  if (b || al) { let n = 0, sx2 = 0; for (const e of CR) if (e.alive && !e.D.civ && e.state !== 'wait') { n++; sx2 += Math.atan2(e.x - VIEW.x, Math.max(1, VIEW.z - e.z)) } const L = Math.max(4, VIEW.z - tz), w = n ? clamp(sx2 / n, -0.5, 0.5) * (RX.k > 0 ? 0.75 : 0.22) * L : 0; VIEW.lean = (VIEW.lean || 0) + (w - (VIEW.lean || 0)) * (1 - Math.exp(-rdt * (RX.k > 0 ? 3.5 : 1.1))); tx += VIEW.lean } else VIEW.lean = 0;
   const k = 1 - Math.exp(-rdt * (b ? 3.4 : 4.2)); VIEW.lx += (tx - VIEW.lx) * k; VIEW.ly += (ty - VIEW.ly) * k; VIEW.lz += (tz - VIEW.lz) * k;
   CAM.trauma = Math.max(0, CAM.trauma - rdt * 1.6); const s = CAM.trauma * CAM.trauma, t = CLOCK.t * 31;
   const sx = s * 0.16 * (Math.sin(t * 1.3) + Math.sin(t * 2.9) * 0.5), sy = s * 0.12 * Math.cos(t * 1.7);
