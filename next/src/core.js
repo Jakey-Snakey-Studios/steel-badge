@@ -1,15 +1,16 @@
 // Major Invasion core: renderer, scene, camera, device tier, loaders, timers, small helpers.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HANDHELD, PHONE, fitModels } from './lowmem.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 export { THREE };
 
 export const $ = id => document.getElementById(id);
 // ?tier=touch|phone|desktop forces a device tier (testing the iPad budget on a laptop); ?pr= forces the pixel ratio
-const Q = new URLSearchParams(location.search), TIER = Q.get('tier');
-export const TOUCH = TIER ? TIER !== 'desktop' : matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-export const PHONE = TIER ? TIER === 'phone' : TOUCH && Math.min(screen.width, screen.height) <= 500;
+const Q = new URLSearchParams(location.search);
+export const TOUCH = HANDHELD;   /* 0.8.1: a touchscreen PC is a PC */
+export { PHONE };
 export const SHOWCASE = /showcase/.test(location.hash);
 document.documentElement.classList.toggle('touch', TOUCH);
 export const rnd = (a, b) => a + Math.random() * (b - a);
@@ -44,10 +45,13 @@ export function fitView() {
 }
 addEventListener('resize', fitView); fitView();
 // last resort only: the cost is cut elsewhere first, and it never drops below a sharp floor
+const PR_FULL = PR;
+export function fullRes() { if (!LINES && PR < PR_FULL) { PR = PR_FULL; R.setPixelRatio(PR) } }
 export function lowerRes() { if (!LINES && PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR) } }
 
 // ---------- game clock timers (never setTimeout for gameplay) ----------
-export const CLOCK = { t: 0 };
+/* k: this step as a share of a 60 fps frame, for anything spawned every frame; h: life of a glow that is re-added every frame (as many frames long at any frame rate, so it is as bright at 165 fps as at 60) */
+export const CLOCK = { t: 0, k: 1, h: 0.03 };
 const LATER = [];
 export const later = (dt, fn) => LATER.push({ at: CLOCK.t + dt, fn });
 export function stepLater() { for (let i = LATER.length - 1; i >= 0; i--) if (LATER[i].at <= CLOCK.t) { const f = LATER[i].fn; LATER.splice(i, 1); f() } }
@@ -55,7 +59,7 @@ export const clearLater = () => LATER.length = 0;
 
 // ---------- loading (retries: Pages returns 503s while it publishes) ----------
 // 0.25.1: the street, city and kit models ship Draco-compressed (decoder bundled in lib/draco, no CDN)
-const GL = new GLTFLoader(); GL.setMeshoptDecoder(MeshoptDecoder); GL.setDRACOLoader(new DRACOLoader().setDecoderPath('lib/draco/').setDecoderConfig({ type: 'wasm' }));
+const GL = fitModels(new GLTFLoader()); GL.setMeshoptDecoder(MeshoptDecoder); GL.setDRACOLoader(new DRACOLoader().setDecoderPath('lib/draco/').setDecoderConfig({ type: 'wasm' }));
 const TL = new THREE.TextureLoader();
 export const LOAD = { req: 0, done: 0, onProg: null };
 const prog = () => LOAD.onProg && LOAD.onProg(LOAD.done / Math.max(1, LOAD.req));

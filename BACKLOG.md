@@ -2,7 +2,7 @@
 
 Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller where the game has one, 60 fps cap). The iPad mini is no longer the target or the release gate: keep touch play working where it exists, but never trade PC quality for it. Only Scrap Dome stays iPad mini first.
 
-Stage: First Playable   Current version: 0.8.0
+Stage: First Playable   Current version: 0.8.1
 
 **Lead light gun game (Jacob, Dec 20, 2026).** Steel Badge is the light gun game to finish first, and it is cabinet-first: built for Jacob's 2-player arcade cabinet (two light guns, two joysticks, RTX 3050 desktop, TV), then mouse on PC and touch on iPad. Nobody Leaves Hollis Street and Erebus are paused until Steel Badge reaches 1.0. Cabinet spec: `docs/cabinet-layer.md`.
 
@@ -10,13 +10,14 @@ Stage: First Playable   Current version: 0.8.0
 - [ ] Episodes 1 to 4 playable start to finish, each with its boss (Harbor Run, Tower Siege, Midnight Line, Meridian Point)
 - [ ] Cabinet layer: two players with drop-in, coin/start keys and Free Play, attract mode, top 10 with initials, calibration and gun-test screen, per-player continues
 - [ ] X-Gunner checked on the cabinet: joystick mode for two guns, button map, off-screen reload
-- [ ] Cop pistol viewmodel with hands
+- [x] First-person gun: big futuristic pistol, no hand (0.8.1)
 - [ ] Licensed music chosen by Jacob (stage, boss, results)
 - [ ] Holds 60 fps on the cabinet's RTX 3050 with no frame spikes at stops or the boss
 - [ ] Mouse play on PC and touch play on iPad still work
 - [ ] Jacob's sign-off on the cabinet
 
 ## P1 (Fix Now)
+- [x] 0.8.1 phone and iPad memory fix: works on Jacob's phone, live. Still to check on a real iPad — Dec 22, 2026
 - [ ] Cabinet layer step 1: top 10 high scores with initials, coin/start keys (5/6 coin, 1/2 start), Free Play default — Dec 20, 2026
 - [ ] Cabinet layer step 2: attract mode (bot demo, high-score table, Press Start) after 60 s idle — Dec 20, 2026
 - [ ] Cabinet layer step 3: two-player state, HUD, P2 drop-in (P2 on a gamepad gun), per-player continues — Dec 20, 2026

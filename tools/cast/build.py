@@ -3,7 +3,7 @@
 # rest-direction correction, so A-pose and T-pose bodies both work), decimates, shrinks textures and exports a GLB.
 import bpy, os, re, sys, json, math
 from mathutils import Vector, Matrix, Quaternion
-D = r"C:\Users\jayda\AppData\Local\Temp\claude\s\963564312072\scratchpad\cast"
+D = os.environ.get("SB_CAST") or os.path.join(os.environ.get("TEMP", "."), "sb_cast")   # sources of the 0.3.0 cast and the build report
 SRC = D + r"\src"; OUTD = r"C:\Users\jayda\Downloads\Claude\repos\steel-badge\assets\cast"
 MX = r"C:\Users\jayda\Downloads\Game Assets\Mixamo"
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -183,9 +183,11 @@ CLIPS = [
     ('die_sl', MG + 'Standing React Death Left.fbx'), ('die_sr', MG + 'Standing React Death Right.fbx'),
     ('die_sf', MG + 'Standing React Death Forward.fbx'), ('die_sb', MG + 'Standing React Death Backward.fbx'),
     ('idle_civ', MG + 'standing idle.fbx'), ('walk_civ', MG + 'Standing Walk Forward.fbx'), ('run_civ', MG + 'Standing Run Forward.fbx'),
+    ('rope', 'Steel Badge/anims/Climbing A Rope.fbx'),   # 0.8.4: only the SWAT man uses it; tools/cast/rope.py cuts it into assets/cast/mx/rope.json
+    ('swagger', 'Knuckle Row/Brannigan/walk_swagger.fbx'), ('throw', 'Packs/Soccer Game Pack/goalkeeper overhand throw.fbx'),   # 0.8.6: the boss's walk and the firebomber's throw, cut out the same way
     ('hands', ('hands', 'idle')), ('cower', ('cower', MG + 'Crouch Idle.fbx')),
 ]
-LOOP = {'idle', 'walk', 'run', 'kneel', 'idle_civ', 'walk_civ', 'run_civ', 'cower', 'hands'}
+LOOP = {'idle', 'walk', 'run', 'swagger', 'kneel', 'idle_civ', 'walk_civ', 'run_civ', 'cower', 'hands'}
 
 # ---------------- characters ----------------
 def classify(img, mat):

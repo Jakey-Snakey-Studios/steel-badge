@@ -1,5 +1,99 @@
 # Steel Badge Changelog
 
+## 0.8.14 (Dec 22, 2026)
+- Six real .22 ricochets (Freesound, CC0) replace the old gadget-pack whine everywhere, about 4 in 10 shots off steel, fewer off concrete and cars. Boots landing and guns dropping no longer set one off.
+
+## 0.8.13 (Dec 22, 2026)
+Jacob: "bullet sounds need to be real ... hitting objects and ricochet sounds", "feels slow when moving".
+- Bullet strikes have their own recorded takes (6 steel, 5 concrete, 3 car body; `tools/bullet_sfx.py`), picked by the surface (`b.m` on cover boxes), louder and a beat after the shot. Boots landing and guns dropping keep the old sounds. The ricochet whine is still the old one.
+- Walk between fights 6 to 8 m/s, pushing up in a fight 1.7 to 3 m/s, pause between waves 0.9 to 0.5 s.
+- The title screen warns when the browser draws on the built-in Intel chip.
+
+## 0.8.12 (Dec 22, 2026)
+Jacob: "poor framerate and graphics? how is this possible".
+- three.js was re-checking 131 materials in full every frame; now about 2 (`steadyMats` in src/game.js). Causes: the 0.8.0 effects pass couldn't see the lights, so the light setup seemed to change twice a frame; two-sided glass was drawn in two goes; car parts shared materials between meshes with and without tangents. Stills before and after match.
+- Measured on the RTX 4060 laptop: when the graphics chip passes about 87 C it slows itself from 2670 to 1710 MHz, whatever is drawing.
+
+## 0.8.11 (Dec 22, 2026)
+Jacob on the tattooed dealer: "this guy is a little strange".
+- His skeleton's wrist joints miss his gloves: the right one sits up the forearm, the left one in the palm. So the gun lay at the heel of his glove, too far out for the other hand, which rolled palm-up. The gun now sits by the knuckles (`gs` in `handsOf`), comes back to arm's length, and the left hand uses his real wrist (`WRIST`).
+
+## 0.8.10 (Dec 22, 2026)
+Jacob on the 0.8.9 holds: "arms are clipping".
+- The idle clips stand about 26 degrees side-on with the gun shoulder back, so the gun arm cut up to 4 cm into the chest. `square` in src/crooks.js turns the body from the hips until the shoulders face the cop, lets the spine take what is left, and turns the neck back so the face stays put.
+- The ready grip sits nearer the gun shoulder and both elbows go further out.
+
+## 0.8.9 (Dec 22, 2026)
+Jacob: "we've lost frame rate and graphics" and "none of these guys are holding the gun right".
+- Sharpness: the title screen's speed check counted loading as one slow frame, so a 125% display fell from pixel ratio 1.25 to 1.0 (64% of the pixels) at once, for good. Stalls and hidden tabs no longer count, the median of 3 s decides, and full resolution comes back. The same fault is in 0.8.1 live.
+- The test page (or `?stats`) shows fps, slowest frame, drawn size and graphics chip by the version number.
+- Gun holds (`hold`, `grasp`, `handsOf` in src/crooks.js): fingers are bent round the grip from each character's own bind pose, the support hand is turned and placed against the gun hand, and low ready is the same two-hand hold in front of the belt. A hit knocks the support hand off for a moment.
+
+## 0.8.8 (Dec 22, 2026)
+Jacob asked for the Crisis Zone hit on the armoured men.
+- SWAT and the boss: a burst from the PS2 version of Crisis Zone was read frame by frame. A soft white ball in an orange glow, with long tapered needles redrawn about 50 times a second. Quick follow-up rounds make it grow; it thins out about 170 ms after the last one. Everyone else keeps the hit star.
+
+## 0.8.7 (Dec 22, 2026)
+Jacob: "bullet impacts need to be larger, can you screen grab some arcade shooter hits and compare?" and, on the boss's container: "clipping the container into the ground?"
+- Hits: stills of Time Crisis II, Time Crisis 3 and Crisis Zone were scaled to the same man height. Their flash is up to 48% of the man, ours was about 20%. It is now about half, melts from white through yellow to uneven orange points, and throws long white-hot sparks (Crisis Zone). The light on the body is warmer and reaches further.
+- Containers with open doors: the pier's planks ran straight in, so they looked sunk. They now have a 15 cm raised timber floor behind a steel sill, and the men step down off it.
+- Feet: the sole is measured from each character's own shoe mesh, not from joints; the boss hovered several cm over his shadow.
+
+## 0.8.6 (Dec 22, 2026)
+Jacob on the boss: "walk still looks odd"; on the firebomber: "using explosive as a gun?"
+- Boss: a heavy strut (walk_swagger, already in the library) with the revolver at his side, instead of the stooped pistol walk. His stride is timed for his 2.25 m, and rounds no longer bob him about on the way out.
+- Everyone's feet: the clips' hips sat too low or high on our bodies, so soles went 20 cm into the floor and floated 9 cm within one stride. The lower sole is now put on the floor every frame (`plant` in src/crooks.js).
+- Firebomber: free-armed run, walk and stand instead of the pistol hold, always the same masked man, the bottle held neck up with the flame on it, and a real overhand throw (Mixamo goalkeeper throw).
+- Extra clips live in assets/cast/mx/swagger.json and throw.json, cut by tools/cast/rope.py.
+
+## 0.8.5 (Dec 22, 2026)
+Jacob on the hits: "it looks like an explosion, can it look more like it does on the arcade shooters?" Looked at stills of Time Crisis II and Virtua Cop 3.
+- The hit is a hard white star with thin yellow points, about chest-wide, painted solid instead of added as light. Full size at once, held by the hit-stop, then snaps shut in three frames. The orange halo, the smoke puffs and the second star are gone.
+- The hit lights the body round it (`HITLIGHT` in src/cast.js), and small red flecks and bright specks fly off.
+- Fixed: `Lines` quads were wound away from the camera and culled, so no spark, ember or tracer had ever been drawn. They are now, and thinner, and your bullet streaks leave the barrel of the gun you see.
+- Fixed: a first shot fired after the gun's step drew its muzzle flash a metre wide for one frame, filling half the screen.
+- tools/qa/impact.mjs photographs hits frame by frame.
+
+## 0.8.4 (Dec 22, 2026)
+Jacob on the rope men: "looks weird, is there an animation or pose online for this?"
+- Mixamo's "Climbing A Rope" (With Hands And Feet), moved onto the SWAT skeleton by tools/cast/build.py and cut out by tools/cast/rope.py into assets/cast/mx/rope.json. It loads as an extra clip, so the cast files are unchanged.
+- He hangs back with his boots on the line and his hands locked to the rope, gun away until he lands, then eases into his stance. The posed-in-code grip is gone. The rope hangs straight under his weight and swings only after he lets go.
+
+## 0.8.3 (Dec 22, 2026)
+Jacob's notes on Review 2: the rope pose, only the SWAT man should rappel, men too far on the pier, the boss stutters and floats, and two clips.
+- Boss: hits no longer shove him back or freeze the picture while he walks out.
+- Men coming out of a doorway or a container fade up from black (uFlash below 0 darkens), so the dark never slices them. The open containers have a lit floor and walls that take shadows.
+- Living men steer round each other (keepApart). Falling and lying bodies slide clear of crates and walls (clearBody).
+- Ropes: guard_swat only. New grip, still posed in code; a Mixamo clip is the plan.
+- The camera pushes up further at The Stacks, The Warehouse and The Pier. The pier men come over the edge, from behind crates or from the container, at 4 to 9 m; two stay on the ship's deck in the first wave.
+- tools/qa/entrance.mjs also checks the boss under fire, two men in one doorway, and 24 bodies behind cover.
+
+## 0.8.2 (Dec 22, 2026)
+Jacob's notes on Review 1: men who "appear out of nowhere", one clipping through a door, a hit box blocked by the van, a gap in the roof, a texture on the guard hut, and a pier that's "too far away".
+- Every entrance rewritten (src/levels.js). New in src/crooks.js: `via` corners, `climb` over an edge, `rope` from the roof, and doors that walk the man straight out past the leaf. Shot on the rope he falls; shot on the edge he drops back.
+- Doors hang on the side away from where the man is going. Two open containers with a real inside on the pier (openBox in src/harbor.js).
+- The pier fight pushes 2.5 to 3.5 m closer. The boss stop moved from z -54 to z -60, and his marks are 5 to 7.5 m away (was 9.5 to 13.6).
+- The van and the cars are hit on their own side profile, not on one tall box.
+- Guard hut: the brick base stands proud of the plaster (they shared a plane and flickered) with a stone sill. The warehouse skylight stops short of the end walls.
+- Tools: tools/qa/entrance.mjs checks every entrance (hidden start, clear path, seen at the mark) and the van's shape; tools/qa/stills.mjs takes stills of any moment.
+
+## 0.8.2, First Part (Dec 21, 2026) Gun And Feel
+Jacob: "something seems a little sluggish on the movement and shooting", "I don't want to see the hand", "make the gun look like ... a big futuristic pistol", "100+" fps.
+- New first-person gun: "Cyberpunk Pistol" by asdasd1211 (assets/fp/lfg.glb, built by tools/gun.mjs). No hand. Spring recoil, a reload dip, glowing parts that pulse on each shot.
+- The 60 fps cap is gone: up to 170 fps, `?fps=60` brings a cap back. Shadows refresh by time, not by frame, with a 3072 map (was 4096).
+- The gun fires on the click itself, not the next frame. A click during a reload or between rounds is kept, not dropped. Hit-stop and slow motion no longer hold the trigger.
+- Effects added every frame (police lights, tyre dust) are scaled by the frame time, so they look the same at 60 and 165 fps (CLOCK.k and CLOCK.h; tools/qa/glowrate.mjs).
+- The crosshair moves with the pointer event; the gun follows the aim faster.
+- Walks between fights are quicker (5.2 to 6 m/s, shorter start) and the camera turns faster.
+- Tools: tools/qa/feel.mjs shoots the gun poses, tests the trigger and times frames.
+## 0.8.1 (Dec 22, 2026) Phone And iPad
+- **Why.** Dead Man's Hand ran on the phone and the other shooters closed. It was the only one that shrank its pictures for phones; iOS closes a page that uses too much graphics memory.
+- **How.** `next/src/lowmem.js` shrinks each picture as it is decoded, on phones and tablets only: models 256 px on phones and 384 px on iPads, the held gun and tiles 512, signs and sprite sheets 1024, skies 2048. `?tier=phone` or `?tier=touch` tests it on a PC.
+- **Measured** (simulated iPhone 844x390 and iPad mini 1133x744, headless Chrome), peak graphics memory: phone 1,133 to 181 MB, iPad 223 MB.
+- **PC unchanged.** Same picture sizes and graphics memory as before at 1920x1080. Windows is always treated as a PC, touchscreen or not.
+- Before this, a touchscreen PC was treated as a tablet and lost the PC picture.
+- Played on Jacob's phone and promoted live, Dec 22, 2026. Not yet checked on a real iPad.
+
 ## 0.8.0 (Dec 21, 2026)
 Jacob: "the gunplay is good in steel badge, do a hard graphics and gameplay pass on the first level so we can move to the rest". The gun, its flash and the hit sparks are unchanged.
 - Picture (src/post.js, PC only; touch keeps the old path): ambient occlusion, AgX tone map and grade, 4x MSAA; effects draw on their own layer. `?post=0` turns it off.

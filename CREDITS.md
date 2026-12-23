@@ -18,9 +18,10 @@ Steel Badge is an original game: its name, characters, story, stages, palette an
   - Syndicate suits: "Man Dressed In Suit" by 3d-character-br, https://sketchfab.com/3d-models/ae103052b58a450397f42a189aa726b7, and "Boss Mafia Man character" by Ghulam.Rasool.Blouch, https://sketchfab.com/3d-models/3bdb67fd567546f3bf22ada378fe8356 (rigged by us).
   - Dock worker / hostage: "Prisoner Hostage Low Poly Character" by 00amza, https://sketchfab.com/3d-models/dae7e2ff73cd4ece8d7655d1f4fcbb1b.
   - Civilians: "Female Business Casual 3D Character Model" by sthaarpit, https://sketchfab.com/3d-models/6bdc7ad99b65409cae25cebacebc18ec, and "avatar-full-body-female-ready-player-me" by yhomi, https://sketchfab.com/3d-models/50ad36d3409c4cea804a3f583e3b3acf.
-- Character animation: Mixamo (Adobe, royalty-free): Pistol Handgun Locomotion Pack, Pistol Extras, Pro Rifle Pack deaths, Pro Magic Pack hit reactions, deaths and civilian locomotion, a boxing head-hit; retargeted onto the cast by tools/cast/build.py. The surrender and cower poses are authored in that script.
+- Character animation: Mixamo (Adobe, royalty-free): Pistol Handgun Locomotion Pack, Climbing A Rope (the SWAT rope slide, 0.8.4), a swagger walk and a goalkeeper overhand throw (0.8.6), Pistol Extras, Pro Rifle Pack deaths, Pro Magic Pack hit reactions, deaths and civilian locomotion, a boxing head-hit; retargeted onto the cast by tools/cast/build.py. The surrender and cower poses are authored in that script.
 - Pistol and revolver (the crooks' guns): Ultimate Gun Pack by Quaternius, CC0 (assets/people/pistol_1.glb, revolver_1.glb).
-- The cop's hands and pistol in play (assets/fp/fp_hands.glb, 0.5.1): "FPS pistol animations" by Cransh (@ccransh), CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d (textures reduced to 1024 px).
+- The cop's gun in play (assets/fp/lfg.glb, 0.8.1): "Cyberpunk pistol" by asdasd1211, CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/0b48d054203745599033fa2864d1b9bc (resized, textures cut to 1K-2K WebP).
+- The earlier hands and pistol (assets/fp/fp_hands.glb, 0.5.1 to 0.8.0, no longer loaded): "FPS pistol animations" by Cransh (@ccransh), CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d (textures reduced to 1024 px).
 - The earlier cop's pistol (assets/fp/fp_pistol.glb): "M1911 Pistol" by MaX3Dd, CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/6fd5b49b34fe4af796e930401cff15f6 (scaled, textures cut to 1K WebP).
 - The cop's arms and hands: the studio's own avatar (Jacob Character, Meshy scan re-rigged on Mixamo), posed with Mixamo's Pistol Handgun Locomotion Pack idle and fitted to the pistol by tools/fp/build_fp.py.
 
@@ -38,6 +39,8 @@ Steel Badge is an original game: its name, characters, story, stages, palette an
 All recorded, from the Sonniss GDC Game Audio Bundles in Jacob's Game Assets library (royalty free): Pole Position (Desert Eagle .44 for the pistol, Warfare 2, Lynx 50 shells, Metal Hit Sweeteners), Dramatic Cat (magazine and slide), BluezoneCorp (Stone Impact), Mechanical Wave (Metal, Glass), Justsoundeffects (ricochets), Sonic Bat (Videogame Foley II), Chupapsound (Traffic In Paris ambience), 344 Audio (Air Designed), Rescopic Sound (User Interaction).
 
 - 0.8.0 set pieces: DavidDumais Explosion SFX Pack (drums, car, wood crash), Mechanical Wave Glass (bottle), InMotionAudio UK Police Vehicle (van door), all Sonniss GDC; tyre squeal: "Chrysler tire squeal" by audible-edge, Freesound 71737, CC0.
+- 0.8.13 bullet strikes (Freesound, CC0): "bullet impacts" by pushkin (144444, steel), "bullets hit" by Woodingp (116645, concrete), "bullet hits the car" by BorekPL (399550).
+- 0.8.14 ricochets (Freesound, CC0): "ricochet" by cedarstudios (148840), "22 caliber gunfire with ricochet" by C-V (523404).
 
 ## Music
 - Gustav Holst, "Mars, the Bringer of War" from The Planets, performed by the United States Air Force Heritage of America Band (public domain recording, Wikimedia Commons). Placeholder until Jacob picks licensed tracks (see BACKLOG.md).
