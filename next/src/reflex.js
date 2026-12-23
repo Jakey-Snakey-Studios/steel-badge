@@ -115,7 +115,9 @@ export function stepReflex(rdt, left) { if (RX.st === 'off') { CAM.slow = 1; RX.
     if (u >= 1 || dry || !left && t > 0.7) { if (u < 1) RX.m = 0.7 * (1 - u); RX.dry = 0; RX.st = 'out'; RX.t = 0; RX.o0 = RX.off.clone(); RX.r0 = RX.roll; snd('rxout', { vol: 0.8, det: 0, gap: 0 }) } }
   else { const k = sm(0, 0.55, t); CAM.slow = RX.sp + (1 - RX.sp) * k; RX.k = 1 - k; RX.off.copy(RX.o0).multiplyScalar(1 - k); RX.roll = RX.r0 * (1 - k); if (t >= 0.55) { const n = RX.kills; resetReflex(false); RX.done = n } } }
 /* after the view, while the camera is outside */
-export function stepCine(rdt, sdt, fov) { stepRounds(sdt, cam.position); if (RX.st === 'cine') outside(rdt, fov); stepRings(rdt); stepDust(sdt) }
+/* hit stars draw over the body they land on; from outside, a star behind the officer must stay behind the officer */
+const starDepth = on => { for (const k of ['burst', 'impact', 'arm']) if (FX[k]) FX[k].mesh.material.depthTest = on };
+export function stepCine(rdt, sdt, fov) { starDepth(RX.st === 'cine'); stepRounds(sdt, cam.position); if (RX.st === 'cine') outside(rdt, fov); stepRings(rdt); stepDust(sdt) }
 function outside(rdt, fov) { RX.fov0 = fov; const M = RX.move, t = RX.t, u = clamp(t / CINE, 0, 1);
   /* the clip runs quick off the ground and hangs at the top of the leap */
   const near = Math.exp(-(((RX.ct - M.hang) / ((M.b - M.a) * 0.24)) ** 2)), base = (M.b - M.a) / CINE; RX.ct = Math.min(M.b, RX.ct + rdt * base * (1.75 - 1.25 * near)); C.mx.setTime(RX.ct); if (M.id === 'roll') for (const n in C.hold) C.bones[n].quaternion.copy(C.hold[n]); placeCop(); if (M.id === 'roll') twoHands(C.m, C.bones, C.hands); else if (C.hands) for (const [n, q] of C.hands.Right.J) C.bones[n].quaternion.copy(q); aimArm(sm(0, 0.3, u) * (M.id === 'roll' ? 0 : 0.95)); C.o.updateMatrixWorld(true);
