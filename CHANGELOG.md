@@ -1,13 +1,14 @@
 # Steel Badge Changelog
 
-## 0.9.1 (Dec 23, 2026) New Menus And HUD (Test Page)
-Design pass on every screen, on `next/` only. The live game is unchanged.
+## 0.9.1 (Dec 23, 2026) New Menus And HUD (Live)
+Design pass on every screen. Went live on Dec 23, 2026 with Episode 2, Tower Siege.
 - **Title.** Harbor Run and Tower Siege each have their own big button; Easy and Normal are both visible.
 - **Look.** A navy slab with a red, white and blue stripe on the left, the harbour in full view on the right. The scanlines are gone.
 - **Type.** Sofia Sans Extra Condensed, bundled in `fonts/`. The old headline relied on Impact being on the computer, so phones and iPads showed something else.
 - **HUD.** Bigger badges for lives, rounds you can count, and it scales with the screen.
 - **Results.** The rank is pinned up as a gold badge.
 - How To Play, Settings, What's New and Credits each have their own screen, over the title and over the pause screen.
+- The title and its buttons fit in a short browser window.
 - Arrow keys, Enter and Esc work in every menu (`jss-menu.js`).
 - A Pause button on phones and iPads, where there was no way to pause.
 - `tools/next.mjs` refuses to overwrite `next/` when it is newer than the root.
