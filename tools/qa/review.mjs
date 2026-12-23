@@ -1,8 +1,9 @@
 // Visual Editor capture: the showcase bot plays the episode at steady 1/60 s steps; 4 s bursts of the whole screen (HUD and rings included)
 // node tools/qa/review.mjs <out dir> [bursts=10] [gap seconds=9] [start stop]   PAGE=next/ for the test page.
+// EP=2 for Episode 2; a spot's 4th number starts a Reflex dive after the wait (0 to 3: which move).
 // SPOTS=0:0,0:2,... captures one burst at each stop:beat instead (stop and beat from 0), Q=jpeg quality (default 66).  Writes index.json, burst-N.json
 import { chromium } from 'playwright-core'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
-const ROOT = path.resolve(import.meta.dirname, '../..'), OUT = path.resolve(process.argv[2]), N = +(process.argv[3] || 10), GAP = +(process.argv[4] || 9), FR = 240, W = 1920, H = 1080; fs.mkdirSync(OUT, { recursive: true });
+const ROOT = path.resolve(import.meta.dirname, '../..'), OUT = path.resolve(process.argv[2]), N = +(process.argv[3] || 10), GAP = +(process.argv[4] || 9), FR = +(process.env.FR || 240), W = 1920, H = 1080; fs.mkdirSync(OUT, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.png': 'image/png' };
 const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; fs.readFile(path.join(ROOT, p), (e, d) => { if (e) { r.writeHead(404); r.end(); return } r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(d) }) }).listen(0);
 /* the card is shared: wait while it is hot, give up at the studio's limits */
@@ -11,13 +12,14 @@ const br = await chromium.launch({ channel: 'msedge', headless: true, args: ['--
 try { const pg = await br.newPage({ viewport: { width: W, height: H } }); pg.on('pageerror', e => errs.push(e.message)); const cdp = await pg.context().newCDPSession(pg);
   await pg.goto(`http://localhost:${srv.address().port}/${process.env.PAGE || ''}index.html#showcase`); await pg.waitForFunction(() => window.__ready && __da.G.state === 'play', null, { timeout: 60000 });
   console.log(await pg.evaluate(() => { const g = __da.R.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(x.UNMASKED_RENDERER_WEBGL) }));
+  if (process.env.EP) await pg.evaluate(async e => { __da.manual(true); await __da.start(e - 1); __da.manual(true) }, +process.env.EP);
   await pg.evaluate(n => { __da.manual(true); if (n) __da.toStop(n) }, +(process.argv[5] || 0)); await cdp.send('Animation.enable'); await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.2 });   /* the HUD's own animations run on real time: slowed to about match */
   const bursts = []; let t = 0, T = Date.now();
   const SP = process.env.SPOTS ? process.env.SPOTS.split(',').map(q => q.split(':').map(Number)) : null, TOT = SP ? SP.length : N;
   if (process.env.HOLD) await pg.evaluate(() => __da.bot(false));   /* HOLD=1: nobody shoots, to watch how the crooks move */
   if (SP) await pg.addStyleTag({ content: '#msg{display:none!important}' });   /* the stop's title runs on real time and would hang over every slow-captured burst */
   while (bursts.length < TOT) {
-    if (SP) await pg.evaluate(([st, bt, sk]) => { const D = __da, G = D.G; D.toStop(st); D.P.lives = D.P.max; if (bt) { const n = G.stopNode, b = n.stop.beats[bt]; G.beat = bt; G.beatT = 0; G.acts = b.acts.slice().sort((x, y) => x.t - y.t); G.evs = (b.ev || []).slice(); G.goal = n.s + (b.go || 0); G.s = n.s + (n.stop.beats[bt - 1].go || 0); D.VIEW.lx = b.look[0]; D.VIEW.lz = b.look[1] } document.querySelectorAll('.banner,#ban').forEach(e => e.classList.remove('on')); for (let i = 0; i < Math.round((sk ?? 0.5) * 60); i++) D.tick(1 / 60, i % 10 === 0) }, SP[bursts.length]);
+    if (SP) await pg.evaluate(([st, bt, sk, dv]) => { const D = __da, G = D.G; D.toStop(st); D.P.lives = D.P.max; if (bt) { const n = G.stopNode, b = n.stop.beats[bt]; G.beat = bt; G.beatT = 0; G.acts = b.acts.slice().sort((x, y) => x.t - y.t); G.evs = (b.ev || []).slice(); G.goal = n.s + (b.go || 0); G.s = n.s + (n.stop.beats[bt - 1].go || 0); D.VIEW.lx = b.look[0]; D.VIEW.lz = b.look[1] } document.querySelectorAll('.banner,#ban').forEach(e => e.classList.remove('on')); for (let i = 0; i < Math.round((sk ?? 0.5) * 60); i++) D.tick(1 / 60, i % 10 === 0); D.resetReflex && D.resetReflex(); if (dv !== undefined) { D.RX.uses = dv; D.RX.m = 1; D.G.dives = 2; D.dive(null) } }, SP[bursts.length]);
     const fr = [], t0 = Math.round(t * 1000); let s;
     for (let i = 0; i < FR; i++) { if (i % 60 === 0) await cool(); s = await pg.evaluate(() => { __da.tick(1 / 60, true); const G = __da.G; return { st: G.state, stop: G.stop, ph: G.phase, k: G.kills, lv: G.lives, en: __da.CR.filter(e => e.alive).length, z: +__da.cam.position.z.toFixed(2) } });
       const p = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: +(process.env.Q || 66), clip: { x: 0, y: 0, width: W, height: H, scale: 0.5 } }); t += 1 / 60;

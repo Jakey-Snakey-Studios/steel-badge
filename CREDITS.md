@@ -43,6 +43,7 @@ All recorded, from the Sonniss GDC Game Audio Bundles in Jacob's Game Assets lib
 
 - 0.8.0 set pieces: DavidDumais Explosion SFX Pack (drums, car, wood crash), Mechanical Wave Glass (bottle), InMotionAudio UK Police Vehicle (van door), all Sonniss GDC; tyre squeal: "Chrysler tire squeal" by audible-edge, Freesound 71737, CC0.
 - 0.8.13 bullet strikes (Freesound, CC0): "bullet impacts" by pushkin (144444, steel), "bullets hit" by Woodingp (116645, concrete), "bullet hits the car" by BorekPL (399550).
+- 0.10.0 Reflex: the officer is Mixamo's Vanguard; dives from the Soccer Game Pack (goalkeeper diving save, soccer tackle) and the rifle dive roll (Adobe Mixamo). Sounds: Mechanical Wave Cinematic Feel, Rescopic Sound Distinct Whooshes (Sonniss GDC).
 - 0.9.0 Tower Siege: lift doors: Doex Studio Qantum UI; lift motor: Pole Position The Vehicle Doors and More Library; lift bell: Mechanical Wave Sound Effects Collection; rotors: the engine loop prepared for Bunker Zero from the same bundles, pulsed at 10 beats a second (stand-in until a real helicopter recording). All Sonniss GDC.
 - 0.8.14 ricochets (Freesound, CC0): "ricochet" by cedarstudios (148840), "22 caliber gunfire with ricochet" by C-V (523404).
 

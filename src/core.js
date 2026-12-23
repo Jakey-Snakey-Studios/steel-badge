@@ -93,7 +93,7 @@ export const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE
 export const CAM = { x: 0, z: 0, tx: 0, tz: 0, trauma: 0, kx: 0, kz: 0, h: 24.5, back: 11.4, stop: 0, motion: 1, lead: 1, zoom: 0, shot: 0, sx: 0, sz: 0 };
 // Shot cam (the action cousin of Dead Man's Hand's Dead Eye): slow motion, a punch-in on the spot and a short grade shift
 export function shotCam(x, z, dur = 0.7) { if (CAM.motion < 0.5) return hitStop(0.06); CAM.shot = Math.max(CAM.shot, dur); CAM.sx = x; CAM.sz = z; document.documentElement.classList.add('shot') }
-export const timeScale = () => CAM.shot > 0 ? 0.3 : 1;
+export const timeScale = () => Math.min(CAM.shot > 0 ? 0.3 : 1, CAM.slow || 1);   /* CAM.slow: 0.10.0 Reflex */
 export const shake = k => CAM.trauma = Math.min(1, CAM.trauma + k * CAM.motion);
 export const hitStop = s => CAM.stop = Math.max(CAM.stop, s);
 export const kick = (dx, dz) => { CAM.kx += dx * CAM.motion; CAM.kz += dz * CAM.motion };
