@@ -7,7 +7,7 @@ import { THREE, S, cam, rnd, clamp, hitStop, shake, CLOCK, CAM } from './core.js
 import { FX, explosion, carBlast, sparks, flash, shockwave } from './fx.js';
 import { snd, strike, loopSnd, duck } from './audio.js';
 import { ST } from './stage.js';
-import { towerHeli, OX } from './tower.js';
+import { towerHeli, towerRotor, OX } from './tower.js';
 
 const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), _c = new V3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 export const H = { on: false, e: null, st: 'off', t: 0, hook: {}, p: new V3(), v: new V3(), yaw: 0, pit: 0, rol: 0, rk: [], ring: 0, need: 0, flash: 0, n: 0, spin: 0, easy: false, muz: 0, loop: null };
@@ -58,7 +58,8 @@ function popRocket(r, shot) { const i = H.rk.indexOf(r); if (i < 0) return; H.rk
 // ---------- each frame ----------
 const onScreen = v => { _c.copy(v).project(cam); return _c.z < 1 && Math.abs(_c.x) < 0.86 && Math.abs(_c.y) < 0.86 };
 export function stepHeli(dt) { if (!H.on) return; const e = H.e; H.t += dt; const rate = H.rage ? 1.3 : 1;
-  if (H.main) H.main.rotation.y -= dt * (H.st === 'down' ? 13 : 27); if (H.tail) H.tail.rotation.x += dt * 41;
+  /* 0.11.0 (Jacob: "blades should be spinning fast"): smeared discs carry the speed, the blades themselves only show through when time slows or the rotor is failing; slow motion slows them far less than everything else */
+  { const sl = CAM.slow || 1, rt = dt / Math.max(0.2, Math.sqrt(sl)), fail = H.st === 'down', b = fail ? 0.55 : 0.22 + 0.30 * (CAM.rx || 0); if (H.main) H.main.rotation.y -= rt * (fail ? 13 : 31); if (H.tail) H.tail.rotation.x += rt * 47; towerRotor(b, fail ? 0.5 : 1 - 0.25 * (CAM.rx || 0)) }
   let gx = OX, gy = 4.4, gz = -111, sp = 2.0; const m = MARKS[H.mk % MARKS.length];
   if (H.st === 'enter') { const k = clamp(H.t / 4.2, 0, 1); gx = OX + 13 * (1 - k) ** 1.5; gy = -8 + 13 * Math.min(1, k * 1.5); gz = -130 + 25 * k * k; sp = 3; if (H.t > 4.8) next('hover') }
   else if (H.st === 'down') return down(dt);

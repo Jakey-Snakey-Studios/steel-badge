@@ -12,13 +12,16 @@ import { PIC } from './post.js';
 import { W, LV, useLevel, lights, rayCover3, stepWorld } from './world.js';
 import { play } from './cast.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage, dropKit } from './stage.js';
-import { OX, LIFTS, stepTower, resetTower, showAllTower } from './tower.js';
+import { OX, LIFTS, stepTower, resetTower, showAllTower, smashSky } from './tower.js';
 import { H as HELI, heliHooks, heliPart, startHeli, resetHeli, calmHeli, stepHeli, pickHeli, hitHeli, warmRocket } from './heli.js';
-import { RX, COP, loadCop, warmCop, startReflex, stepReflex, stepCine, skipCine, resetReflex, reflexOn, charge, slowRound } from './reflex.js';
+import { RX, COP, loadCop, warmCop, startReflex, stepReflex, stepCine, skipCine, resetReflex, reflexOn, charge, slowRound, wake } from './reflex.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.10.0';
+export const VERSION = '0.11.0';
 export const CHANGES = [
+  ['0.11.0 Room To Move', 'The bank tower rebuilt inside: stone, walnut and black marble, brass that shines, lamps that throw pools of light and floors that mirror the room. The vault has real steel deposit boxes, gold, cash and two great doors',
+    'SWAT men crash through the lobby skylight on their ropes, and hold on when you hit them', 'Your officer has a new finish: midnight blue armour, a struck metal badge, and both hands on the pistol in the roll',
+    'Reflex: rounds push rings through the air, dust hangs still, your brass floats, and colours split at the edges of the visor', 'The gunship has worn, riveted armour, dark glass and rotors that blur', 'Every round that lands on armour now shows a full hit star'],
   ['0.10.0 Reflex', 'Reflex: clean shooting fills a meter under your badges. When it is full, the next shot that would have hit you becomes a dive: the camera cuts outside to show the officer leap, roll or slide clear, then you are back behind the gun with the world in slow motion and your trigger at full speed',
     'It fires by itself, also when you are outnumbered. Pull the trigger to cut the dive short and get straight to shooting. Takedowns in Reflex pay double',
     'Your officer on screen for the first time: Port Halcyon Police armour, shield and visor',
@@ -286,11 +289,12 @@ function buildVM() {
   VM.visible = !SET.lg;
   if (FPG.hands) buildVM2(FPG.hands);
 }
-const _ej = new THREE.Vector3();
+const _ej = new THREE.Vector3(), _wk = new THREE.Vector3();
 function ejectShell() { const v = VMG[GS.w]; if (!v || !VM.visible) return; const m = VMR.shells.find(s => !s.visible) || VMR.shells[0];
   v.eject.updateMatrixWorld(true); cam.worldToLocal(v.eject.getWorldPosition(_ej)); m.position.copy(_ej); m.visible = true; m.userData.t = 0.7;
   m.userData.v.set(rnd(0.9, 1.4), rnd(1.1, 1.6), rnd(0.05, 0.35)); m.userData.w.set(rnd(-30, 30), rnd(-30, 30), rnd(10, 25)) }
-function stepShells(dt) { for (const m of VMR.shells) { if (!m.visible) continue; const u = m.userData; if ((u.t -= dt) <= 0) { m.visible = false; continue }
+function stepShells(dt) { if (RX.k > 0.05) dt *= 1 - 0.7 * RX.k;   /* 0.11.0: in Reflex the brass hangs in the air with everything else */
+  for (const m of VMR.shells) { if (!m.visible) continue; const u = m.userData; if ((u.t -= dt) <= 0) { m.visible = false; continue }
   u.v.y -= 9.8 * dt; m.position.addScaledVector(u.v, dt); m.rotation.x += u.w.x * dt; m.rotation.y += u.w.y * dt; m.rotation.z += u.w.z * dt } }
 /* the reload (GS.rel, 0.55 s): the gun cants in, the empty magazine drops free, the support hand goes down for a fresh one, seats it, the slide snaps home */
 function stepReloadPose(p) { const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) };
@@ -366,6 +370,7 @@ function fire() {
   if (!h) { const a = assist(AIM.x, AIM.y); if (a) { _dir.copy(a).sub(cam.position).normalize(); h = scan(cam.position, _dir, false, false) } }
   if (!h) scan(_o, aimDir(AIM.x, AIM.y, _dir), false, true, true);  /* a miss: the strike lands on what was under the cursor */
   if (h && !h.e.D.civ) { G.hits++; G.chain++; G.chainT = 2.6; xh('hit') }
+  if (RX.k > 0.3) wake(_mz, _wk.copy(cam.position).addScaledVector(_dir, 12));
   /* feel: the recorded shot, flash, light, kick */
   snd('pistol', { vol: 0.85, det: 0.05, gap: 0.02 }); snd('tail', { vol: 0.28, delay: 0.02, gap: 0.05, rate: 1.15 });
   if (VM2.on) vm2Fire();
@@ -429,7 +434,8 @@ crookHooks({
   onThrow(p) { if (G.state === 'play') throwBottle(p, SET.easy ? 2.4 : 1.6) },
   onHandBottle(p) { handBottle(p) },
   onDoor(id) { snd('click', { vol: 0.35, gap: 0.1 }); return openDoor(id) },
-  onShot(e) { loseLife(false, e) }
+  onShot(e) { loseLife(false, e) },
+  onGlass(i, e) { smashSky(i, e.x, e.z); snd('skylight', { vol: 0.95, x: e.x, z: e.z, gap: 0.05 }); shake(0.1) }
 });
 /* 0.8.0: what the stage pays */
 stageHooks({
@@ -549,15 +555,17 @@ async function startLevel(li, fresh) {
   Object.assign(G, { state: 'play', chain: 0, chainT: 0, stop: -1, beat: -1, phase: 'move', s: 0, acts: [], beatT: 0, stopTaken: 0, boss: null, paused: false, moveT0: CLOCK.t, speedK: 0, stopNode: null, scoreDirty: true, hpDirty: true,
     lv0: { score: G.score, kills: G.kills, hs: G.hs, disarms: G.disarms, shots: G.shots, hits: G.hits, lost: G.lost, conts: G.conts, t: CLOCK.t } });
   routeAt(0, _r); VIEW.x = _r.x; VIEW.z = _r.z; VIEW.tx = _r.tx; VIEW.tz = _r.tz; VIEW.lx = VIEW.x + _r.tx * 12; VIEW.ly = 1.5; VIEW.lz = VIEW.z + _r.tz * 12;
-  if (moved) { cam.position.set(VIEW.x, EYE, VIEW.z); cam.lookAt(VIEW.lx, VIEW.ly, VIEW.lz); cam.updateMatrixWorld(); R.compile(S, cam); R.shadowMap.needsUpdate = true }
+  if (moved) { cam.position.set(VIEW.x, EYE, VIEW.z); cam.lookAt(VIEW.lx, VIEW.ly, VIEW.lz); cam.updateMatrixWorld(); readyShaders(); R.shadowMap.needsUpdate = true }
   $('stL').textContent = L.place; $('st').textContent = L.time; setGun('pistol'); for (const id of ['title', 'end', 'cont', 'pause', 'tally']) $(id).classList.remove('on'); $('boss').classList.remove('on');
   $('hud').classList.add('on'); document.body.classList.add('play'); ambience(true); music('fight'); banner(L.name, 'Episode ' + (li + 1) + ' \u00b7 ' + L.place); post(L.place + ', ' + L.time);
   document.documentElement.classList.remove('sc-wait'); hud(true); fadeTo(0);
 }
 /* 0.9.0: an episode loaded after boot gets the same hidden first draw as the first one: every mesh and door once, so nothing stalls mid-fight */
+/* 0.11.0: shaders depend on where they draw. The world goes into the picture's own buffer, so they are readied for that: they used to be readied for the screen, never used, and built again on the first draw */
+function readyShaders() { R.setRenderTarget(POST.rt ? POST.rt() : null); R.compile(S, cam); R.setRenderTarget(null) }
 function warmLevel(L) { const root = LV.all[L.id].root, off = [], hid = []; steadyMats(root); if (L.id === 'tower') showAllTower(); const rk = warmRocket(), n = L.route[0].p; rk.position.set(n[0], 1.5, n[1] - 6); S.add(rk);
   root.traverse(o => { if ((o.isMesh || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; off.push(o) } if (o.isMesh && !o.visible) { o.visible = true; hid.push(o) } });
-  cam.position.set(n[0], EYE, n[1]); cam.lookAt(n[0], 1.5, n[1] - 10); cam.updateMatrixWorld(); R.compile(S, cam); R.shadowMap.needsUpdate = true; draw();
+  cam.position.set(n[0], EYE, n[1]); cam.lookAt(n[0], 1.5, n[1] - 10); cam.updateMatrixWorld(); readyShaders(); R.shadowMap.needsUpdate = true; draw();
   for (const o of off) o.frustumCulled = true; for (const o of hid) o.visible = false; S.remove(rk); resetTower(); resetHeli(); if (HELI.o) HELI.o.visible = false; else root.traverse(o => { if (o.name === 'gunship') o.visible = false }) }
 function fadeTo(on, text = '') { const f = $('fade'); f.classList.toggle('on', !!on); $('fadeT').textContent = text }
 function contScreen() { G.state = 'cont'; G.contT = 9.99; AIM.down = false; $('cont').classList.add('on'); document.body.classList.remove('play'); if (G.bot) later(1.5, doContinue) }
@@ -791,7 +799,7 @@ function steadyMats(root) { const kinds = new Map();
   sparks(0, 1, 30, 4); burst(0, 1.4, 30, 0.5); armourHit(null, 0, 1.4, 30, 8); for (const id in DOORS) openDoor(id); stepDoors(0.5); warmCop(true); CAM.rx = 0; { const k = medKit(); if (k) dropKit(k, 1, 1.4, 30) }
   cam.position.set(3, EYE, 44); cam.lookAt(0, 1.4, 18); cam.updateMatrixWorld();
   { const culled = []; S.traverse(o => { if ((o.isMesh || o.isSprite || o.isLine || o.isPoints) && o.frustumCulled) { o.frustumCulled = false; culled.push(o) } });
-    R.compile(S, cam); R.shadowMap.needsUpdate = true; draw(); for (const o of culled) o.frustumCulled = true }
+    readyShaders(); R.shadowMap.needsUpdate = true; draw(); for (const o of culled) o.frustumCulled = true }
   clearCrooks(); clearFX(); resetDoors(); resetStage(); warmCop(false); soot.forEach(o => S.remove(o)); vmFlash.visible = false; if (VM2.on) { VM.visible = vmOn; VM2.flash.visible = false }
   R.shadowMap.needsUpdate = true; draw();   /* the first real shadow pass, now that everything is placed */
   $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; $('lvRow').style.display = 'flex'; $('title').classList.add('in');

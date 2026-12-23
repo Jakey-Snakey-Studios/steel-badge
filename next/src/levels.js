@@ -157,10 +157,10 @@ export const LEVELS = [
           { t: 1.3, k: 'suit', to: [-3.6, 6.2], pop: true },
           { t: 2.0, k: 'guard', via: [[8.4, 9.9]], to: [1.6, 9.4], door: 'lob_r', run: true }] },
         { look: [0, -5, 2.4], go: 11.2, acts: [
-          { t: 0.6, k: 'guard', tpl: 'guard_swat', from: [-1.8, -5.0], to: [-1.5, -3.4], y: 0, rope: 3.6 },
+          { t: 0.6, k: 'guard', tpl: 'guard_swat', from: [-1.75, -5.12], to: [-1.5, -3.4], rope: 5.7, glass: 0 },
           { t: 1.0, k: 'suit', from: [-10.7, -6.8], via: [[-8.4, -7.2]], to: [-4.2, -3.4], run: true },
           { t: 1.5, k: 'thug', from: [10.7, -6.8], via: [[8.4, -7.2]], to: [4.4, -2.8], run: true },
-          { t: 2.0, k: 'guard', tpl: 'guard_swat', from: [1.7, -5.0], to: [1.4, -3.2], rope: 3.6 },
+          { t: 2.0, k: 'guard', tpl: 'guard_swat', from: [1.65, -5.12], to: [1.4, -3.2], rope: 5.7, glass: 1 },
           { t: 2.8, k: 'suit', from: [10.7, -6.8], via: [[8.4, -7.2], [6.0, -5.2]], to: [2.9, -4.6], run: true }] }] } },
       { p: [0, -13.55] },
       { p: [0, -17], stop: { name: 'Trading Floor', beats: [
