@@ -70,7 +70,7 @@ function metricUV(g, su, sv = su, v0 = 0) { const p = g.attributes.position, n =
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g }
 /* an axis-aligned box from its extents, metric UVs; col: true adds collision to its top */
 function mbox(x0, x1, y0, y1, z0, z1, m, su = 2, sv = su, o = {}) { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-  metricUV(g, su, sv, o.v0 || 0); const r = add(g, m, o.cast !== false); if (o.col) addBox((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, typeof o.col === 'number' ? o.col : y1); return r }
+  metricUV(g, su, sv, o.v0 || 0); const r = add(g, m, o.cast !== false); if (o.col) { const b = addBox((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, typeof o.col === 'number' ? o.col : y1); if (m.map && (m.map === TX.brick || m.map === TX.conc)) b.m = 'stone' } return r }   /* b.m: what a bullet hits (audio.js strike); steel when unset */
 /* a box whose six faces map to pixel rects of a 512 atlas: f = { px, nx, py, ny, pz, nz } each [x0, y0, x1, y1]; d = default rect */
 const FACE = ['px', 'nx', 'py', 'ny', 'pz', 'nz'];
 function atlasBox(w, h, d, f, A = 512) { const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, AW = A.length ? A[0] : A, AH = A.length ? A[1] : A;
@@ -160,7 +160,7 @@ const CRG = {}; function crateGeo(s) { const key = s.toFixed(3); if (CRG[key]) r
     poly([[e, e, 0], [i1, e, 0], [i1, e, r], [e, e, r]]); poly([[i1, i1, 0], [e, i1, 0], [e, i1, r], [i1, i1, r]]); poly([[e, i1, 0], [e, e, 0], [e, e, r], [e, i1, r]]); poly([[i1, e, 0], [i1, i1, 0], [i1, i1, r], [i1, e, r]]);
     const H = [[e, i1 - t], [i1 - t, e], [i1, e], [i1, e + t], [e + t, i1], [e, i1]]; poly(H.map(q => [q[0], q[1], b])); poly([[H[1][0], H[1][1], b], [H[0][0], H[0][1], b], [H[0][0], H[0][1], r], [H[1][0], H[1][1], r]]); poly([[H[4][0], H[4][1], b], [H[3][0], H[3][1], b], [H[3][0], H[3][1], r], [H[4][0], H[4][1], r]]) }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); CRG[key] = g; return g.clone() }
-function crate(x, z, s, y0 = 0, kind = 'crate', col = true, ry = 0) { place(crateGeo(s), mat(kind), x, y0 + s / 2, z, ry); if (col && !y0) addBox(x, z, s / 2, s / 2, ry, s) }
+function crate(x, z, s, y0 = 0, kind = 'crate', col = true, ry = 0) { place(crateGeo(s), mat(kind), x, y0 + s / 2, z, ry); if (col && !y0) addBox(x, z, s / 2, s / 2, ry, s).m = 'wood' }
 /* 0.8.0: a fuel drum or gas bottle that goes up when shot (stage.js); it moves, so it isn't baked into the scenery */
 const dyn = w => { w.traverse(m => { m.userData.dyn = true }); return w };
 function fuel(k, x, z, ry = 0, o = {}) { const w = put(k, x, z, ry, Object.assign({}, o, { box: false })); if (!w) return; dyn(w); w.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(w), c = b.getCenter(new V3()), h = b.getSize(new V3()).multiplyScalar(0.5).addScalar(0.05);
@@ -170,7 +170,7 @@ function car(k, x, z, ry, len, o = {}) { const w = norm(k, true); if (!w) return
   w.traverse(m => { if (m.isMesh) { m.castShadow = !m.material.transparent; m.receiveShadow = true; if (m.material.transparent) { m.material.depthWrite = false } } }); ROOT.add(w); w.userData.k = len / Math.max(s.x, s.z); return w }
 /* 0.8.2: a vehicle's side profile as boxes nose to tail: [from, to (metres along its length, + = nose), height] */
 const SUVP = [[-2.35, -2.1, 1.2], [-2.1, 0.45, 1.6], [0.45, 0.8, 1.44], [0.8, 1.7, 1.24], [1.7, 2.2, 1.05]];
-function profile(x, z, ry, hw, P) { return P.map(([a, b, h]) => addBox(x + Math.sin(ry) * (a + b) / 2, z + Math.cos(ry) * (a + b) / 2, hw, (b - a) / 2, ry, h)) }
+function profile(x, z, ry, hw, P) { return P.map(([a, b, h]) => addBox(x + Math.sin(ry) * (a + b) / 2, z + Math.cos(ry) * (a + b) / 2, hw, (b - a) / 2, ry, h)).map(b => (b.m = 'car', b)) }
 function firstAid(x, y, z, ry = 0) { const w = norm('medbox'); if (!w) return; const o = new THREE.Group(); w.rotation.x = Math.PI / 2 - 0.25; w.scale.setScalar(0.95); w.position.y = 0.24; o.add(w); o.position.set(x, y, z); o.rotation.y = ry; o.traverse(m => { if (m.isMesh) m.castShadow = true }); ROOT.add(dyn(o));
   shootable('med', o, new V3(x, y + 0.25, z), new V3(0.36, 0.3, 0.2)) }
 /* a wooden pallet (1.2 x 1.0 x 0.14): three runners and a deck of five boards */
@@ -284,7 +284,7 @@ mapN.xy*=normalScale*mix(1.0,0.35,smoothstep(20.0,90.0,length(vViewPosition)));n
     put('jersey', -3.4, 33, 0.1, { len: 2, box: true }); put('jersey', 5.4, 31.6, -0.2, { len: 2, box: true });
     fuel('drum_red', -4.9, 26.3, 0.3); put('drum_blue', -5.8, 28.6, 1.2, { box: false }); put('drum_blue', -6.4, 28.0, 0.4, { box: false });
     /* the task force's own car, drawn up inside the gate with its lights going */
-    { const w = car('police', -3.7, 41.6, 0, 5.3); if (w) { w.rotation.y = POLRY; ST.lights = [{ x: -3.7, y: 1.5, z: 41.6, dx: 0.42, dz: 0.1 }]; addBox(-3.7, 41.6, 1.0, 2.6, 0.3, 1.3) } }
+    { const w = car('police', -3.7, 41.6, 0, 5.3); if (w) { w.rotation.y = POLRY; ST.lights = [{ x: -3.7, y: 1.5, z: 41.6, dx: 0.42, dz: 0.1 }]; addBox(-3.7, 41.6, 1.0, 2.6, 0.3, 1.3).m = 'car' } }
     for (const [x, z] of [[-12, 44], [12, 44], [-12, 20], [12, 20]]) lamp(x, z, 7, x < 0 ? Math.PI / 2 : -Math.PI / 2);
 
     // ---------- 2. the container yard (z 0-30) ----------
@@ -382,7 +382,7 @@ mapN.xy*=normalScale*mix(1.0,0.35,smoothstep(20.0,90.0,length(vViewPosition)));n
     mbox(-6, 6, -0.001, 0.22, -76.3, -76, mat('pallet', { c: 0x9a8a70 }), 1.2);
     for (let z = -42; z > -76; z -= 6) for (const x of [-5.4, 5.4]) if (!(x > 0 && z === -54)) bollard(x, z, 0);
     for (let z = -44; z > -76; z -= 8) for (const x of [-6.05, 6.05]) put('tyre', x, z, Math.PI / 2, { y: -0.9, s: 1.2, cast: false });
-    addBox(-6.3, -57, 0.3, 19, 0, 0.6); addBox(6.3, -57, 0.3, 19, 0, 0.6);           /* the pier edges stop rounds low */
+    addBox(-6.3, -57, 0.3, 19, 0, 0.6).m = 'wood'; addBox(6.3, -57, 0.3, 19, 0, 0.6).m = 'wood';           /* the pier edges stop rounds low */
     for (const [z, s] of [[-46, 1], [-58, -1], [-70, 1]]) lamp(s * 5.2, z, 6, s > 0 ? -Math.PI / 2 : Math.PI / 2);
     put('lifebuoy', 5.9, -61.4, -Math.PI / 2, { y: 0.9, s: 1.0, cast: false }); mbox(5.92, 6.0, 0.2, 1.8, -61.5, -61.3, mat('rust'), 1); put('lifebuoy', -5.9, -66, Math.PI / 2, { y: 0.9, s: 1.0, cast: false }); mbox(-6.0, -5.92, 0.2, 1.8, -66.1, -65.9, mat('rust'), 1);
     sign('pier', 2.4, 1.2, 4.6, 2.4, -38.5, 0, 0.06); cyl(4.0, -38.5, 0.06, 0, 1.9, steel, 1, 1, 6); cyl(5.2, -38.5, 0.06, 0, 1.9, steel, 1, 1, 6);
@@ -477,7 +477,7 @@ mapN.xy*=normalScale*mix(1.0,0.35,smoothstep(20.0,90.0,length(vViewPosition)));n
       for (const [a, b, c, d] of [[x0 - 0.04, x1 + 0.04, z0 - 0.04, z1 - 0.15], [x0 - 0.04, 5.41, z1 - 0.15, z1 + 0.04], [6.59, x1 + 0.04, z1 - 0.15, z1 + 0.04]]) { mbox(a, b, 0, 0.5, c, d, brick, 2.4, 1.2); mbox(a - (a < x0 ? 0.03 : 0), b + (b > x1 ? 0.03 : 0), 0.5, 0.56, c - (c < z0 ? 0.03 : 0), d + (d > z1 ? 0.03 : 0), conc, 2) }
       mbox(x0 - 0.15, x1 + 0.15, Hh, Hh + 0.18, z0 - 0.15, z1 + 0.15, steel, 2);
       windowBox(x0 - 0.01, 1.55, 26.6, 1.4, 0.9, -Math.PI / 2); sign('sec', 1.8, 0.45, 6.0, 2.36, z1 + 0.02, 0, 0.04);
-      door('hut', 6.0, 0, z1, 0, 0.9, 2.05, { right: true }); addBox((x0 + x1) / 2, (z0 + z1) / 2, 1.2, 1.2, 0, Hh) }
+      door('hut', 6.0, 0, z1, 0, 0.9, 2.05, { right: true }); addBox((x0 + x1) / 2, (z0 + z1) / 2, 1.2, 1.2, 0, Hh).m = 'stone' }
     /* the warehouse front: a staff door either side of the roller door */
     door('wh_fw', -7.4, 0, wz0 + 0.005, 0); door('wh_fe', 7.0, 0, wz0 + 0.005, 0, 1.0, 2.1, { right: true });
     /* catwalk-level doors: two in the back wall, one at each back corner of the side walls (men step out onto the catwalk, never up from behind its rails) */

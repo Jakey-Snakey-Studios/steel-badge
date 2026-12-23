@@ -14,6 +14,7 @@ const ambBus = AC.createGain(); ambBus.gain.value = 1; ambBus.connect(master);
 const BUF = {}, BED = {};
 const G = {
   rifle: 6, tail: 4, shell: 4, boom: 2, hitstone: 3, hitmetal: 3, hitcar: 2, hitglass: 2, flesh: 4, rico: 3, bstep: 3, ashot: 2,
+  bmetal: 6, bstone: 5, bcar: 3,   /* 0.8.13: recorded bullet strikes (tools/bullet_sfx.py) */
 };
 const ONE = ['shotgun', 'pump', 'rocket', 'pistol', 'reload', 'rack', 'pin', 'sub', 'dalert', 'dcharge', 'hurt', 'swish', 'ping', 'click', 'radio', 'crumble', 'jet', 'ship', 'skid', 'vandoor', 'woodcrash', 'carboom', 'drumboom', 'bottle', 'ambcity', 'ambhum', 'ambfire', 'ambwind'];
 const NAMES = [...ONE, ...Object.entries(G).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + (i + 1)))];
@@ -66,6 +67,11 @@ export function heavyShot(k) {
 const SURF = { stone: 'hitstone', metal: 'hitmetal', car: 'hitcar', glass: 'hitglass', flesh: 'flesh', alien: 'flesh' };
 export function impact(surf, x, z) { snd(SURF[surf] || 'hitstone', { vol: surf === 'flesh' || surf === 'alien' ? 0.5 : 0.45, x, z, gap: 0.035, max: 4 });
   if ((surf === 'stone' || surf === 'metal' || surf === 'car') && Math.random() < 0.16) snd('rico', { vol: 0.32, x, z, gap: 0.15, delay: 0.02 }) }
+/* 0.8.13: a bullet's own strike, told apart from boots landing and guns dropping (impact above). It lands a beat after the shot, further off = later,
+   so the gun's crack doesn't cover it, and it carries further than other sounds. A glancing round off steel or concrete whines away */
+const STRIKE = { metal: ['bmetal', 1, 0.16], car: ['bcar', 1, 0.1], stone: ['bstone', 1, 0.12], wood: ['bstone', 0.72, 0] };
+export function strike(surf, x, z, vol = 1) { const [n, rate, ric] = STRIKE[surf] || STRIKE.stone, d = Math.hypot(x - CAM.x, z - CAM.z), far = 1 + Math.max(0, d - 6) * 0.035, delay = Math.min(0.11, 0.035 + d * 0.0025);
+  snd(n, { vol: 0.85 * vol * far, rate, det: 0.12, x, z, gap: 0.03, max: 5, delay }); if (Math.random() < ric) snd('rico', { vol: 0.35 * far, det: 0.2, x, z, gap: 0.12, max: 3, delay: delay + 0.03 }) }
 // explosions: the blast, a low distant layer, then everything else ducks under it for a beat
 export function blastSound(x, z, big = 1) { snd('boom', { vol: 0.95 * big, x, z, gap: 0.05, det: 0.1 }); snd('sub', { vol: 0.7 * big, x, z, gap: 0.1, delay: 0.05 }); duck(0.35, 1.3) }
 let duckK = 1;
