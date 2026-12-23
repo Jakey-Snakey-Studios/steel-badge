@@ -9,6 +9,7 @@ Jacob's thirteen notes on Review 8.
 - **Reflex.** Rounds leave rings that bend the picture, a wave opens and closes the dive, dust hangs, casings float, colours split at the edges, fire and brass stay warm while the air goes cold. Still automatic, still one trigger.
 - **Gunship.** Blurred rotor discs that keep their speed in slow motion; panel lines, rivets and worn edges; dark mirrored canopy.
 - **Armour hits.** Rounds on guards showed only thin needles, which read as misses. They now show the hit star and knock chips off the plate.
+- A hit star behind the officer no longer draws over the officer in the outside shot.
 - **Loading.** The warm-up built shaders for the wrong picture buffer, so a second set was built on first use. It now builds the right one once. Room reflections are baked files (tools/rooms.mjs; run it twice after changing a room).
 
 ## 0.10.0 (Dec 23, 2026)

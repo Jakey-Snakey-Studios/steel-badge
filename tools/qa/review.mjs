@@ -13,7 +13,8 @@ try { const pg = await br.newPage({ viewport: { width: W, height: H } }); pg.on(
   await pg.goto(`http://localhost:${srv.address().port}/${process.env.PAGE || ''}index.html#showcase`); await pg.waitForFunction(() => window.__ready && __da.G.state === 'play', null, { timeout: 60000 });
   console.log(await pg.evaluate(() => { const g = __da.R.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(x.UNMASKED_RENDERER_WEBGL) }));
   if (process.env.EP) await pg.evaluate(async e => { __da.manual(true); await __da.start(e - 1); __da.manual(true) }, +process.env.EP);
-  await pg.evaluate(n => { __da.manual(true); if (n) __da.toStop(n) }, +(process.argv[5] || 0)); await cdp.send('Animation.enable'); await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.2 });   /* the HUD's own animations run on real time: slowed to about match */
+  await pg.evaluate(n => { __da.manual(true); if (n) __da.toStop(n) }, +(process.argv[5] || 0)); await pg.waitForTimeout(1500);   /* let the loading cover fade first: slowed halfway, it never leaves */
+  await cdp.send('Animation.enable'); await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.2 });   /* the HUD's own animations run on real time: slowed to about match */
   const bursts = []; let t = 0, T = Date.now();
   const SP = process.env.SPOTS ? process.env.SPOTS.split(',').map(q => q.split(':').map(Number)) : null, TOT = SP ? SP.length : N;
   if (process.env.HOLD) await pg.evaluate(() => __da.bot(false));   /* HOLD=1: nobody shoots, to watch how the crooks move */
@@ -24,6 +25,7 @@ try { const pg = await br.newPage({ viewport: { width: W, height: H } }); pg.on(
     for (let i = 0; i < FR; i++) { if (i % 60 === 0) await cool(); s = await pg.evaluate(() => { __da.tick(1 / 60, true); const G = __da.G; return { st: G.state, stop: G.stop, ph: G.phase, k: G.kills, lv: G.lives, en: __da.CR.filter(e => e.alive).length, z: +__da.cam.position.z.toFixed(2) } });
       const p = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: +(process.env.Q || 66), clip: { x: 0, y: 0, width: W, height: H, scale: 0.5 } }); t += 1 / 60;
       fr.push({ t: Math.round(i * 1000 / 60), x: s.z, y: 0, a: s.ph, en: s.en, d: 'data:image/jpeg;base64,' + p.data }) }
+    if (fr.reduce((n, f) => n + f.d.length, 0) / FR < 12000) throw new Error('blank frames: something covers the picture');
     bursts.push({ t0, n: FR, x0: fr[0].x, x1: fr[FR - 1].x }); fs.writeFileSync(`${OUT}/burst-${bursts.length}.json`, JSON.stringify({ t0, fr })); console.log('burst', bursts.length, 'game', (t0 / 1000).toFixed(0) + 's', JSON.stringify(s), ((Date.now() - T) / 1000).toFixed(0) + 's', (fs.statSync(`${OUT}/burst-${bursts.length}.json`).size / 1e6).toFixed(1) + ' MB');
     if (s.st === 'end' && !SP) break;
     if (!SP) for (let i = 0; i < GAP * 60 && s.st !== 'end'; i += 30) { s.st = await pg.evaluate(() => { for (let i = 0; i < 30; i++) __da.tick(1 / 60, i === 29); return __da.G.state }); t += 0.5; await pg.waitForTimeout(60) } }
