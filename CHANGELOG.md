@@ -1,7 +1,8 @@
 # Steel Badge Changelog
 
-## 0.9.0 (Dec 23, 2026) New Menus And HUD (Test Page)
+## 0.9.1 (Dec 23, 2026) New Menus And HUD (Test Page)
 Design pass on every screen, on `next/` only. The live game is unchanged.
+- **Title.** Harbor Run and Tower Siege each have their own big button; Easy and Normal are both visible.
 - **Look.** A navy slab with a red, white and blue stripe on the left, the harbour in full view on the right. The scanlines are gone.
 - **Type.** Sofia Sans Extra Condensed, bundled in `fonts/`. The old headline relied on Impact being on the computer, so phones and iPads showed something else.
 - **HUD.** Bigger badges for lives, rounds you can count, and it scales with the screen.

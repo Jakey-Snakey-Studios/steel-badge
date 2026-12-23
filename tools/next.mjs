@@ -3,7 +3,7 @@
 // node tools/next.mjs [out folder, default next/]
 import fs from 'node:fs'; import path from 'node:path'; import { execSync } from 'node:child_process';
 const R = path.resolve(import.meta.dirname, '..'), out = path.resolve(R, process.argv.slice(2).find(a => a !== '--force') || 'next');
-/* next/ can be ahead of the root (0.9.0 menus were made in next/ itself): never overwrite newer work. --force does it anyway */
+/* next/ can be ahead of the root (0.9.1 menus were made in next/ itself): never overwrite newer work. --force does it anyway */
 { const ver = f => { try { return fs.readFileSync(f, 'utf8').match(/VERSION = '([^']+)'/)[1] } catch { return '0' } }, a = ver(out + '/src/game.js'), b = ver(R + '/src/game.js');
   if (a.localeCompare(b, 'en', { numeric: true }) > 0 && !process.argv.includes('--force')) { console.error(`next/ is ${a}, the root is ${b}: promote next/ first (see BACKLOG.md), or pass --force to throw it away`); process.exit(1) } }
 const v = fs.readFileSync(R + '/src/game.js', 'utf8').match(/VERSION = '([^']+)'/)[1], tag = v + '-' + Date.now().toString(36);
