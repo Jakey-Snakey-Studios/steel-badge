@@ -17,8 +17,9 @@ import { H as HELI, heliHooks, heliPart, startHeli, resetHeli, calmHeli, stepHel
 import { RX, COP, loadCop, warmCop, startReflex, stepReflex, stepCine, skipCine, resetReflex, reflexOn, charge, slowRound, wake } from './reflex.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.11.0';
+export const VERSION = '0.11.1';
 export const CHANGES = [
+  ['0.11.1', 'The gunship flies like a real helicopter: it leans to move, flares to stop and hangs under its rotor. A stray billboard over the helipad is gone.', 'The dead melt into the ground instead of blinking out.'],
   ['0.11.0 Room To Move', 'The bank tower rebuilt inside: stone, walnut and black marble, brass that shines, lamps that throw pools of light and floors that mirror the room. The vault has real steel deposit boxes, gold, cash and two great doors',
     'SWAT men crash through the lobby skylight on their ropes, and hold on when you hit them', 'Your officer has a new finish: midnight blue armour, a struck metal badge, and both hands on the pistol in the roll',
     'Reflex: rounds push rings through the air, dust hangs still, your brass floats, and colours split at the edges of the visor', 'The gunship has worn, riveted armour, dark glass and rotors that blur', 'Every round that lands on armour now shows a full hit star'],

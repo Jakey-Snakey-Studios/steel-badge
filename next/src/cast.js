@@ -39,11 +39,11 @@ function look(root, rim, boost) {
     m.transparent = false; m.depthWrite = true; m.opacity = 1; m.alphaTest = cut ? 0.5 : 0; m.side = cut ? THREE.DoubleSide : THREE.FrontSide;
     /* 0.3.0: uFlash is each crook's own uniform (his materials are cloned per spawn, the program is shared): the 2-frame white hit flash */
     m.onBeforeCompile = function (sh) { sh.uniforms.rimC = { value: rc }; sh.uniforms.gradeC = { value: GRADE }; sh.uniforms.uFlash = (this.userData && this.userData.flashU) || NOFLASH; sh.uniforms.uHit = HITLIGHT;
-      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 gradeC;uniform float uFlash;uniform vec4 uHit;\nvoid main() {')
-        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb=uFlash<0.0?gl_FragColor.rgb*(1.0+uFlash):mix(gl_FragColor.rgb,vec3(1.0),uFlash);\nif(uHit.w>0.0){vec3 hd=(viewMatrix*vec4(uHit.xyz,1.0)).xyz+vViewPosition;gl_FragColor.rgb+=(gl_FragColor.rgb+0.03)*vec3(1.7,1.15,0.45)*uHit.w*exp(-4.5*dot(hd,hd));}')
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 gradeC;uniform float uFlash;uniform vec4 uHit;\nfloat mh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat mn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mh(i),mh(i+vec2(1,0)),f.x),mix(mh(i+vec2(0,1)),mh(i+vec2(1,1)),f.x),f.y);}\nvoid main() {')
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n/* 2 and up: he is melting away, eaten through from the edges of a cloth-sized grain */\nfloat uFl=uFlash;if(uFlash>=2.0){float mk=uFlash-2.0;\n#ifdef USE_MAP\nvec2 mp=vMapUv*110.0;\n#else\nvec2 mp=vViewPosition.xy*30.0;\n#endif\nfloat mv=mn(mp)*0.65+mn(mp*2.7)*0.35;mv=clamp((mv-0.12)/0.76,0.0,1.0)*0.98+0.02;if(mv<mk)discard;uFl=-0.75*(1.0-smoothstep(0.0,0.14,mv-mk))*min(1.0,mk*6.0);}\ngl_FragColor.rgb=uFl<0.0?gl_FragColor.rgb*(1.0+uFl):mix(gl_FragColor.rgb,vec3(1.0),uFl);\nif(uHit.w>0.0){vec3 hd=(viewMatrix*vec4(uHit.xyz,1.0)).xyz+vViewPosition;gl_FragColor.rgb+=(gl_FragColor.rgb+0.03)*vec3(1.7,1.15,0.45)*uHit.w*exp(-4.5*dot(hd,hd));}')
         .replace('#include <map_fragment>', '#include <map_fragment>\n{float gl=dot(diffuseColor.rgb,vec3(0.299,0.587,0.114));diffuseColor.rgb=mix(diffuseColor.rgb,gl*gradeC,0.14);}')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rf=1.0-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=rimC*rf*rf*rf*rf*0.6;}') };
-    m.customProgramCacheKey = () => 'cast6'; m.needsUpdate = true });
+    m.customProgramCacheKey = () => 'cast7'; m.needsUpdate = true });
 }
 // load a model, measure it in its first pose and remember the scale for height h
 // which local axis of a bone's parent points up in the world (0 x, 1 y, 2 z)

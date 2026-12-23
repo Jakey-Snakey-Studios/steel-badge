@@ -52,7 +52,7 @@ function photographRooms() { const E = new THREE.Scene(), par = ROOT.parent, vis
   window.__rooms = out; R.toneMapping = tm; par ? par.add(ROOT) : ROOT.removeFromParent(); ROOT.visible = vis }
 const TEX = ['stone', 'stonewall', 'darkstone', 'panel', 'wood', 'carpet', 'plaster', 'gravel', 'roofconc', 'brushed', 'marble', 'walnut', 'carpettile', 'fac_a', 'fac_b', 'fac_c', 'fac_d', 'fac_e'], FLAT = ['liftdoor', 'vaultbox', 'ceiling', 'ceiling_e', 'signs', 'helipad', 'screens', 'sky', 'art', 'rotor'];
 const PROPS = ['heli', 'armchair', 'lowtable', 'plant', 'plant_tall', 'desk', 'drawers', 'sideboard', 'cctv', 'extinguisher', 'duct', 'alarm', 'wetfloor', 'aircon', 'ductround', 'planter', 'flood'];
-async function loadAll() { const TL = new THREE.TextureLoader(), t1 = (n, srgb) => TL.loadAsync('assets/tower/tex/' + n + '.webp').then(t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; TX['t_' + n] = t }, () => null);
+async function loadAll() { const TL = new THREE.TextureLoader(), t1 = (n, srgb) => TL.loadAsync('assets/tower/tex/' + (n === 'sky' ? 'skyb' : n) + '.webp').then(t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; TX['t_' + n] = t }, () => null);
   await Promise.all([...TEX.map(n => t1(n, true)), ...FLAT.map(n => t1(n, true)), ...(TOUCH ? [] : [...TEX.filter(n => !/^(marble|walnut|carpettile)$/.test(n)).flatMap(n => [n + '_n', n + '_r']), 'walnut_n', 'vaultbox_n', 'vaultbox_r', 'heli1_n', 'heli1_r', 'heli2_n', 'heli2_r'].map(n => t1(n, false))), ...PROPS.map(k => opt('assets/tower/props/' + k + '.glb', true).then(g => { M['t_' + k] = g }))]);
   for (const [k, l] of [['stone', ['stone', 'stonewall', 'darkstone', 'plaster', 'gravel', 'roofconc', 'marble']], ['wood', ['panel', 'wood', 'walnut', 'carpet', 'carpettile']]]) for (const n of l) if (TX['t_' + n]) TX['t_' + n].userData.sf = k;   /* what a bullet hits */
   TX.t_sky.wrapT = THREE.ClampToEdgeWrapping }
@@ -236,7 +236,6 @@ export async function buildTower() {
     /* the helipad, raised a step, ringed with lamps */
     { cyl(0, -109, 10.6, 0, 0.28, rc, 4, 1, 56); const g = new THREE.CircleGeometry(10.45, 64); g.rotateX(-Math.PI / 2); g.translate(OX, 0.29, -109); KIT.add(g, mt('helipad', { r: 0.8 }), false); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; const x = Math.cos(a) * 10.3, z = -109 + Math.sin(a) * 10.3; cyl(x, z, 0.09, 0.28, 0.4, blk, 1, 1, 10); glow(x - 0.05, x + 0.05, 0.4, 0.47, z - 0.05, z + 0.05, 0x7dffa8, 2.6) } }
     sign('rotor', 1.3, -5.6, 0.62, -123.9);
-    for (const [k, x, z, ry, y] of [['b1', -28, -118, 0.7, 8]]) { sign(k, 14, x, y, z, ry) }
     /* the boss */
     { const w = KIT.norm('t_heli', false); if (w) { w.name = 'gunship'; w.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material = o.material.clone(); const m = o.material, k = /hull_01/.test(m.name) ? 'heli1' : /hull_02/.test(m.name) && m.map ? 'heli2' : null;
       /* 0.11.0 (Jacob: "improve texture/shading"): it was flat dark paint. Now the panel lines and rivets have relief, worn edges catch the sunset, and the canopy is dark glass that mirrors the sky */

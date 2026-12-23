@@ -94,6 +94,8 @@ function armourUp(e) { const c = e.c, bn = c.bn, boss = !!e.D.boss; if (!bn.Spin
     for (const g of Object.values(ARM.geo)) g.computeVertexNormals() }
   const col = boss ? 0x2c2f33 : 0x3d4532, m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.62, metalness: boss ? 0.45 : 0.1, flatShading: true, emissive: 0x000000 });
   const m2 = new THREE.MeshStandardMaterial({ color: boss ? 0x1a1c1f : 0x2a3022, roughness: 0.7, metalness: 0.1, flatShading: true, emissive: 0x000000 });
+  /* the plates melt away with the man under them */
+  for (const q of [m, m2]) { q.onBeforeCompile = sh => { sh.uniforms.uFlash = e.flashU; sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uFlash;\nvoid main() {\nif(uFlash>=2.0&&fract(sin(dot(floor(vViewPosition.xy*70.0),vec2(127.1,311.7)))*43758.5453)*0.98+0.02<uFlash-2.0)discard;') }; q.customProgramCacheKey = () => 'plate2' }
   e.armM = [m, m2]; c.root.updateMatrixWorld(true);
   const f = new V3(0, 0, 1).applyQuaternion(c.root.getWorldQuaternion(new THREE.Quaternion())), sc = (e.D.h || 1.8) / 1.8, yaw = Math.atan2(f.x, f.z);
   const hang = (geo, mat, bone, off, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, mat); bone.getWorldPosition(o.position); o.position.add(new V3(off[0], off[1], off[2]).applyAxisAngle(UP, yaw).multiplyScalar(sc));
@@ -224,7 +226,7 @@ function jolt(e, dir, side, z, power, p) { const f = e.fall; if (!f) return;
   /* every round on a falling or fallen body: a shove, springs on the struck bone, chest and head, the lying clock reset, a juggle */
   if (e.y < 0.5) { f.vx += dir.x * 0.9 * power; f.vz += dir.z * 0.9 * power }   /* a shove along the ground only: no upward launch (0.3.0) */
   const zb = e.c.zbone; kick(e, zb[z] || zb.chest, side, 18); kick(e, zb.chest, side, 10); kick(e, zb.head, side, 13); kick(e, zb.hips, UP, rnd(-6, 6));
-  f.rest = 0; f.vt = 0; e.c.root.visible = true; e.juggle++; hitStop(0.02); HOOK.onJuggle && HOOK.onJuggle(e, e.juggle, p) }
+  f.rest = 0; f.vt = 0; e.melt = e.sink = 0; if (e.noSh) { e.noSh = false; e.c.root.traverse(o => { o.castShadow = !!o.isMesh }) } e.c.root.visible = true; e.juggle++; hitStop(0.02); HOOK.onJuggle && HOOK.onJuggle(e, e.juggle, p) }
 let hlFade = 9;
 export function hitCrook(h, d, dmg = 1, power = 1) {
   const e = h.e, z = h.zone, boss = !!e.D.boss, dir = new V3(d.x, 0, d.z).normalize(), side = _ax.crossVectors(UP, dir).normalize().clone();
@@ -414,7 +416,7 @@ export function stepCrooks(dt, view) {
     else if (e.state === 'cower') { e.face = turn(e.face, toCam, dt * 6); if (c.cur !== c.acts.cower) play(c, 'cower', { fade: 0.25 }); if (e.t > (a.hold || 3.5) && a.away) { e.state = 'flee'; e.t = 0 } }
     else if (e.state === 'flee') { const to = a.away, dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz);
       if (L < 0.1) { e.state = 'gone'; e.alive = false; HOOK.onSaved && HOOK.onSaved(e) } else { const s = Math.min(L, 4.6 * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); play(c, 'run_civ', { ts: strideTs(c, 'run_civ', 4.6) }) } }
-    else if (e.state === 'surrender') { if (e.t > 2.0) vanish(e, e.t - 2.0) }   /* hands up 2 s, then blinks out too */
+    else if (e.state === 'surrender') { if (e.t > 2.0) vanish(e, e.t - 2.0) }   /* hands up 2 s, then he melts away where he stands */
     else if (e.state === 'fall') stepFall(e, dt);
     // the shove from hits, sliding off over a quarter second
     if (e.state !== 'fall') { const kx = e.x + e.kb.x * dt * 4, kz = e.z + e.kb.z * dt * 4;
@@ -426,10 +428,10 @@ export function stepCrooks(dt, view) {
     /* shot while climbing: he loses his grip and drops back down out of sight */
     if (a.climb && e.fall && e.lift < -0.02 && e.state !== 'gone') { e.lv += 15 * dt; e.lift -= e.lv * dt; if (e.lift < -4) e.state = 'gone' }
     if (e.shade !== undefined && e.shade < 1) { const u = (e.x - e.dr.x) * e.dk[0] + (e.z - e.dr.z) * e.dk[1] + e.dk[3] - 0.12, v = clamp(u / e.dk[2], 0, 1); e.shade = Math.max(e.shade, v * v * (3 - 2 * v)); if (e.gun && !e.bomb) e.gun.visible = e.shade > 0.2 }
-    e.flashU.value = e.flashF > 0 ? 0.88 : e.shade < 1 ? e.shade - 1 : 0; if (e.armM) for (const m of e.armM) m.emissive.setScalar(e.flashU.value); if (e.flashF > 0) e.flashF--;
+    e.flashU.value = e.flashF > 0 ? 0.88 : e.melt > 0 ? 2 + e.melt : e.shade < 1 ? e.shade - 1 : 0; if (e.armM) for (const m of e.armM) m.emissive.setScalar(e.flashU.value >= 2 ? 0 : e.flashU.value); if (e.flashF > 0) e.flashF--;
     /* 0.8.7: out of a container he steps down off its raised floor */
     if (e.dr && e.dr.step) { const u = clamp(((e.x - e.dr.x) * e.dk[0] + (e.z - e.dr.z) * e.dk[1] - 0.02) / 0.3, 0, 1); e.y = e.y0 + e.dr.step * (1 - u * u * (3 - 2 * u)) }
-    c.root.position.set(e.x, e.y + e.lift - (e.knee ? 0.22 : 0), e.z);
+    c.root.position.set(e.x, e.y + e.lift - (e.knee ? 0.22 : 0) - (e.sink || 0), e.z);
     c.root.rotation.set(0, e.face, 0);
     if (e.state === 'rope' && c.acts.rope) c.acts.rope.time = 0.13 + 0.11 * Math.sin(e.t * 3.2);
     if (c.mx) c.mx.update(dt);
@@ -469,7 +471,7 @@ function kick2(e, sw) { const b = e.c.bn.Spine1; if (b) { b.getWorldQuaternion(_
 function turn(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * Math.min(1, k) }
 
 /* the fall plays out its clip; the shove slides the body (friction once down); a thud and a pool when the hips reach the ground;
-   down and still it lies 3 s, then blinks out (never removed mid-fall) */
+   down and still it lies 3 s, then melts into the ground (never removed mid-fall) */
 function stepFall(e, dt) { const f = e.fall, c = e.c; f.t += dt;
   e.x += f.vx * dt; e.z += f.vz * dt; const fr = f.thud ? 6 : 1.5; f.vx *= Math.max(0, 1 - dt * fr); f.vz *= Math.max(0, 1 - dt * fr);
   if (e.y < 0.5 && !(e.lift < -0.02) && f.rest < 1) clearBody(e, dt);
@@ -477,8 +479,10 @@ function stepFall(e, dt) { const f = e.fall, c = e.c; f.t += dt;
   if (f.t >= f.dur && Math.hypot(f.vx, f.vz) < 0.05) { f.rest += dt; if (f.rest > 3.0) vanish(e, f.vt = (f.vt || 0) + dt) }
 }
 
-/* 0.4.1 (Jacob's ruling, from Dead Man's Hand): the blink-out, slow at first and quicker at the end ("not so fast, for effect") */
-function vanish(e, k) { if (k > 1.1) { e.c.root.visible = false; e.state = 'gone' } else e.c.root.visible = Math.floor(k * (6 + k * 10)) % 2 === 0 }
+/* 0.11.1 (Jacob's rule for every game): the dead melt into the ground. The body settles through the floor, slow at first, while it is eaten
+   away; it used to blink out. A man who gave up is standing, so he only dissolves */
+const MELT = 1.9;
+function vanish(e, t) { const k = clamp(t / MELT, 0, 1); const q = e.fall ? clamp((k - 0.3) / 0.7, 0, 1) : k; e.melt = Math.max(0.001, q * q * (3 - 2 * q)); if (e.fall) e.sink = 0.55 * ((e.D.h || 1.8) / 1.8) * k ** 1.35; if (k > 0.5 && !e.noSh) { e.noSh = true; if (e.gun) e.gun.visible = false; e.c.root.traverse(o => { o.castShadow = false }) } if (k >= 1) { e.c.root.visible = false; e.state = 'gone' } }
 
 function fireAt(e) {
   e.state = 'recoil'; e.t = 0; e.aimT = 0; const c = e.c;
