@@ -78,7 +78,7 @@ function aimArm(k) { const B = C.bones; if (!B.RightArm || k <= 0) return; let b
 const FLOOR = [['Hips', 0.15], ['Spine2', 0.16], ['Head', 0.13], ['LeftLeg', 0.08], ['RightLeg', 0.08], ['LeftFoot', 0.08], ['RightFoot', 0.08], ['LeftToeBase', 0.03], ['RightToeBase', 0.03], ['LeftForeArm', 0.07], ['RightForeArm', 0.07], ['LeftHand', 0.05], ['RightHand', 0.05], ['LeftUpLeg', 0.12], ['RightUpLeg', 0.12], ['LeftArm', 0.09], ['RightArm', 0.09]];
 const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) };
 export const CINE = 1.35;
-function toFP() { RX.st = 'fp'; RX.t = 0; RX.vis = true; RX.sp = 0.26; if (C.o) C.o.visible = false; document.body.classList.remove('cine'); cam.fov = RX.fov0 || cam.fov; cam.updateProjectionMatrix() }
+function toFP() { RX.st = 'fp'; RX.t = 0; RX.dry = 0; RX.vis = true; RX.sp = 0.26; if (C.o) C.o.visible = false; document.body.classList.remove('cine'); cam.fov = RX.fov0 || cam.fov; cam.updateProjectionMatrix() }
 /* the trigger cuts the cinematic short */
 export function skipCine() { if (RX.st === 'cine' && RX.t > 0.45) toFP() }
 export function resetReflex(full = true) { RX.st = 'off'; RX.off.set(0, 0, 0); RX.roll = 0; RX.k = 0; CAM.slow = 1; if (full) { RX.m = 0; RX.uses = 0 } if (C.o) C.o.visible = false; for (const b of BUL) { b.life = 0; b.o.visible = false } document.body.classList.remove('rx', 'cine') }
@@ -89,7 +89,8 @@ export function stepReflex(rdt, left) { if (RX.st === 'off') { CAM.slow = 1; RX.
     /* everyone still up lets fly at where he was */
     RX.fire -= rdt; if (RX.fire <= 0 && t < CINE - 0.25) { RX.fire = rnd(0.12, 0.2); const m = RX.men.filter(e => e.alive && !e.D.heli); const e = m[(Math.random() * m.length) | 0]; if (e) { gunOf(e, _a); slowRound(_a, _b.set(RX.eye0.x + rnd(-0.5, 0.5), rnd(0.9, 1.75), RX.eye0.z), 46); snd('pistol', { vol: 0.45, rate: 0.55, x: e.x, z: e.z, gap: 0.05 }) } } }
   else if (RX.st === 'fp') { RX.sp += ((RX.vis ? 0.26 : 0.9) - RX.sp) * Math.min(1, rdt * 7); CAM.slow = RX.sp;   /* nobody in view to shoot: time picks up until there is */ RX.k = 1; const u = t / RX.dur, f = sm(0, 0.42, t); RX.off.copy(RX.right).multiplyScalar(RX.side * (0.55 + 0.4 * f)); RX.off.y = -(1.62 - 1.12) * (1 - f) - (1.62 - RX.low) * f; RX.roll = -RX.side * (0.36 - 0.24 * sm(0.1, 0.8, t));
-    if (u >= 1 || !left && t > 0.7) { RX.st = 'out'; RX.t = 0; RX.o0 = RX.off.clone(); RX.r0 = RX.roll; snd('rxout', { vol: 0.8, det: 0, gap: 0 }) } }
+    RX.dry = RX.vis ? 0 : (RX.dry || 0) + rdt; const dry = u < 1 && RX.dry > 0.8;   /* nobody left to shoot: up you get, and most of what is left goes back in the meter */
+    if (u >= 1 || dry || !left && t > 0.7) { if (u < 1) RX.m = 0.7 * (1 - u); RX.dry = 0; RX.st = 'out'; RX.t = 0; RX.o0 = RX.off.clone(); RX.r0 = RX.roll; snd('rxout', { vol: 0.8, det: 0, gap: 0 }) } }
   else { const k = sm(0, 0.55, t); CAM.slow = RX.sp + (1 - RX.sp) * k; RX.k = 1 - k; RX.off.copy(RX.o0).multiplyScalar(1 - k); RX.roll = RX.r0 * (1 - k); if (t >= 0.55) { const n = RX.kills; resetReflex(false); RX.done = n } } }
 /* after the view, while the camera is outside */
 export function stepCine(rdt, sdt, fov) { stepRounds(sdt, cam.position); if (RX.st !== 'cine') return; RX.fov0 = fov; const M = RX.move, t = RX.t, u = clamp(t / CINE, 0, 1);

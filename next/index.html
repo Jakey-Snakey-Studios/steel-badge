@@ -46,7 +46,7 @@
 <title>Steel Badge (Test Page)</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Steel Badge"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./next/src/audio.js":"./next/src/audio.js?v=0.10.0-my037aiv","./next/src/cast.js":"./next/src/cast.js?v=0.10.0-my037aiv","./next/src/core.js":"./next/src/core.js?v=0.10.0-my037aiv","./next/src/crooks.js":"./next/src/crooks.js?v=0.10.0-my037aiv","./next/src/fx.js":"./next/src/fx.js?v=0.10.0-my037aiv","./next/src/game.js":"./next/src/game.js?v=0.10.0-my037aiv","./next/src/harbor.js":"./next/src/harbor.js?v=0.10.0-my037aiv","./next/src/heli.js":"./next/src/heli.js?v=0.10.0-my037aiv","./next/src/levels.js":"./next/src/levels.js?v=0.10.0-my037aiv","./next/src/lowmem.js":"./next/src/lowmem.js?v=0.10.0-my037aiv","./next/src/post.js":"./next/src/post.js?v=0.10.0-my037aiv","./next/src/reflex.js":"./next/src/reflex.js?v=0.10.0-my037aiv","./next/src/stage.js":"./next/src/stage.js?v=0.10.0-my037aiv","./next/src/tower.js":"./next/src/tower.js?v=0.10.0-my037aiv","./next/src/world.js":"./next/src/world.js?v=0.10.0-my037aiv"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./next/src/audio.js":"./next/src/audio.js?v=0.10.0-my03nmdx","./next/src/cast.js":"./next/src/cast.js?v=0.10.0-my03nmdx","./next/src/core.js":"./next/src/core.js?v=0.10.0-my03nmdx","./next/src/crooks.js":"./next/src/crooks.js?v=0.10.0-my03nmdx","./next/src/fx.js":"./next/src/fx.js?v=0.10.0-my03nmdx","./next/src/game.js":"./next/src/game.js?v=0.10.0-my03nmdx","./next/src/harbor.js":"./next/src/harbor.js?v=0.10.0-my03nmdx","./next/src/heli.js":"./next/src/heli.js?v=0.10.0-my03nmdx","./next/src/levels.js":"./next/src/levels.js?v=0.10.0-my03nmdx","./next/src/lowmem.js":"./next/src/lowmem.js?v=0.10.0-my03nmdx","./next/src/post.js":"./next/src/post.js?v=0.10.0-my03nmdx","./next/src/reflex.js":"./next/src/reflex.js?v=0.10.0-my03nmdx","./next/src/stage.js":"./next/src/stage.js?v=0.10.0-my03nmdx","./next/src/tower.js":"./next/src/tower.js?v=0.10.0-my03nmdx","./next/src/world.js":"./next/src/world.js?v=0.10.0-my03nmdx"}}</script>
 <style>
 /* Steel Badge: a mid-90s arcade cop shooter in daylight. Navy slab, police blue, badge gold, signal red, white figures.
    Type (0.9.0): Sofia Sans Extra Condensed, bundled, OFL: Black Italic for names and numbers, Bold for reading. Impact was never on phones, iPads or Linux. Title Case. */
@@ -104,6 +104,7 @@ body.cine .lock,body.cine #xh,body.cine #hud{visibility:hidden}
 #msgS{display:inline-block;margin-top:calc(.6*var(--u));font:700 calc(1.7*var(--u))/1 var(--fb);color:var(--navy);background:var(--gold);padding:calc(.4*var(--u)) calc(1.2*var(--u)) calc(.5*var(--u))}#msgS:empty{display:none}
 #boss{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(1*var(--u),env(safe-area-inset-top)) + 7.6*var(--u));width:min(calc(38*var(--u)),50vw);display:none;text-align:center}
 #boss.on{display:block}#boss div{height:calc(1*var(--u));background:var(--navy);padding:calc(.18*var(--u))}#boss i{display:block;height:100%;width:100%;background:linear-gradient(180deg,#ff5a5f,var(--red))}#boss .lb{background:var(--red)}
+#hud:has(#boss.on) #pops{padding-top:calc(4.4*var(--u))}
 #pops{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:calc(.3*var(--u));min-height:0}
 .pop{pointer-events:none;font:italic 900 calc(1.75*var(--u))/1.05 var(--fh);color:var(--white);paint-order:stroke fill;-webkit-text-stroke:calc(.26*var(--u)) var(--navy);white-space:nowrap;animation:pop .9s ease-out forwards}
 .pop.hs{color:#ffd9a0}.pop.big{color:var(--gold);font-size:calc(2*var(--u))}.pop.jg{color:#9fdcff}.pop.rx{color:#7fe6ff}.pop.hl{color:#8dffa8}
@@ -227,7 +228,7 @@ body:has(.sheet.on) .scr:not(.sheet){visibility:hidden}
 <div id="ver"></div>
 <script>window.JSS_MENU={playing:function(){return window.JSS_PAD&&JSS_PAD.playing()},back:function(){return window.JSS_PAD&&JSS_PAD.sheet&&JSS_PAD.sheet()}}</script><script src="jss-menu.js?v=0.9.1"></script>
 <script src="jss-pad.js?v=0.7.0"></script>
-<script type="module">import * as THREE from 'three'; const own = new Set([]); THREE.DefaultLoadingManager.setURLModifier(u => own.has(u) ? 'next/' + u + '?v=0.10.0-my037aiv' : u); import('./next/src/game.js')</script>
+<script type="module">import * as THREE from 'three'; const own = new Set([]); THREE.DefaultLoadingManager.setURLModifier(u => own.has(u) ? 'next/' + u + '?v=0.10.0-my03nmdx' : u); import('./next/src/game.js')</script>
 <script>window.JSS_CFG={slug:'steel-badge',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

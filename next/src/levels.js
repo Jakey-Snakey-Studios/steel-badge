@@ -149,8 +149,8 @@ export const LEVELS = [
         { look: [0, 6, 1.7], acts: [
           { t: 0.3, k: 'thug', to: [-4.6, 6.2], pop: true },
           { t: 0.8, k: 'thug', to: [4.2, 6.2], pop: true },
-          { t: 1.4, k: 'suit', to: [-4.0, 10.4], door: 'lob_l' },
-          { t: 2.2, k: 'thug', to: [4.0, 10.4], door: 'lob_r' }] },
+          { t: 1.4, k: 'suit', to: [-4.0, 10.4], door: 'lob_l', run: true },
+          { t: 2.2, k: 'thug', to: [4.0, 10.4], door: 'lob_r', run: true }] },
         { look: [0, 5, 1.7], go: 1.2, acts: [
           { t: 0.2, k: 'thug', bomb: true, to: [5.6, 6.2], pop: true },
           { t: 0.5, k: 'thug', via: [[-8.4, 9.9]], to: [-1.7, 10.0], door: 'lob_l', run: true },

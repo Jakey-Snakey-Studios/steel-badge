@@ -619,7 +619,7 @@ function hud(force) {
     $('hpw').classList.toggle('lowhp', P.lives === 1); $('low').classList.toggle('on', P.lives === 1); G.hpDirty = false }
   if (G.boss) $('bossI').style.width = Math.max(0, G.boss.hp / G.boss.max * 100) + '%';
   if (force) hudAmmo();
-  { const f = RX.st === 'off' ? RX.m : RX.st === 'out' ? 0 : RX.st === 'cine' ? 1 : 1 - RX.t / RX.dur, r = $('rxw'); $('rxi').style.width = (f * 100).toFixed(1) + '%'; r.classList.toggle('rdy', RX.st === 'off' && RX.m >= 1); r.classList.toggle('go', reflexOn()) }
+  { const f = RX.st === 'off' ? RX.m : RX.st === 'out' ? RX.m : RX.st === 'cine' ? 1 : 1 - RX.t / RX.dur, r = $('rxw'); $('rxi').style.width = (f * 100).toFixed(1) + '%'; r.classList.toggle('rdy', RX.st === 'off' && RX.m >= 1); r.classList.toggle('go', reflexOn()) }
 }
 /* lock-on rings: a ring closes on each crook taking aim, at his chest; green to yellow to red as it closes. Hit him first to break the shot */
 const LOCKS = []; const lockEl = n => { let el = LOCKS[n]; if (!el) { el = document.createElement('div'); el.className = 'lock'; el.appendChild(document.createElement('b')); for (let q = 0; q < 4; q++) el.appendChild(document.createElement('i')); document.body.appendChild(el); LOCKS.push(el) } return el };
