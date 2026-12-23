@@ -1,5 +1,16 @@
 # Steel Badge Changelog
 
+## 0.9.0 (Dec 23, 2026) New Menus And HUD (Test Page)
+Design pass on every screen, on `next/` only. The live game is unchanged.
+- **Look.** A navy slab with a red, white and blue stripe on the left, the harbour in full view on the right. The scanlines are gone.
+- **Type.** Sofia Sans Extra Condensed, bundled in `fonts/`. The old headline relied on Impact being on the computer, so phones and iPads showed something else.
+- **HUD.** Bigger badges for lives, rounds you can count, and it scales with the screen.
+- **Results.** The rank is pinned up as a gold badge.
+- How To Play, Settings, What's New and Credits each have their own screen, over the title and over the pause screen.
+- Arrow keys, Enter and Esc work in every menu (`jss-menu.js`).
+- A Pause button on phones and iPads, where there was no way to pause.
+- `tools/next.mjs` refuses to overwrite `next/` when it is newer than the root.
+
 ## 0.8.14 (Dec 22, 2026)
 - Six real .22 ricochets (Freesound, CC0) replace the old gadget-pack whine everywhere, about 4 in 10 shots off steel, fewer off concrete and cars. Boots landing and guns dropping no longer set one off.
 

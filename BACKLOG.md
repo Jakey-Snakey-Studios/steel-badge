@@ -24,6 +24,8 @@ Stage: First Playable   Current version: 0.8.1
 - [ ] Cabinet layer step 4: calibration and gun-test screen — Dec 20, 2026
 
 ## P2 (Planned)
+- [x] 0.9.0 UI and menu design pass on the test page — Dec 23, 2026
+- [ ] Jacob: play 0.9.0 on the test page with the light gun, then promote it. The menus were made in `next/index.html` and `next/src/game.js`, so copy those back to the root (drop the base href, import map and test-page loader) before running `tools/next.mjs` again. — Dec 23, 2026
 - [ ] X-Gunner check on the cabinet when it arrives: does it have a joystick (gamepad) mode, so two guns can be told apart in the browser? Button map, off-screen reload, calibration — Dec 20, 2026
 - [ ] Episode 2: Tower Siege (Medium). Bank tower hostage takeover, lobby to the rooftop. Boss: an attack helicopter — Dec 20, 2026
 - [ ] Episode 3: Midnight Line (Hard). Elevated train chase, tunnel and rail yard. Boss: an armoured truck — Dec 20, 2026

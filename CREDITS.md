@@ -47,3 +47,6 @@ All recorded, from the Sonniss GDC Game Audio Bundles in Jacob's Game Assets lib
 
 ## Code
 - three.js, MIT licence (lib/THREE-LICENSE.txt). Engine forked from the studio's Dead Aim light-gun game.
+
+## Typeface
+- Sofia Sans Extra Condensed (0.9.0, test page), SIL Open Font License, `fonts/OFL-Sofia-Sans.txt`.
