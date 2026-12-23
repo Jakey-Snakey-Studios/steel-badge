@@ -16,7 +16,7 @@ const G = {
   rifle: 6, tail: 4, shell: 4, boom: 2, hitstone: 3, hitmetal: 3, hitcar: 2, hitglass: 2, flesh: 4, bstep: 3, ashot: 2,
   bmetal: 6, bstone: 5, bcar: 3, bric: 6,   /* 0.8.13: recorded bullet strikes; 0.8.14: real .22 ricochets (tools/bullet_sfx.py) */
 };
-const ONE = ['shotgun', 'pump', 'rocket', 'pistol', 'reload', 'rack', 'pin', 'sub', 'dalert', 'dcharge', 'hurt', 'swish', 'ping', 'click', 'radio', 'crumble', 'jet', 'ship', 'skid', 'vandoor', 'woodcrash', 'carboom', 'drumboom', 'bottle', 'ambcity', 'ambhum', 'ambfire', 'ambwind'];
+const ONE = ['shotgun', 'pump', 'rocket', 'pistol', 'reload', 'rack', 'pin', 'sub', 'dalert', 'dcharge', 'hurt', 'swish', 'ping', 'click', 'radio', 'crumble', 'jet', 'ship', 'skid', 'vandoor', 'woodcrash', 'carboom', 'drumboom', 'bottle', 'ambcity', 'ambhum', 'ambfire', 'ambwind', 'rotor', 'liftdoor', 'lifthum', 'liftding'];
 const NAMES = [...ONE, ...Object.entries(G).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + (i + 1)))];
 export const loadSfx = () => Promise.all(NAMES.map(n => fetch('sfx/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(d => BUF[n] = d).catch(() => {})));
 const last = {}, recent = {};
@@ -45,6 +45,9 @@ export function snd(n, { vol = 1, rate = 1, det = 0.08, x = null, z = null, gap 
   if (AUDIO.log) AUDIO.log.push([AUDIO.t, f, +v.toFixed(3), +s.playbackRate.value.toFixed(3), out === g ? 0 : +out.pan.value.toFixed(2), delay, bus === ambBus ? 1 : 0]);
   s.start(t0); if (len) s.stop(t0 + dur + 0.01); return s;
 }
+/* 0.9.0: a sound that keeps going until stopped (the helicopter's rotors): vol(level, pan) each frame */
+export function loopSnd(n, v = 0) { if (!BUF[n]) return null; const s = AC.createBufferSource(), g = AC.createGain(), p = AC.createStereoPanner ? AC.createStereoPanner() : null; s.buffer = BUF[n]; s.loop = true; g.gain.value = v; s.connect(g); if (p) { g.connect(p); p.connect(sfxBus) } else g.connect(sfxBus); s.start();
+  return { vol(k, pan = 0) { g.gain.setTargetAtTime(k, AC.currentTime, 0.08); if (p) p.pan.value = pan }, stop() { g.gain.setTargetAtTime(0, AC.currentTime, 0.1); try { s.stop(AC.currentTime + 0.6) } catch (e) {} } } }
 // the rifle: a close mechanical crack, a body layer an octave down, and a distant street tail, each from a different take
 export function gunshot(pistol) {
   if (pistol) { snd('pistol', { vol: 0.8, det: 0.06, gap: 0.02 }); snd('tail', { vol: 0.3, delay: 0.02, gap: 0.05, rate: 1.15 }); return }

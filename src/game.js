@@ -12,10 +12,13 @@ import { PIC } from './post.js';
 import { W, LV, useLevel, lights, rayCover3, stepWorld } from './world.js';
 import { play } from './cast.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage } from './stage.js';
+import { OX, LIFTS, stepTower, resetTower, showAllTower } from './tower.js';
+import { H as HELI, heliHooks, heliPart, startHeli, resetHeli, calmHeli, stepHeli, pickHeli, hitHeli, warmRocket } from './heli.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.8.14';
+export const VERSION = '0.9.0';
 export const CHANGES = [
+  ['0.9.0', 'Episode 2, Tower Siege: storm the Halcyon Trust tower from the plaza to the roof', 'Five shootouts, two lift rides, and a gunship over the helipad: break its gun runs, shoot its rockets down and hit the engines'],
   ['0.8.14', 'Real ricochets: recorded .22 rounds whining off steel, concrete and cars'],
   ['0.8.13', 'Bullets sound like what they hit: steel, concrete and car bodies, from real recordings', 'The cop moves faster between fights and when pushing up', 'The title screen says so when the browser is using the slow graphics chip'],
   ['0.8.12', 'Smoother: far less wasted work in every frame, same picture'],
@@ -297,6 +300,7 @@ function stepView(dt, rdt) {
   const st = G.stopNode, b = st && G.phase !== 'move' ? st.stop.beats[Math.max(0, G.beat)] : null;
   let tx, tz, ty = 1.5; const al = !b && G.amb && G.amb.look;
   if (b) { tx = b.look[0]; tz = b.look[1]; ty = b.look[2] || 1.5 } else if (al) { tx = al[0]; tz = al[1] } else { tx = VIEW.x + VIEW.tx * 12; tz = VIEW.z + VIEW.tz * 12 }
+  if (b && HELI.on) { const p = HELI.p; tx = b.look[0] + clamp(p.x - b.look[0], -9, 9) * 0.7; tz = p.z; ty = clamp(p.y * 0.75 + 0.6, 1.2, 5) }
   /* 0.8.0: the view leans a little toward the men still standing, slowly enough that it never pulls an aim off */
   if (b || al) { let n = 0, sx2 = 0; for (const e of CR) if (e.alive && !e.D.civ && e.state !== 'wait') { n++; sx2 += Math.atan2(e.x - VIEW.x, Math.max(1, VIEW.z - e.z)) } const L = Math.max(4, VIEW.z - tz), w = n ? clamp(sx2 / n, -0.5, 0.5) * 0.22 * L : 0; VIEW.lean = (VIEW.lean || 0) + (w - (VIEW.lean || 0)) * (1 - Math.exp(-rdt * 1.1)); tx += VIEW.lean } else VIEW.lean = 0;
   const k = 1 - Math.exp(-rdt * (b ? 3.4 : 4.2)); VIEW.lx += (tx - VIEW.lx) * k; VIEW.ly += (ty - VIEW.ly) * k; VIEW.lz += (tz - VIEW.lz) * k;
@@ -372,6 +376,8 @@ function scan(o, d, tracerOn, strike, surfaceOnly = false) {
   const h = surfaceOnly ? null : crookRay(o, d, stopT);
   /* 0.8.0: a drum, a firebomb, the hoist or a first-aid box, if it's nearer than the man behind it */
   if (!surfaceOnly) { const q = pickStage(o, d, h ? h.t : stopT); if (q) { hitStage(q, o, d); if (tracerOn && Math.random() < 0.5) tracer(o, d, q.t); return { e: { D: {} }, stage: true } } }
+  /* 0.9.0: the gunship, or a rocket on its way in */
+  if (!surfaceOnly && HELI.on) { const q = pickHeli(o, d, h ? h.t : stopT, HIT.k); if (q) { hitHeli(q, o, d); if (tracerOn && Math.random() < 0.5) tracer(o, d, q.t); return { e: { D: {} }, stage: true } } }
   if (h) { hitCrook(h, d, 1, 1); if (tracerOn && Math.random() < 0.5) tracer(o, d, h.t); return h }
   if (strike && stopT < 120) {  /* the round reached a surface: a debris kick off cover, dust off the ground */
     const x = o.x + d.x * stopT, y = o.y + d.y * stopT, z = o.z + d.z * stopT;
@@ -423,6 +429,16 @@ stageHooks({
   onMed() { if (G.state !== 'play') return; if (P.lives < P.max) { P.lives++; G.hpDirty = true; pop('+1 Life', 'big') } else { addScore(2000); pop('+2000 First Aid', 'big') } },
   onBurn() { loseLife(false) }
 });
+/* 0.9.0: what the gunship pays and costs */
+heliHooks({
+  onHit() { G.hpDirty = true },
+  onBreak() { if (G.state !== 'play') return; const pts = 1000 * mult(); addScore(pts); pop('+' + pts + ' Gun Jammed', 'big'); xh('kill') },
+  onRocket() { if (G.state !== 'play') return; const pts = 500 * mult(); addScore(pts); pop('+' + pts + ' Rocket', 'big') },
+  onRage() { snd('radio', { vol: 0.6 }); banner('Engines Burning', 'Finish It') },
+  onShot() { loseLife(false) }, onRocketHit() { loseLife(false) },
+  onDown(e) { if (G.state !== 'play') return; G.kills++; addScore(e.D.score + 10000); pop('+' + (e.D.score + 10000).toLocaleString() + ' Gunship', 'big'); xh('kill'); G.boss = null; G.phase = 'done'; G.acts.length = 0; $('boss').classList.remove('on'); banner('Boss Down', '+' + (e.D.score + 10000).toLocaleString()) },
+  onCrash() { later(2.6, win) }
+});
 function loseLife(civ) {
   if (G.state !== 'play' || P.dead || G.phase === 'done') return; if (!civ && P.inv > 0) return;
   P.lives--; G.lost++; G.stopTaken++; G.chain = 0; G.chainT = 0; P.inv = SET.easy ? 2.0 : 1.2; G.hpDirty = true;
@@ -459,11 +475,14 @@ function freeCivilians() { for (const e of CR) if (e.alive && e.D.civ && e.state
 /* 0.8.13 (Jacob: feels slow when moving): metres a second between fights (was 6) and pushing up during one (was 1.7) */
 const RUN = 8, PUSH = 3;
 function stepDirector(dt) {
+  const ride = LVL.id === 'tower' && stepTower(dt, VIEW.z);   /* a lift is carrying him: the rail waits */
+  if (ride) { const i = LIFTS.findIndex(l => l.t >= 0 && l.t < 90), k = clamp((LIFTS[i].t - 1) / 2.5, 0, 1), n = Math.round(i ? 41 + k * 7 : 1 + k * 40), t = n >= 48 ? 'Roof' : 'Floor ' + n; if ($('st').textContent !== t) { $('st').textContent = t; $('stL').textContent = 'Going Up' } }
   if (G.phase === 'move') {
     const next = ROUTE[STOPS[G.stop + 1]], goal = next ? next.s : ROUTE_LEN;
     /* 0.8.0: ambushes on the move: a route point with amb sends men out as the cop passes; he slows to a walk and holds up 1.5 m on until they're down */
     if (G.ambI === undefined) G.ambI = 0; for (; G.ambI < ROUTE.length && ROUTE[G.ambI].s <= G.s + 0.01; G.ambI++) { const n = ROUTE[G.ambI]; if (n.amb) { G.amb = { s: n.s, look: n.look, t: 0 }; G.ambA = n.amb.slice() } }
     let cap = RUN; if (G.amb) { G.amb.t += dt; while (G.ambA.length && G.ambA[0].t <= G.amb.t) spawnCrook(G.ambA.shift()); if (!G.ambA.length && crooksLeft() === 0) { G.amb = null; G.moveT0 = CLOCK.t } else cap = 2.2 * clamp((G.amb.s + 1.5 - G.s) / 0.6, 0, 1) }
+    if (LVL.id === 'tower') { if (ride) { cap = 0; G.sp = 0 } else for (const l of LIFTS) { const d = VIEW.z - (l.zIn - 1.15); if (l.t < 0 && d > -0.1) cap = Math.min(cap, Math.max(0.8, d * 2.4)) } }   /* he slows to step into a lift */
     const left = goal - G.s, want = Math.min(cap, RUN * clamp(Math.min(left / 2, (CLOCK.t - G.moveT0) / 0.18), 0.2, 1)); G.sp = (G.sp || 0) + (want - (G.sp || 0)) * Math.min(1, dt * 9); const sp = G.sp; G.speedK = sp / 5.2;
     G.s = Math.min(goal, G.s + sp * dt); VIEW.bob += dt * sp * 1.5;
     if (G.s >= goal - 0.02 && !G.amb) { if (next) startStop(ROUTE.indexOf(next)); else win() }
@@ -473,7 +492,7 @@ function stepDirector(dt) {
     while (G.evs && G.evs.length && G.evs[0].t <= G.beatT) { const v = G.evs.shift(); if (v.k === 'van') sendMover('van') }
     if (!P.dead) { G.beatT += dt;
       /* the acts come on cue (0.5 s after the camera settles on the beat) */
-      while (G.acts.length && G.acts[0].t + 0.5 <= G.beatT) { const a = G.acts.shift(), e = spawnCrook(a); if (a.k === 'boss') { G.boss = e; $('boss').classList.add('on'); G.hpDirty = true } } }
+      while (G.acts.length && G.acts[0].t + 0.5 <= G.beatT) { const a = G.acts.shift(), e = a.k === 'heli' ? startHeli(SET.easy) : spawnCrook(a); if (a.k === 'boss' || a.k === 'heli') { G.boss = e; $('boss').classList.add('on'); G.hpDirty = true } } }
     if (!G.acts.length && crooksLeft() === 0 && !G.boss && !bottlesUp()) {
       freeCivilians();
       if (G.beat + 1 < G.stopNode.stop.beats.length) { G.phase = 'gap'; G.gapT = 0.5 }
@@ -494,7 +513,9 @@ const lvLoad = li => { const L = LEVELS[li]; if (!L || !L.build) return Promise.
 async function startLevel(li, fresh) {
   const L = LEVELS[li]; if (!L) return; G.lv = li;
   if (L.build && !LV.all[L.id]) { G.state = 'load'; fadeTo(1, 'Loading ' + (L.full || L.name)); await lvLoad(li) }
-  const moved = LV.cur !== L.id; useLevel(L.id); dayLook(); setRoute(L);
+  resetStage(); resetHeli();   /* what burned in the last episode goes out before its world is put away */
+  const moved = LV.cur !== L.id; useLevel(L.id); ST.lv = L.id; resetTower(); dayLook(); setRoute(L);
+  if (li > 0 && !L.warmed) { L.warmed = true; warmLevel(L) }
   clearCrooks(); clearFX(); clearLater(); resetDoors(); resetStage(); G.amb = null; G.ambA = []; G.ambI = 0; G.goal = 0; G.evs = []; G.sp = 0;
   Object.assign(P, { x: ROUTE[0].p[0], z: ROUTE[0].p[1], lives: P.max, inv: 1.2, dead: false });
   if (fresh) Object.assign(G, { score: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, disarms: 0, lost: 0, conts: 0, t0: CLOCK.t, runFrom: li });
@@ -506,13 +527,18 @@ async function startLevel(li, fresh) {
   $('hud').classList.add('on'); document.body.classList.add('play'); ambience(true); music('fight'); banner(L.name, 'Episode ' + (li + 1) + ' \u00b7 ' + L.place); post(L.place + ', ' + L.time);
   document.documentElement.classList.remove('sc-wait'); hud(true); fadeTo(0);
 }
+/* 0.9.0: an episode loaded after boot gets the same hidden first draw as the first one: every mesh and door once, so nothing stalls mid-fight */
+function warmLevel(L) { const root = LV.all[L.id].root, off = [], hid = []; steadyMats(root); if (L.id === 'tower') showAllTower(); const rk = warmRocket(), n = L.route[0].p; rk.position.set(n[0], 1.5, n[1] - 6); S.add(rk);
+  root.traverse(o => { if ((o.isMesh || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; off.push(o) } if (o.isMesh && !o.visible) { o.visible = true; hid.push(o) } });
+  cam.position.set(n[0], EYE, n[1]); cam.lookAt(n[0], 1.5, n[1] - 10); cam.updateMatrixWorld(); R.compile(S, cam); R.shadowMap.needsUpdate = true; draw();
+  for (const o of off) o.frustumCulled = true; for (const o of hid) o.visible = false; S.remove(rk); resetTower(); resetHeli(); if (HELI.o) HELI.o.visible = false; else root.traverse(o => { if (o.name === 'gunship') o.visible = false }) }
 function fadeTo(on, text = '') { const f = $('fade'); f.classList.toggle('on', !!on); $('fadeT').textContent = text }
 function contScreen() { G.state = 'cont'; G.contT = 9.99; AIM.down = false; $('cont').classList.add('on'); document.body.classList.remove('play'); if (G.bot) later(1.5, doContinue) }
 function doContinue() { if (G.state !== 'cont') return; G.conts++; G.score = Math.floor(G.score * 0.5); $('cont').classList.remove('on'); document.body.classList.add('play'); G.state = 'play';
   P.dead = false; P.lives = P.max; P.inv = 2.5; G.hpDirty = G.scoreDirty = true;
   /* the crooks lower their guns and start their count again */
   for (const e of CR) if (e.state === 'aim') { e.state = 'ready'; e.aimT = 0; e.cool = rnd(1.2, 1.8); play(e.c, 'idle', { fade: 0.2 }) }
-  banner('Back In', 'Score Halved') }
+  calmHeli(); banner('Back In', 'Score Halved') }
 const tm = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 function endScreen(won) {
   G.state = 'end'; document.body.classList.remove('play'); $('hud').classList.remove('on'); $('cont').classList.remove('on'); AIM.down = false; ambience(false); music(null);
@@ -533,22 +559,25 @@ function tally() {
   $('tH').textContent = LVL.clear; $('tT').textContent = 'Episode ' + (G.lv + 1) + ' \u00b7 ' + LVL.name; $('tR').innerHTML = '<small>Rank</small>' + rankOf(acc, kills + dis ? (hs + dis) / (kills + dis) : 0, lost, G.conts - a.conts, true);
   $('tS').innerHTML = [['Kills', kills], ['Headshots', hs], ['Disarms', dis], ['Accuracy', acc + '%'], ['Lives Lost', lost], ['Time', tm(secs)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   const N = LEVELS[G.lv + 1]; $('tN').textContent = 'Next \u00b7 Episode ' + (G.lv + 2) + ' \u00b7 ' + (N.full || N.name);
+  setTimeout(() => lvLoad(G.lv + 1), 700);   /* the next episode loads while the score is up */
   $('tally').classList.add('on'); post(LVL.clear); G.tallyT = G.bot ? 2.5 : 15; snd('radio', { vol: 0.5 });
 }
 function nextLevel() { if (G.state !== 'tally') return; G.state = 'ride'; $('tally').classList.remove('on'); const n = G.lv + 1, N = LEVELS[n];
   fadeTo(1, 'Episode ' + (n + 1) + ' \u00b7 ' + (N.full || N.name)); setTimeout(() => startLevel(n, false), 900) }
 export function pause() { if (G.state !== 'play') return; G.paused = true; AIM.down = false; $('pause').classList.add('on'); document.body.classList.remove('play'); pauseAudio(true); document.documentElement.classList.add('paused') }
 export function resume() { G.paused = false; $('pause').classList.remove('on'); document.body.classList.add('play'); pauseAudio(false); document.documentElement.classList.remove('paused'); last = performance.now() }
-function toTitle() { G.state = 'title'; G.paused = false; clearCrooks(); clearFX(); clearLater(); useLevel(LEVELS[0].id); dayLook(); setRoute(LEVELS[0]); fadeTo(0); ['pause', 'end', 'cont', 'tally'].forEach(i => $(i).classList.remove('on')); $('hud').classList.remove('on'); $('boss').classList.remove('on'); document.body.classList.remove('play'); ambience(false); music(null); pauseAudio(false); $('title').classList.add('on') }
+function toTitle() { G.state = 'title'; G.paused = false; clearCrooks(); clearFX(); clearLater(); resetStage(); resetHeli(); resetTower(); useLevel(LEVELS[0].id); ST.lv = LEVELS[0].id; dayLook(); setRoute(LEVELS[0]); fadeTo(0); ['pause', 'end', 'cont', 'tally'].forEach(i => $(i).classList.remove('on')); $('hud').classList.remove('on'); $('boss').classList.remove('on'); document.body.classList.remove('play'); ambience(false); music(null); pauseAudio(false); $('title').classList.add('on') }
 
 // ---------- daylight: warm-white sun, sky-blue fill, a hazy sky the colour of the fog; the engine's night torch stays off ----------
 function dayLook() {
   const L = LV.all[LV.cur], m = L && L.mood; if (!m || !m.day) return;
-  if (W.hemi) { W.hemi.color.setHex(0xbcd6f2); W.hemi.groundColor.setHex(0x8a7b62) }
+  const env = m.env || (LV.cur === 'harbor' ? W.skyEnv : null);
+  if (W.hemi) { W.hemi.color.setHex(m.sky || 0xbcd6f2); W.hemi.groundColor.setHex(m.ground || 0x8a7b62) }
   if (W.moon) { W.moon.color.setHex(0xfff0d6); const sc = W.moon.shadow.camera; Object.assign(sc, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 130 }); sc.updateProjectionMatrix(); W.moon.shadow.mapSize.setScalar(TOUCH ? 1024 : 2048); if (W.moon.shadow.map) { W.moon.shadow.map.dispose(); W.moon.shadow.map = null } }
   if (W.torch) { W.torch.visible = false; W.torch.intensity = 0 } if (W.heroL) W.heroL.intensity = 0;
-  S.background = new THREE.Color(m.fog); S.fog = new THREE.Fog(m.fog, W.skyEnv ? 40 : 34, W.skyEnv ? 230 : 120); R.toneMappingExposure = 1.05;
-  if (W.skyEnv) { S.environment = W.skyEnv; S.environmentIntensity = 0.62; W.moon.color.setHex(0xffe6c0); W.moon.shadow.mapSize.setScalar(3072); W.moon.shadow.bias = -0.0003; W.moon.shadow.normalBias = 0.025; W.sunOff = [-20, 26, 16] }
+  S.background = new THREE.Color(m.fog); S.fog = new THREE.Fog(m.fog, m.near || (env ? 40 : 34), m.far || (env ? 230 : 120)); R.toneMappingExposure = 1.05;
+  S.environment = env; W.sunOff = m.sun || undefined; if (m.sunCol && W.moon) W.moon.color.setHex(m.sunCol);
+  if (env) { S.environment = env; S.environmentIntensity = m.envK || 0.62; W.moon.color.setHex(m.sunCol || 0xffe6c0); W.moon.shadow.mapSize.setScalar(3072); W.moon.shadow.bias = -0.0003; W.moon.shadow.normalBias = 0.025; W.sunOff = m.sun || [-20, 26, 16] }
 }
 
 // ---------- HUD ----------
@@ -578,7 +607,11 @@ function stepLocks() { let n = 0;
     el.style.transform = `translate(${(_sp.x + 1) / 2 * innerWidth - sz / 2}px,${(1 - _sp.y) / 2 * innerHeight - sz / 2}px)`; el.classList.toggle('hot', k > 0.85);
     /* the diagonal spikes close in as time runs down */
     for (let q = 0; q < 4; q++) { const a = Math.PI / 4 + q * Math.PI / 2, r = sz * (0.62 - 0.2 * k); el.children[q + 1].style.transform = `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px) rotate(${a}rad)` } }
-  for (const o of G.state === 'play' ? ST.bottles : []) { if (o.dead) continue; _sp.copy(o.p).project(cam); if (_sp.z > 1) continue; const el = lockEl(n++), k = clamp(o.t / o.T, 0, 1), S = Math.min(innerWidth, innerHeight), sz = S * (0.12 + 0.12 * k);
+  /* 0.9.0: the ring closing on the gunship's chin gun: break it before it's red */
+  if (G.state === 'play' && HELI.on && HELI.ring > 0) { heliPart('gun', _sp).project(cam); if (_sp.z < 1) { const el = lockEl(n++), k = HELI.ring, S = Math.min(innerWidth, innerHeight), sz = S * 0.24 * (1 + (1 - clamp(HELI.t / 0.15, 0, 1)) ** 2 * 2), col = `hsl(${Math.round(190 * (1 - k) * (1 - k * 0.15))},95%,${k > 0.92 ? 50 : 56}%)`;
+    el.style.display = 'block'; el.style.width = el.style.height = sz + 'px'; el.style.borderColor = el.style.color = col; el.classList.toggle('hot', k > 0.85); el.style.transform = `translate(${(_sp.x + 1) / 2 * innerWidth - sz / 2}px,${(1 - _sp.y) / 2 * innerHeight - sz / 2}px)`;
+    for (let q = 0; q < 4; q++) { const a = Math.PI / 4 + q * Math.PI / 2, r = sz * (0.62 - 0.2 * k); el.children[q + 1].style.transform = `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px) rotate(${a}rad)` } } }
+  for (const o of G.state === 'play' ? ST.bottles.concat(HELI.rk) : []) { if (o.dead) continue; _sp.copy(o.p).project(cam); if (_sp.z > 1) continue; const el = lockEl(n++), k = clamp(o.t / o.T, 0, 1), S = Math.min(innerWidth, innerHeight), sz = S * (0.12 + 0.12 * k);
     el.style.display = 'block'; el.style.width = el.style.height = sz + 'px'; el.style.borderColor = el.style.color = k > 0.6 ? 'hsl(0,95%,52%)' : 'hsl(28,95%,54%)'; el.classList.toggle('hot', k > 0.6);
     el.style.transform = `translate(${(_sp.x + 1) / 2 * innerWidth - sz / 2}px,${(1 - _sp.y) / 2 * innerHeight - sz / 2}px)`; for (let q = 0; q < 4; q++) { const a = Math.PI / 4 + q * Math.PI / 2, r = sz * (0.62 - 0.2 * k); el.children[q + 1].style.transform = `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px) rotate(${a}rad)` } }
   for (let i = n; i < LOCKS.length; i++) LOCKS[i].style.display = 'none' }
@@ -592,7 +625,8 @@ function stepBot(dt) {
   for (const e of CR) { if (!e.alive || e.D.civ || e.state === 'wait' || e.state === 'pop' && e.lift < -0.4) continue; const b = Math.random() < 0.002 ? e.c.zb.fist : (e.c.zb.head && e.state === 'aim' ? e.c.zb.head : e.c.spine); if (!b) continue;
     b.getWorldPosition(_sp); _sp.project(cam); if (_sp.z > 1 || Math.abs(_sp.x) > 0.95 || Math.abs(_sp.y) > 0.95) continue;
     const s = (e.state === 'aim' ? 10 + e.aimT / e.D.tell : 0) - Math.hypot(e.x - VIEW.x, e.z - VIEW.z) * 0.05; if (s > bs) { bs = s; best = _sp.clone() } }
-  for (const o of ST.bottles) if (!o.dead && o.t > 0.45) { _sp.copy(o.p).project(cam); if (_sp.z < 1) best = _sp.clone() }   /* a firebomb in the air comes first */
+  if (HELI.on && HELI.st !== 'down' && HELI.st !== 'enter') { heliPart(HELI.st === 'gun' ? 'gun' : CLOCK.t % 2 < 1 ? 'engL' : 'engR', _sp).project(cam); if (_sp.z < 1 && Math.abs(_sp.x) < 0.95 && Math.abs(_sp.y) < 0.95) best = _sp.clone() }
+  for (const o of ST.bottles.concat(HELI.rk)) if (!o.dead && o.t > 0.45) { _sp.copy(o.p).project(cam); if (_sp.z < 1) best = _sp.clone() }   /* a firebomb in the air comes first */
   if (!best) { AIM.x += (innerWidth / 2 - AIM.x) * dt * 2; AIM.y += (innerHeight * 0.55 - AIM.y) * dt * 2; return }
   const tx = (best.x + 1) / 2 * innerWidth, ty = (1 - best.y) / 2 * innerHeight, k = 1 - Math.exp(-dt * 10); AIM.x += (tx - AIM.x) * k; AIM.y += (ty - AIM.y) * k;
   if (Math.hypot(tx - AIM.x, ty - AIM.y) < 18 && G.botCd <= 0 && GS.mag > 0) {
@@ -621,7 +655,7 @@ function tick(rdt, doDraw = true) {
     stepDirector(sdt);
     stepView(sdt, rdt); if (G.bot) stepBot(rdt); stepGun(rdt);   /* 0.8.1: the gun runs on real time: the little freeze on each hit used to hold the trigger too */
    
-    stepCrooks(sdt, VIEWK); if ((CLOCK.f & 15) === 0) watchCrooks();
+    stepCrooks(sdt, VIEWK); stepHeli(sdt); if ((CLOCK.f & 15) === 0) watchCrooks();
     if ((G.chainT -= sdt) <= 0) { G.chainT = 0; G.chain = 0 }
     if (++hudN % 3 === 0 || G.hpDirty) hud();
     if (P.inv > 0) P.inv -= sdt; VM.visible = !SET.lg && !P.dead;
@@ -636,7 +670,9 @@ function tick(rdt, doDraw = true) {
   if (doDraw) { shT += rdt; if (shT > 0.021 || !R.shadowMap.enabled) { shT = 0; R.shadowMap.needsUpdate = true } draw() }
 }
 /* 0.8.0: a warm lamp pool that rides ahead of the cop while he's under the warehouse roof */
-function stepRoom(dt) { if (!W.skyEnv || !W.heroL) return; const z = cam.position.z, on = z < 6 && z > -36 ? 1 : 0; W.heroL.color.setHex(0xffc27a); W.heroL.distance = 24; W.heroL.decay = 1.5; W.heroL.position.set(0, 5.6, clamp(z - 9, -29, -11)); W.heroL.intensity += (on * 11 - W.heroL.intensity) * Math.min(1, dt * 3) }
+const ROOMS0 = [[-36, 6, 5.6, 0xffc27a, 11]];   /* from z, to z, height, colour, strength */
+function stepRoom(dt) { if (!W.skyEnv || !W.heroL) return; const z = cam.position.z, m = LV.all[LV.cur].mood, r = (m.rooms || ROOMS0).find(q => z > q[0] - 2 && z < q[1] + 1), l = W.heroL; l.distance = 24; l.decay = 1.5;
+  if (r) { l.color.setHex(r[3]); l.position.set(LVL.ox || 0, r[2], clamp(z - 9, r[0] + 5, r[1] - 5)) } l.intensity += ((r ? r[4] : 0) - l.intensity) * Math.min(1, dt * 3) }
 /* the title screen: a slow look in through the dock gate */
 function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 3 + Math.sin(t) * 1.2; VIEW.z = 44; VIEW.tx = 0; VIEW.tz = -1;
   cam.position.set(VIEW.x, EYE + 0.6, VIEW.z); cam.lookAt(Math.sin(t * 0.7) * 5, 2, 18); cam.updateMatrixWorld(); CAM.x = VIEW.x; CAM.z = VIEW.z; VM.visible = false }
@@ -677,7 +713,7 @@ $('lvRow').addEventListener('click', e => { const b = e.target.closest('[data-lv
 $('bNext').onclick = nextLevel; $('bMenu').onclick = toTitle; $('bCont').onclick = doContinue;
 $('pResume').onclick = resume; $('pRestart').onclick = () => { resume(); start(G.lv || 0) }; $('pQuit').onclick = toTitle;
 /* 0.8.0: the artists whose CC BY work is in play (full list with links: CREDITS.md) */
-const CREDITS = [['Characters', 'Adobe Mixamo; DJMaesen; entropy9ine; syedabbas0815'], ['First-Person Gun', '"Cyberpunk Pistol" by asdasd1211'], ['Vehicles', '"Mercedes Benz Sprinter 2006" by Max; "Range Rover Evoque" by minghauLoh; "Generic Civil Service Vehicles Pack" by Comrade1280'],
+const CREDITS = [['Characters', 'Adobe Mixamo; DJMaesen; entropy9ine; syedabbas0815'], ['First-Person Gun', '"Cyberpunk Pistol" by asdasd1211'], ['Gunship', '"AH-1W Supercobra Attack Helicopter" by MirzaArrafiERV_45'], ['Vehicles', '"Mercedes Benz Sprinter 2006" by Max; "Range Rover Evoque" by minghauLoh; "Generic Civil Service Vehicles Pack" by Comrade1280'],
   ['Effects', '"Machine Gun Muzzle Flash Test Effect" by maxi.ariani; Kenney'], ['Props, Sky And Surfaces', 'Poly Haven; ambientCG; Quaternius (CC0)'], ['Sound', 'Sonniss GDC Bundles; audible-edge (CC0)'], ['Music', 'Holst, "Mars", United States Air Force Heritage of America Band']];
 const PANEL = { news: "<h3>What's New</h3>" + CHANGES.map(c => `<h4>${c[0]}</h4><ul>${c.slice(1).map(x => `<li>${x}</li>`).join('')}</ul>`).join(''), cred: '<h3>Credits</h3>' + CREDITS.map(c => `<h4>${c[0]}</h4><ul><li>${c[1]}</li></ul>`).join('') + '<ul><li>Sketchfab models by the named artists are used under CC BY 4.0 (creativecommons.org/licenses/by/4.0), resized and retextured for the game.</li></ul>' };
 let panelOn = ''; const panel = k => { const p = $('changes'), on = !(p.classList.contains('on') && panelOn === k); panelOn = k; p.innerHTML = PANEL[k] + '<button class="btn g" id="cClose">Close</button>'; p.scrollTop = 0; p.classList.toggle('on', on) };
@@ -726,7 +762,7 @@ function steadyMats(root) { const kinds = new Map();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup \u00b7 Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 
 // ---------- test hook ----------
-window.__da = { ST, pickStage, hitStage, sendMover, throwBottle, resetStage, G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, VMR, get ROUTE() { return ROUTE }, get STOPS() { return STOPS }, LEVELS, LV, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, startReload, spawnCrook, crookRay, hitCrook, startStop, seen, THREE, rayCover3, routeAt, stepCrooks, clearCrooks, stepStage,
+window.__da = { startBeat, HELI, LIFTS, stepTower, stepHeli, ST, pickStage, hitStage, sendMover, throwBottle, resetStage, G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, VMR, get ROUTE() { return ROUTE }, get STOPS() { return STOPS }, LEVELS, LV, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, startReload, spawnCrook, crookRay, hitCrook, startStop, seen, THREE, rayCover3, routeAt, stepCrooks, clearCrooks, stepStage,
   manual(on) { G.manual = on },
   /* QA: one 1/60 s step and draw, timed through a 1-pixel read so the GPU's share counts too (ms) */
   timedTick(dt = 1 / 60) { const g = R.getContext(), px = new Uint8Array(4), t0 = performance.now(); tick(dt, true); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t0 }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight },

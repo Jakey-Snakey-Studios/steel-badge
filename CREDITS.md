@@ -31,6 +31,9 @@ Steel Badge is an original game: its name, characters, story, stages, palette an
   - Police car: from "Generic civil service vehicles pack" by Comrade1280, https://sketchfab.com/3d-models/generic-civil-service-vehicles-pack-8ff2a13f30914932a70c7950cfa58465
 - Arms crates, tool crates, first-aid box and bottle (0.8.0): Poly Haven, CC0. Sky (sky2.webp): Poly Haven "Kloofendal 48d Partly Cloudy", CC0. Relief and roughness maps: ambientCG and Poly Haven, CC0 (tools/harbor_pbr.py).
 
+- Gunship (assets/tower/props/heli.glb, 0.9.0): "AH-1W Supercobra Attack Helicopter" by MirzaArrafiERV_45, CC BY 4.0, Sketchfab (resized, retextured, rotors split off to spin).
+- Tower furniture and surfaces (assets/tower, 0.9.0): Poly Haven and ambientCG, CC0 (tools/tower_assets.mjs, tools/tower_tex.py).
+
 ## Effects
 - Particle sprites and the scorch and smoke decals: Kenney Particle Pack and explosion sheets (kenney.nl), CC0 (assets/fx, assets/fx2).
 - Muzzle flash: "Machine Gun Muzzle Flash Test effect" by maxi.ariani, CC BY 4.0, Sketchfab: https://sketchfab.com/3d-models/machine-gun-muzzle-flash-test-effect-b96c7578853a4fa98c7893aa8f777636. Cut into a 4x4 atlas (assets/fx3/muzzle_star.webp).
@@ -40,6 +43,7 @@ All recorded, from the Sonniss GDC Game Audio Bundles in Jacob's Game Assets lib
 
 - 0.8.0 set pieces: DavidDumais Explosion SFX Pack (drums, car, wood crash), Mechanical Wave Glass (bottle), InMotionAudio UK Police Vehicle (van door), all Sonniss GDC; tyre squeal: "Chrysler tire squeal" by audible-edge, Freesound 71737, CC0.
 - 0.8.13 bullet strikes (Freesound, CC0): "bullet impacts" by pushkin (144444, steel), "bullets hit" by Woodingp (116645, concrete), "bullet hits the car" by BorekPL (399550).
+- 0.9.0 Tower Siege: lift doors: Doex Studio Qantum UI; lift motor: Pole Position The Vehicle Doors and More Library; lift bell: Mechanical Wave Sound Effects Collection; rotors: the engine loop prepared for Bunker Zero from the same bundles, pulsed at 10 beats a second (stand-in until a real helicopter recording). All Sonniss GDC.
 - 0.8.14 ricochets (Freesound, CC0): "ricochet" by cedarstudios (148840), "22 caliber gunfire with ricochet" by C-V (523404).
 
 ## Music

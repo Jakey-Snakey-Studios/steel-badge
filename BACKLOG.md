@@ -25,7 +25,7 @@ Stage: First Playable   Current version: 0.8.1
 
 ## P2 (Planned)
 - [ ] X-Gunner check on the cabinet when it arrives: does it have a joystick (gamepad) mode, so two guns can be told apart in the browser? Button map, off-screen reload, calibration — Dec 20, 2026
-- [ ] Episode 2: Tower Siege (Medium). Bank tower hostage takeover, lobby to the rooftop. Boss: an attack helicopter — Dec 20, 2026
+- [x] Episode 2: Tower Siege (Medium), on the test page in 0.9.0, waiting for Jacob's play. Bank tower hostage takeover, lobby to the rooftop. Boss: an attack helicopter — Dec 20, 2026
 - [ ] Episode 3: Midnight Line (Hard). Elevated train chase, tunnel and rail yard. Boss: an armoured truck — Dec 20, 2026
 - [ ] Episode 4: Meridian Point (Final). The syndicate's island refinery HQ. Boss: the syndicate leader — Dec 20, 2026
 - [ ] Episode 1 boss rig: Brick Halloran on an armoured forklift. In 0.8.0 he fights beside his car; the asset library has no realistic forklift, so one has to be sourced first — Dec 20, 2026

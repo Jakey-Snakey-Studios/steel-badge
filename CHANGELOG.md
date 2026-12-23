@@ -1,5 +1,14 @@
 # Steel Badge Changelog
 
+## 0.9.0 (Dec 22, 2026)
+Jacob: "move to the next phase and expand this game it's looking good".
+- **Episode 2: Tower Siege** (src/tower.js, src/heli.js, levels.js). One ride up the Halcyon Trust tower at sunset: The Plaza, The Lobby, a lift, Trading Floor, The Vault, a lift, Roof Access, The Helipad. 15 waves, about two and a half minutes for the bot.
+- **Boss: a gunship over the helipad.** A ring closes on its chin gun before each gun run: three hits jam it (two on Easy). Rockets can be shot down. The engines take double damage; at half health they burn and it comes back harder.
+- SWAT men drop on ropes from the canopy and the mezzanine; doors, desks, planters, trolleys and air units are cover. Every surface has its own bullet sound.
+- Episode 2 opens from the title or straight after Harbor Run, and loads while the score is up.
+- Working names (Jacob's call): Halcyon Trust, Black Kite.
+- `tools/qa/entrance.mjs` and `touch.mjs` take EP=2.
+
 ## 0.8.14 (Dec 22, 2026)
 - Six real .22 ricochets (Freesound, CC0) replace the old gadget-pack whine everywhere, about 4 in 10 shots off steel, fewer off concrete and cars. Boots landing and guns dropping no longer set one off.
 

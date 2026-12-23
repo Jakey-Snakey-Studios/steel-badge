@@ -22,6 +22,7 @@ const TEX = ['stone', 'stonewall', 'darkstone', 'panel', 'wood', 'carpet', 'plas
 const PROPS = ['heli', 'armchair', 'lowtable', 'plant', 'plant_tall', 'desk', 'drawers', 'sideboard', 'cctv', 'extinguisher', 'duct', 'alarm', 'wetfloor', 'aircon', 'ductround', 'planter', 'flood'];
 async function loadAll() { const TL = new THREE.TextureLoader(), t1 = (n, srgb) => TL.loadAsync('assets/tower/tex/' + n + '.webp').then(t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; TX['t_' + n] = t }, () => null);
   await Promise.all([...TEX.map(n => t1(n, true)), ...FLAT.map(n => t1(n, true)), ...(TOUCH ? [] : [...TEX.flatMap(n => [n + '_n', n + '_r']), 'boxes_n'].map(n => t1(n, false))), ...PROPS.map(k => opt('assets/tower/props/' + k + '.glb', true).then(g => { M['t_' + k] = g }))]);
+  for (const [k, l] of [['stone', ['stone', 'stonewall', 'darkstone', 'plaster', 'gravel', 'roofconc']], ['wood', ['panel', 'wood', 'carpet']]]) for (const n of l) if (TX['t_' + n]) TX['t_' + n].userData.sf = k;   /* what a bullet hits */
   TX.t_sky.wrapT = THREE.ClampToEdgeWrapping }
 
 // ---------- helpers in the tower's own coordinates (x from the building's centre line) ----------
@@ -46,11 +47,11 @@ function monitor(x, z, dir) { const m = KIT.mat('steel', { c: 0x1c1e22, r: 0.5 }
 /* two desks face to face with a 1.3 m screen of carpet board between them: solid cover that a man can rise from */
 function desks(x, z) { const b = mt('carpet', { c: 0xb8c4d8 }), al = mt('brushed', { r: 0.5, m: 0.6 }); put('desk', x, z + 0.55, Math.PI, { len: 2 }); put('desk', x, z - 0.55, 0, { len: 2 });
   box(x - 1.05, x + 1.05, 0.05, 1.28, z - 0.03, z + 0.03, b, 1); box(x - 1.07, x + 1.07, 1.28, 1.32, z - 0.045, z + 0.045, al); for (const s of [-1, 1]) box(x + s * 1.06 - 0.03, x + s * 1.06 + 0.03, 0, 1.32, z - 0.045, z + 0.045, al);
-  monitor(x - 0.45, z + 0.36, 1); monitor(x + 0.35, z + 0.36, 1); monitor(x - 0.3, z - 0.36, -1); addBox(OX + x, z, 1.05, 1.0, 0, 0.82); addBox(OX + x, z, 1.05, 0.05, 0, 1.3) }
+  monitor(x - 0.45, z + 0.36, 1); monitor(x + 0.35, z + 0.36, 1); monitor(x - 0.3, z - 0.36, -1); addBox(OX + x, z, 1.05, 1.0, 0, 0.82).m = 'wood'; addBox(OX + x, z, 1.05, 0.05, 0, 1.3).m = 'wood' }
 /* a stone planter with real plants: waist-high cover */
 function planter(x, z, w = 3, d = 1, plants = 2) { const m = mt('stonewall', { c: 0xd8d0c4 }); box(x - w / 2, x + w / 2, 0, 0.82, z - d / 2, z + d / 2, m, 2.4, 2.4, { col: 0.9 }); box(x - w / 2 - 0.05, x + w / 2 + 0.05, 0.82, 0.9, z - d / 2 - 0.05, z + d / 2 + 0.05, mt('darkstone', { r: 0.5 }), 2); box(x - w / 2 + 0.12, x + w / 2 - 0.12, 0.9, 0.905, z - d / 2 + 0.12, z + d / 2 - 0.12, KIT.mat('t_gravel', { c: 0x5a4a38 }), 1, 1, { cast: false });
   for (let i = 0; i < plants; i++) put('plant', x + (i - (plants - 1) / 2) * (w / plants), z, i * 2.1, { h: 0.85, y: 0.62 }) }
-function column(x, z, h, y0 = 0) { const m = mt('stonewall', { r: 0.7 }), d = mt('darkstone', { r: 0.5 }); cyl(x, z, 0.46, y0, y0 + h, m, 2.4, 2.4, 28); cyl(x, z, 0.6, y0, y0 + 0.28, d, 2, 2, 28); cyl(x, z, 0.58, y0 + h - 0.3, y0 + h, d, 2, 2, 28); addBox(OX + x, z, 0.46, 0.46, 0, h) }
+function column(x, z, h, y0 = 0) { const m = mt('stonewall', { r: 0.7 }), d = mt('darkstone', { r: 0.5 }); cyl(x, z, 0.46, y0, y0 + h, m, 2.4, 2.4, 28); cyl(x, z, 0.6, y0, y0 + 0.28, d, 2, 2, 28); cyl(x, z, 0.58, y0 + h - 0.3, y0 + h, d, 2, 2, 28); addBox(OX + x, z, 0.46, 0.46, 0, h).m = 'stone' }
 
 // ---------- the two lifts ----------
 export const LIFTS = [];
@@ -61,7 +62,7 @@ function lift(id, zIn, zOut, G, a, b) { const root = new THREE.Group(); G.add(ro
   box(-0.4, 0.4, 2.52, 2.68, zOut + 0.06, zOut + 0.1, KIT.mat('steel', { c: 0x111214 }));
   const D = {}; for (const [k, z] of [['in', zIn], ['out', zOut]]) { D[k] = [leaf(-1.3, 0, z + (k === 'in' ? 0.02 : -0.02), dm), leaf(0, 1.3, z + (k === 'in' ? 0.02 : -0.02), dm)]; root.add(...D[k]); for (const s of [-1, 1]) box(s * 1.42 - 0.13, s * 1.42 + 0.13, 0, 2.75, z - 0.09, z + 0.09, br); box(-1.55, 1.55, 2.5, 2.75, z - 0.09, z + 0.09, br) }
   /* light sweeping past the door gap while the car climbs */
-  const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.5), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.93, 0.78).multiplyScalar(2.2), transparent: true })); strip.position.set(OX, 1, zOut + 0.04); strip.userData.dyn = true; strip.visible = false; root.add(strip);
+  const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.9), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.93, 0.78).multiplyScalar(2.2), transparent: true })); strip.position.set(OX, 1, zOut + 0.02); strip.userData.dyn = true; strip.visible = false; root.add(strip);
   LIFTS.push({ id, zIn, zOut, D, a, b, in: 1, out: 0, t: -1, strip, root }) }
 const setDoors = (l) => { for (const k of ['in', 'out']) { const o = l[k]; l.D[k][0].position.x = OX - 0.65 - o * 1.22; l.D[k][1].position.x = OX + 0.65 + o * 1.22 } };
 
@@ -95,7 +96,7 @@ export async function buildTower() {
     for (let i = 0; i <= 14; i++) { const x = -13.3 + i * 1.9; if (Math.abs(x) < 2.2) continue; box(x - 0.045, x + 0.045, 0, 6.9, 25.9, 26.1, blk) } box(-13.3, 13.3, 2.96, 3.08, 25.88, 26.12, blk); box(-13.3, 13.3, 6.7, 6.9, 25.88, 26.12, blk); for (const s of [-1, 1]) { box(s * 7.8 - 5.5, s * 7.8 + 5.5, 0, 0.16, 25.88, 26.12, blk); pane(10.9, 2.8, s * 7.85, 1.56, 26); pane(10.9, 3.62, s * 7.85, 4.89, 26) } pane(4.5, 3.62, 0, 4.89, 26);
     box(-16, -13.3, 0, 7.8, 25.6, 26.2, sw, 2.4, 2.4, { col: 7 }); box(13.3, 16, 0, 7.8, 25.6, 26.2, sw, 2.4, 2.4, { col: 7 });
     planter(-5.6, 35.4); planter(5.6, 35.4); planter(-10.5, 31.6, 2.6); planter(10.5, 31.6, 2.6); KIT.put('jersey', OX - 2.6, 32.6, 0.12, { len: 1.7, box: true }); KIT.put('jersey', OX + 2.9, 31.8, -0.1, { len: 1.7, box: true });
-    { const w = KIT.car('police', OX - 8.6, 42.6, 0.95, 5.1); if (w) addBox(OX - 8.6, 42.6, 1.0, 2.4, 0.95, 1.4) } { const w = KIT.car('van', OX + 9.4, 38.4, 1.15, 6.4); if (w) addBox(OX + 9.4, 38.4, 1.1, 3.0, 1.15, 2.3) }
+    { const w = KIT.car('police', OX - 8.6, 42.6, 0.95, 5.1); if (w) addBox(OX - 8.6, 42.6, 1.0, 2.4, 0.95, 1.4).m = 'car' } { const w = KIT.car('van', OX + 9.4, 38.4, 1.15, 6.4); if (w) addBox(OX + 9.4, 38.4, 1.1, 3.0, 1.15, 2.3).m = 'car' }
     KIT.fuel('propane', OX + 6.4, 33.0, 0.4); KIT.fuel('drum_red', OX - 8.0, 32.4); for (const x of [-13.2, 13.2]) put('cctv', x, 31.05, Math.PI, { h: 0.4, y: 6.1, cast: false });
     for (const x of [-19, 19]) { cyl(x, 40, 0.09, 0, 6.4, blk, 1, 2, 10); glow(x - 0.28, x + 0.28, 6.3, 6.42, 39.72, 40.28, 0xffdfae, 2) }
 
@@ -124,7 +125,7 @@ export async function buildTower() {
       for (const z of [-20.2, -31.2]) { box(s * 9.9 - 0.35, s * 9.9 + 0.35, 0, 3.4, z - 0.35, z + 0.35, plas, 2, 2, { col: 3.4 }) }
       for (const z of [-24.4, -29.4, -34.6]) { desks(s * 3.7, z); desks(s * 7.4, z) } put('plant', s * 11.2, -16.2, 1, { h: 1.1 }); put('drawers', s * 11, -41.2, 0, { h: 0.9 }); }
     wall(-12.4, -1.9, -42.4, -42, pan); wall(1.9, 12.4, -42.4, -42, pan); wall(-1.9, 1.9, -42.4, -42, pan, 2.6);
-    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { box(s * (3.4 + i * 1.75) - 0.86, s * (3.4 + i * 1.75) + 0.86, 2.18, 3.22, -42, -41.9, blk); screen(1.62, 0.96, s * (3.4 + i * 1.75), 2.7, -41.89) } sign('vault', 1.7, 0, 3.0, -41.98); sign('floor', 2.2, 0, 3.05, -20.0); box(-1.15, 1.15, 2.74, 3.36, -20.06, -20.02, blk);
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { box(s * (3.4 + i * 1.75) - 0.86, s * (3.4 + i * 1.75) + 0.86, 2.18, 3.22, -42, -41.9, blk); screen(1.62, 0.96, s * (3.4 + i * 1.75), 2.7, -41.89) } sign('vault', 1.7, 0, 3.0, -41.98); sign('floor', 2.2, 0, 3.05, -24.0); box(-1.15, 1.15, 2.74, 3.36, -24.06, -24.02, blk);
     KIT.door('off_l', OX - 9.6, 0, -41.99, 0, 1.05, 2.15); KIT.door('off_r', OX + 9.6, 0, -41.99, 0, 1.05, 2.15); put('alarm', -2.3, -41.95, 0, { h: 0.22, y: 1.6, cast: false }); KIT.fuel('propane', OX + 9.6, -27.2, 0.3);
     /* the vault: box doors floor to ceiling, a steel gate frame, the haul on trolleys */
     const bx = mt('boxes', { r: 0.42, m: 0.55 }); if (TX.t_boxes_n) { bx.normalMap = TX.t_boxes_n } floor(-7.4, 7.4, -61.6, -42.4, 0.004, dark, 2.4); box(-7.6, 7.6, 3.4, 3.7, -61.8, -42.4, br, 2.4);
@@ -152,7 +153,7 @@ export async function buildTower() {
     sign('rotor', 1.3, -5.6, 0.62, -123.9);
     for (const [k, x, z, ry, y] of [['b1', -28, -118, 0.7, 8]]) { sign(k, 14, x, y, z, ry) }
     /* the boss */
-    { const w = KIT.norm('t_heli', false); if (w) { w.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material = o.material.clone(); if (o.material.color) o.material.color.multiplyScalar(0.55); o.material.roughness = Math.max(0.42, Math.min(0.8, o.material.roughness)) } }); dyn(w); w.visible = false; HELI = { o: w, main: w.getObjectByName('main'), tail: w.getObjectByName('tail') }; ZN.C.add(w) } }
+    { const w = KIT.norm('t_heli', false); if (w) { w.name = 'gunship'; w.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material = o.material.clone(); if (o.material.color) o.material.color.multiplyScalar(0.55); o.material.roughness = Math.max(0.42, Math.min(0.8, o.material.roughness)) } }); dyn(w); w.visible = false; HELI = { o: w, main: w.getObjectByName('main'), tail: w.getObjectByName('tail') }; ZN.C.add(w) } }
 
     // ================= the city, seen from floor 41 and the roof =================
     zone(ZN.city); let s = 31; const q = () => (s = s * 16807 % 2147483647) / 2147483647, F4 = ['a', 'b', 'c', 'd', 'e'];
@@ -169,6 +170,8 @@ export async function buildTower() {
     rooms: [[-11, 24, 5.6, 0xffd29a, 10], [-41, -16, 2.9, 0xe6f0ff, 7], [-61, -43, 2.9, 0xffc27a, 9]] });
   return out;
 }
+/* everything on, for the one hidden draw that readies it */
+export const showAllTower = () => { for (const k in ZN) ZN[k].visible = true; if (HELI) HELI.o.visible = true };
 export function showZones(...l) { for (const k of ['A', 'B', 'C']) ZN[k].visible = l.includes(k); ZN.city.visible = !l.includes('A') || l.length > 1 }
 export function resetTower() { for (const l of LIFTS) { l.in = 1; l.out = 0; l.t = -1; l.strip.visible = false; setDoors(l) } if (ZN.A) showZones('A') }
 /* every frame. s: the camera's z. Returns true while a lift is carrying the cop (the rail waits) */
