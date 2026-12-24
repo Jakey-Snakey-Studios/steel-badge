@@ -1,0 +1,34 @@
+// Episode 3's boss: the armoured truck, as rules only (no graphics, no sound), so it can be tuned and tested before its model arrives.
+// The game steps it, moves the model to x/z/yaw, draws the ring on the part named in `aim`, and answers the events handed to `on(name, data)`.
+//   ports:  two firing ports take turns; the ring closes on the open one; three hits (two on Easy) shut it
+//   ram:    it backs off, the radiator glows, and it charges; enough hits on the radiator stop it short
+//   crew:   at half health four men leave by the back doors, then the roof gun comes up and takes its turn as well
+//   between attacks the engine is open and takes double damage. It only starts an attack on screen.
+export const PARTS3 = {   /* metres from the truck's centre on the ground, nose +z: [x, y, z, radius]. Measured again from the real model. */
+  portF: [-1.18, 1.75, 0.5, 0.42], portB: [-1.18, 1.75, -1.2, 0.42], radiator: [0, 1.15, 3.1, 0.6], engine: [-0.9, 1.3, 2.3, 0.6], roof: [0, 2.95, -0.3, 0.5], side: [-1.15, 1.5, -0.4, 1.3], cab: [0, 1.9, 1.9, 0.9] };
+const SPOT = { x: 0, z: -103 }, BACK = { x: 0, z: -110 }, RAMZ = -93.5, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = k => k * k * (3 - 2 * k);
+export function newTruck(easy, on = () => {}) { return { easy, on, hp: easy ? 66 : 100, max: easy ? 66 : 100, st: 'enter', t: 0, n: 0, rage: false, ring: 0, aim: null, need: 0, x: 18, z: SPOT.z, yaw: -Math.PI / 2, crew: 0, fx: 0, fz: 0 } }
+const go = (T, st) => { T.st = st; T.t = 0; T.ring = 0; T.aim = null; T.fx = T.x; T.fz = T.z; T.fy = T.yaw; T.shot = false };
+/* side on: nose to the cop's right, so both ports face him; nose on for the ram */
+const SIDE = Math.PI / 2, NOSE = 0;
+const move = (T, to, yaw, s) => { const k = ease(clamp(T.t / s, 0, 1)); T.x = T.fx + (to.x - T.fx) * k; T.z = T.fz + (to.z - T.fz) * k; T.yaw = T.fy + (yaw - T.fy) * k; return T.t >= s };
+export const damage = (T, part) => part === 'engine' ? 2 : 1;
+/* a hit on a part: dmg already scaled by the round; stall seconds from a Stun Arc */
+export function hitTruck(T, part, dmg = 1, stall = 0) { if (T.st === 'down' || T.st === 'enter') return false;
+  if (stall && T.st !== 'crew') { T.t -= Math.min(stall, T.st === 'ram' ? 0.8 : 0.5) }
+  if (part === T.aim && (T.st === 'port' || T.st === 'roof' || T.st === 'warn' || T.st === 'ram') && --T.need <= 0) { const was = T.st; go(T, 'reel'); T.on(was === 'warn' || was === 'ram' ? 'stopped' : was === 'roof' ? 'jammed' : 'shut', part) }
+  T.hp -= dmg * damage(T, part);
+  if (T.hp <= 0) { T.hp = 0; go(T, 'down'); T.on('down') } else if (!T.rage && T.hp <= T.max / 2) { T.rage = true; go(T, 'crew'); T.crew = 0; T.on('rage') }
+  return true }
+export function stepTruck(T, dt, seen = true, menUp = 0) { T.t += dt; const E = T.easy, q = T.rage ? 0.85 : 1;
+  if (T.st === 'enter') { if (T.t <= dt) { T.fx = T.x; T.fz = T.z; T.fy = SIDE } if (move(T, SPOT, SIDE, 2.4)) go(T, 'idle') }
+  else if (T.st === 'idle') { move(T, SPOT, SIDE, 0.9); if (T.t > (T.rage ? 1.3 : 1.8) && seen) { const n = T.n++, k = T.rage ? ['roof', 'port', 'warn', 'port'] : ['port', 'port', 'warn']; go(T, k[n % k.length]); T.need = E ? 2 : 3; T.aim = T.st === 'port' ? (n % 2 ? 'portB' : 'portF') : T.st === 'roof' ? 'roof' : 'radiator'; if (T.st === 'warn') T.need = E ? 3 : 4; T.on(T.st, T.aim) } }
+  else if (T.st === 'port' || T.st === 'roof') { const W = (E ? 2.8 : 2.2) * q; T.ring = clamp(T.t / W, 0, 1); if (T.t >= W) { const a = T.aim; go(T, 'burst'); T.on('burst', a) } }
+  else if (T.st === 'burst') { if (!T.shot && T.t > 0.18) { T.shot = true; T.on('hit', 'burst') } if (T.t > 0.8) go(T, 'idle') }
+  /* 2.6 s from the first glow to the bumper: 1.5 s backing off, 1.1 s of charge. The same hits stop it in either */
+  else if (T.st === 'warn') { const W = E ? 2.1 : 1.5; T.ring = clamp(T.t / (W + 1.1), 0, 1); if (move(T, BACK, NOSE, W)) { const n = T.need; go(T, 'ram'); T.need = n; T.aim = 'radiator'; T.ring = W / (W + 1.1); T.on('charge') } }
+  else if (T.st === 'ram') { const k = clamp(T.t / 1.1, 0, 1), W = E ? 2.1 : 1.5; T.ring = clamp((W + T.t) / (W + 1.1), 0, 1); T.z = T.fz + (RAMZ - T.fz) * k * k; if (T.t >= 1.1) { go(T, 'reel'); T.on('hit', 'ram') } }
+  else if (T.st === 'reel') { if (T.t > 1.4) go(T, 'idle') }
+  else if (T.st === 'crew') { move(T, SPOT, SIDE, 1); for (; T.crew < 4 && T.t > 1.1 + T.crew * 0.7; T.crew++) T.on('crew', T.crew); if (T.crew === 4 && T.t > 4 && (menUp === 0 || T.t > 12)) { T.n = 0; T.on('roofup'); go(T, 'idle') } }
+  else if (T.st === 'down' && !T.done) { move(T, { x: 3.4, z: SPOT.z - 3 }, SIDE + 0.7, 1.6); if (T.t >= 1.6) { T.done = true; T.on('crash') } }
+  return T }
