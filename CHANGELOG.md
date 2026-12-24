@@ -1,10 +1,10 @@
 # Steel Badge Changelog
 
-## 0.14.1 (Dec 24, 2026), test page
+## 0.14.1 (Dec 24, 2026), live, with 0.12.0, 0.13.0 and 0.14.0
 - **Lettering.** Jacob picked option D: Sofia Sans Extra Condensed stays on names, numbers and buttons; the small text is IBM Plex Sans Condensed.
 - **How To Play** in shorter lines, one per entry.
 
-## 0.14.0 (Dec 24, 2026), test page
+## 0.14.0 (Dec 24, 2026), live with 0.14.1
 Menus, text and loading, reviewed screen by screen.
 - **Loading.** A real bar that counts every file as it arrives and every slice of the first draw; it only moves forward. A picture of the harbor sits behind it, with a tip under it. Each episode has its own bar.
 - **When a load fails** the game says so and offers Try Again. It used to hang on the loading screen. A browser with no 3D graphics gets its own message.
@@ -16,7 +16,7 @@ Menus, text and loading, reviewed screen by screen.
 - **Look.** The shared studio look, inside the game's own finishing pass: surface wear, contact shadows, sharpening and fine grain (?look=0 shows the picture without it).
 - **Smoother.** Every effect and every kind of HUD lettering is drawn once while loading, and the first combo no longer stalls the picture.
 
-## 0.13.0 (Dec 24, 2026), test page
+## 0.13.0 (Dec 24, 2026), live with 0.14.1
 Longer Episodes 1 and 2, and reasons to play them again (docs/plan-1.0.md).
 - **Pick a route.** Each episode forks once: two boards light up and a shot at either half of the screen chooses. Seven seconds, then it takes the way not played last time. Episode 1: Board The Ship or Stay On The Pier. Episode 2: Stair Head or Water Tank.
 - **New stops.** The Deck, The Far Pier, Stair Head and Pump House, three waves each. The rail can climb now (route points carry a height).
@@ -25,7 +25,7 @@ Longer Episodes 1 and 2, and reasons to play them again (docs/plan-1.0.md).
 - **Top 10** with three initials, by shot, click, controller or keyboard (src/board.js). Bot runs never count.
 - Episode 3's waves, doors, cover and truck boss are written as data and rules (src/ep3.js, src/truck.js, tools/qa/ep3check.mjs) but not in the game: they wait for the train and truck models.
 
-## 0.12.0 (Dec 23, 2026), test page
+## 0.12.0 (Dec 23, 2026), live with 0.14.1
 Jacob: "create powerups for random enhanced bullets ... several powered up shot types to help move the gameplay", and more play time. The whole road to 1.0 is in docs/plan-1.0.md.
 - **Powered rounds** (src/rounds.js). A takedown now and then throws an ammunition box in the air; shoot it and the gun loads it. High-Ex, Incendiary, Armour Piercing, Ricochet, Stun Arc, Triple Shot. All six come up before any repeats. No extra buttons, no reload while loaded, never more than a plain round for a civilian. The gun's lights, flash and ammo row take the round's colour.
 - **Heavy waves.** Every stop but the bosses ends with two more groups (levels.js `surge`), and the first man down drops a powered round.
