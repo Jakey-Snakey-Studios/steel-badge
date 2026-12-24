@@ -147,7 +147,59 @@ export const LEVELS = [
           { t: 3.4, k: 'thug', from: [-6.5, -52.6], via: [[-4.8, -51.2]], to: [-1.6, -50.8], climb: true, run: true },
           { t: 3.8, k: 'guard', via: [[3.6, -50.6]], to: [0.9, -50.2], door: 'pc', run: true },
           { t: 4.6, k: 'thug', from: [-6.5, -51.0], via: [[-4.8, -50.8]], to: [-2.2, -49.4], climb: true }] }] } },
-      { p: [0, -50] },
+      /* 0.13.0: he halts at the end of the pier and picks a way: up onto the ship, or on along the pier */
+      { p: [0, -46.2] },
+      { fork: [
+        { name: 'Board The Ship', sub: 'Fight Across The Deck', nodes: [
+          { p: [-4.6, -48.4, 0], look: [-12.4, -58, 4.2] }, { p: [-8.5, -48.4, 3.05], look: [-11, -64, 4.4] },
+          { p: [-10.6, -51.6, 3.05], look: [-8, -66, 4.2], stop: { name: 'The Deck', beats: [
+            { look: [-11.4, -66, 4.4], go: 1.5, acts: [
+              { t: 0.3, k: 'thug', y: 3.05, to: [-12.4, -61.5], pop: true },
+              { t: 0.8, k: 'thug', y: 3.05, to: [-9.3, -63.3], pop: true },
+              { t: 1.4, k: 'suit', y: 3.05, to: [-11.0, -65.0], door: 'wheel', run: true }] },
+            { look: [-11.4, -66, 4.4], go: 2.5, acts: [
+              { t: 0.2, k: 'thug', y: 3.05, from: [-15.4, -63.4], to: [-12.7, -62.9], run: true },
+              { t: 0.8, k: 'thug', y: 3.05, bomb: true, to: [-9.3, -63.3], pop: true },
+              { t: 1.4, k: 'guard', tpl: 'guard_swat', y: 3.05, from: [-13.2, -65.0], to: [-11.4, -64.2], rope: 6.5 },
+              { t: 2.2, k: 'suit', y: 3.05, to: [-10.2, -66.0], door: 'wheel', run: true }] },
+            { look: [-11.4, -66, 4.4], go: 3, surge: true, acts: [
+              { t: 0.2, k: 'thug', y: 3.05, to: [-12.4, -61.5], pop: true },
+              { t: 0.5, k: 'suit', y: 3.05, to: [-9.3, -63.3], pop: true },
+              { t: 0.9, k: 'guard', y: 3.05, to: [-10.9, -64.2], door: 'wheel', run: true },
+              { t: 3.6, k: 'thug', y: 3.05, from: [-15.4, -63.4], to: [-12.9, -63.2], run: true },
+              { t: 4.0, k: 'guard', tpl: 'guard_swat', y: 3.05, from: [-13.2, -65.0], to: [-11.6, -65.2], rope: 6.5 }] },
+            { look: [-11.2, -66, 4.4], go: 4, mid: { name: 'The Foreman', sub: 'Black Meridian Dock Crew' }, acts: [
+              { t: 0.4, k: 'heavy', y: 3.05, to: [-10.9, -63.6], door: 'wheel', marks: [[-10.9, -63.2], [-12.7, -64.4], [-10.4, -65.2]] },
+              { t: 5.0, k: 'thug', y: 3.05, to: [-12.4, -61.5], pop: true },
+              { t: 9.0, k: 'guard', tpl: 'guard_swat', y: 3.05, from: [-13.2, -65.0], to: [-12.6, -66.0], rope: 6.5 }], rage: [
+              { t: 0.6, k: 'thug', y: 3.05, bomb: true, to: [-9.3, -63.3], pop: true },
+              { t: 1.6, k: 'suit', y: 3.05, from: [-15.4, -63.4], to: [-13.0, -62.9], run: true }] }] } },
+          { p: [-10.6, -55.6, 3.05], look: [0, -67, 2.6] }, { p: [-8.3, -55.6, 3.05], look: [0, -68, 1.8] }, { p: [-4.6, -55.6, 0], look: [0, -70] }, { p: [0, -57.4] }] },
+        { name: 'Stay On The Pier', sub: 'They Come Over The Sides', nodes: [
+          { p: [0, -50.5], stop: { name: 'The Far Pier', beats: [
+            { look: [0, -64], acts: [
+              { t: 0.3, k: 'thug', from: [6.5, -59.8], to: [2.7, -59.6], climb: true },
+              { t: 0.8, k: 'thug', from: [-6.5, -57.2], to: [-3.2, -57.0], climb: true },
+              { t: 1.6, k: 'suit', from: [6.5, -61.4], to: [1.2, -60.8], climb: true, run: true }] },
+            { look: [0, -64], go: 1, acts: [
+              { t: 0.2, k: 'thug', bomb: true, from: [-6.5, -62.0], to: [-2.4, -61.6], climb: true },
+              { t: 0.7, k: 'guard', from: [6.5, -60.0], to: [1.4, -59.0], climb: true, run: true },
+              { t: 1.3, k: 'thug', to: [3.5, -67.8], pop: true },
+              { t: 2.0, k: 'thug', from: [-6.5, -58.9], to: [-0.8, -58.6], climb: true, run: true }] },
+            { look: [0, -64], go: 2, surge: true, acts: [
+              { t: 0.2, k: 'thug', from: [6.5, -59.7], to: [2.6, -59.5], climb: true },
+              { t: 0.4, k: 'thug', from: [-6.5, -58.9], to: [-2.9, -58.6], climb: true },
+              { t: 0.9, k: 'suit', from: [6.5, -61.4], to: [0.6, -60.8], climb: true, run: true },
+              { t: 3.4, k: 'guard', from: [-6.5, -61.4], to: [-1.4, -61.2], climb: true, run: true },
+              { t: 3.8, k: 'thug', to: [-3.8, -66.5], pop: true },
+              { t: 4.2, k: 'thug', from: [6.5, -64.4], to: [2.7, -63.6], climb: true }] },
+            { look: [0, -64], go: 3, mid: { name: 'The Foreman', sub: 'Black Meridian Dock Crew' }, acts: [
+              { t: 0.4, k: 'heavy', from: [6.5, -60.6], to: [0.8, -61.0], climb: true, marks: [[0.8, -61.4], [-2.2, -62.4], [2.4, -62.8]] },
+              { t: 5.0, k: 'thug', from: [-6.5, -61.4], to: [-3.0, -60.8], climb: true },
+              { t: 9.0, k: 'guard', from: [6.5, -64.6], to: [3.2, -64.4], climb: true }], rage: [
+              { t: 0.6, k: 'thug', bomb: true, from: [-6.5, -63.4], to: [-3.2, -63.6], climb: true },
+              { t: 1.6, k: 'suit', to: [3.5, -67.8], pop: true }] }] } },
+          { p: [0, -57.4] }] }] },
       { p: [0, -60], stop: { name: 'The Enforcer', beats: [
         { look: [0, -70], boss: true, acts: [
           { t: 0.6, k: 'boss', to: [-2.0, -66.6], door: 'bc', marks: [[-2.0, -66.0], [1.9, -66.8], [0, -64.8], [-1.2, -67.4]] },
@@ -257,6 +309,57 @@ export const LEVELS = [
           { t: 3.2, k: 'guard', via: [[-1.2, -59.2]], to: [-0.9, -55.4], door: 'vlt_l', run: true },
           { t: 4.2, k: 'suit', to: [1.6, -57.6], door: 'vlt_r' }] }] } },
       { p: [0, -62.95] },
+      /* 0.13.0: out of the lift, he picks a side of the roof before the push to the pad */
+      { p: [0, -66.4] },
+      { fork: [
+        { name: 'Stair Head', sub: 'The Roof Team Is Coming Up', nodes: [
+          { p: [-6.5, -67.4], look: [-11, -80] }, { p: [-11.6, -68.6], look: [-4, -82], stop: { name: 'Stair Head', beats: [
+            { look: [-11, -80], acts: [
+              { t: 0.3, k: 'thug', to: [-13.6, -77.4], pop: true },
+              { t: 0.8, k: 'thug', to: [-8.4, -76.6], pop: true },
+              { t: 1.4, k: 'suit', to: [-11.2, -78.0], door: 'roof' }] },
+            { look: [-11, -80], go: 1.5, acts: [
+              { t: 0.2, k: 'guard', to: [-10.6, -76.6], door: 'roof', run: true },
+              { t: 0.7, k: 'thug', bomb: true, to: [-13.6, -77.4], pop: true },
+              { t: 1.6, k: 'suit', to: [-8.4, -76.6], pop: true },
+              { t: 2.4, k: 'thug', to: [-12.2, -76.2], door: 'roof', run: true }] },
+            { look: [-11, -80], go: 2, surge: true, acts: [
+              { t: 0.2, k: 'thug', to: [-8.4, -76.6], pop: true },
+              { t: 0.5, k: 'suit', to: [-13.6, -77.4], pop: true },
+              { t: 0.9, k: 'guard', to: [-10.6, -76.6], door: 'roof', run: true },
+              { t: 3.4, k: 'thug', to: [-12.2, -76.2], door: 'roof', run: true },
+              { t: 4.2, k: 'guard', to: [-11.2, -78.0], door: 'roof', run: true }] },
+            { look: [-11, -80], go: 2.5, mid: { name: 'The Captain', sub: 'Black Meridian Roof Team' }, acts: [
+              { t: 0.4, k: 'heavy', to: [-10.6, -76.6], door: 'roof', marks: [[-10.6, -76.6], [-12.2, -76.2], [-11.2, -78.0]] },
+              { t: 5.0, k: 'thug', to: [-13.6, -77.4], pop: true },
+              { t: 9.0, k: 'suit', to: [-8.4, -76.6], pop: true }], rage: [
+              { t: 0.6, k: 'thug', bomb: true, to: [-8.4, -76.6], pop: true },
+              { t: 1.8, k: 'guard', to: [-12.2, -76.2], door: 'roof', run: true }] }] } },
+          { p: [-11.6, -71.2], look: [0, -80] }, { p: [-5.5, -68.4], look: [0, -80] }] },
+        { name: 'Water Tank', sub: 'The Pump House Is Theirs', nodes: [
+          { p: [6.5, -67.4], look: [13.4, -80] }, { p: [13.0, -68.6], look: [5, -82], stop: { name: 'Pump House', beats: [
+            { look: [13.4, -80], acts: [
+              { t: 0.3, k: 'thug', to: [11.7, -77.0], pop: true },
+              { t: 0.8, k: 'thug', to: [15.2, -78.2], pop: true },
+              { t: 1.4, k: 'suit', to: [13.2, -78.6], door: 'pump' }] },
+            { look: [13.4, -80], go: 1.5, acts: [
+              { t: 0.2, k: 'guard', to: [13.4, -76.6], door: 'pump', run: true },
+              { t: 0.7, k: 'thug', bomb: true, to: [11.7, -77.0], pop: true },
+              { t: 1.6, k: 'suit', to: [15.2, -78.2], pop: true },
+              { t: 2.4, k: 'thug', to: [14.2, -75.4], door: 'pump', run: true }] },
+            { look: [13.4, -80], go: 2, surge: true, acts: [
+              { t: 0.2, k: 'thug', to: [15.2, -78.2], pop: true },
+              { t: 0.5, k: 'suit', to: [11.7, -77.0], pop: true },
+              { t: 0.9, k: 'guard', to: [13.4, -76.6], door: 'pump', run: true },
+              { t: 3.4, k: 'thug', to: [14.2, -75.4], door: 'pump', run: true },
+              { t: 4.2, k: 'guard', to: [13.2, -78.6], door: 'pump', run: true }] },
+            { look: [13.4, -80], go: 2.5, mid: { name: 'The Captain', sub: 'Black Meridian Roof Team' }, acts: [
+              { t: 0.4, k: 'heavy', to: [13.4, -76.6], door: 'pump', marks: [[13.4, -76.6], [14.2, -75.4], [13.2, -78.6]] },
+              { t: 5.0, k: 'thug', to: [11.7, -77.0], pop: true },
+              { t: 9.0, k: 'suit', to: [15.2, -78.2], pop: true }], rage: [
+              { t: 0.6, k: 'thug', bomb: true, to: [15.2, -78.2], pop: true },
+              { t: 1.8, k: 'guard', to: [14.2, -75.4], door: 'pump', run: true }] }] } },
+          { p: [13.0, -71.2], look: [0, -80] }, { p: [5.5, -68.4], look: [0, -80] }] }] },
       { p: [0, -67], stop: { name: 'Roof Access', beats: [
         { look: [0, -78], acts: [
           { t: 0.3, k: 'thug', to: [5.2, -75.5], pop: true },
@@ -283,5 +386,5 @@ export const LEVELS = [
     ] }
 ];
 /* an episode built off to one side (ox): move its route and everybody in it there */
-for (const L of LEVELS) if (L.ox) { const mv = p => { if (p) p[0] += L.ox }, act = a => { mv(a.from); mv(a.to); (a.via || []).forEach(mv); (a.marks || []).forEach(mv) };
-  for (const n of L.route) { mv(n.p); mv(n.look); (n.amb || []).forEach(act); if (n.stop) for (const b of n.stop.beats) { mv(b.look); b.acts.forEach(act); (b.rage || []).forEach(act) } } }
+for (const L of LEVELS) if (L.ox) { const all = L.route.flatMap(n => n.fork ? n.fork.flatMap(f => f.nodes) : [n]), mv = p => { if (p) p[0] += L.ox }, act = a => { mv(a.from); mv(a.to); (a.via || []).forEach(mv); (a.marks || []).forEach(mv) };
+  for (const n of all) { mv(n.p); mv(n.look); (n.amb || []).forEach(act); if (n.stop) for (const b of n.stop.beats) { mv(b.look); b.acts.forEach(act); (b.rage || []).forEach(act) } } }
