@@ -178,10 +178,10 @@ body.play #xh{display:block}html.noxh #xh{display:none!important}html.padxh body
 #pause{z-index:8}#pause .panel{gap:calc(.8*var(--u))}#pause .logo{margin-bottom:calc(1*var(--u))}#pause .btn:not(.r){min-width:calc(23*var(--u))}
 /* sheets: the slab's contents change, the harbour stays */
 .sheet{z-index:9;--w:60vw}.sheet .panel{gap:calc(1.5*var(--u))}.sheet .logo{font-size:calc(5*var(--u))}
-.scroll{overflow:auto;width:100%;max-height:66vh;max-height:66dvh;padding-right:calc(1.4*var(--u));scrollbar-color:var(--blue) transparent;touch-action:pan-y;overscroll-behavior:contain}
+.scroll{overflow:auto;width:100%;max-height:72vh;max-height:72dvh;padding-right:calc(1.4*var(--u));scrollbar-color:var(--blue) transparent;touch-action:pan-y;overscroll-behavior:contain}
 .scroll h4{font:italic 800 calc(2*var(--u))/1.1 var(--fh);color:var(--gold);margin:calc(1.2*var(--u)) 0 calc(.3*var(--u))}.scroll h4:first-child{margin-top:0}.scroll li,.scroll p{font:700 max(17px,calc(1.7*var(--u)))/1.35 var(--fb);color:#e4eaf3;list-style:none;margin-bottom:calc(.35*var(--u));max-width:74ch;text-wrap:pretty}
 .set{display:flex;align-items:center;justify-content:space-between;gap:calc(2*var(--u));border-bottom:1px solid #345482;padding:calc(1*var(--u)) calc(.8*var(--u)) calc(1*var(--u)) 0}.set b{display:block;font:italic 800 calc(2.1*var(--u))/1.1 var(--fh)}.set span{font:700 max(17px,calc(1.65*var(--u)))/1.3 var(--fb);color:#c6d2e2}.set .btn{flex:none;min-width:calc(8*var(--u));text-align:center}
-.how{display:grid;grid-template-columns:auto 1fr;gap:calc(1.1*var(--u)) calc(1.6*var(--u));align-items:center}.how svg{width:calc(4.2*var(--u));height:calc(4.2*var(--u))}.how b{display:block;font:italic 800 calc(2.05*var(--u))/1.1 var(--fh)}.how span{font:700 max(17px,calc(1.65*var(--u)))/1.3 var(--fb);color:#dbe4f0}
+.how{display:grid;grid-template-columns:auto 1fr;gap:calc(.75*var(--u)) calc(1.6*var(--u));align-items:center}.how svg{width:calc(4.2*var(--u));height:calc(4.2*var(--u))}.how b{display:block;font:italic 800 calc(2.05*var(--u))/1.1 var(--fh)}.how span{font:700 max(17px,calc(1.65*var(--u)))/1.3 var(--fb);color:#dbe4f0}
 #fade{position:fixed;inset:0;z-index:7;background:var(--navy);opacity:0;pointer-events:none;transition:opacity .7s;display:grid;place-items:center}#fade.on{opacity:1}
 #fade .ldx{display:none;width:min(80vw,calc(46*var(--u)));margin:calc(2*var(--u)) auto 0}#fade.load .ldx{display:block}#fade>div{text-align:center}#fadeT{display:block;font:italic 900 clamp(30px,calc(5*var(--u)),150px)/1.1 var(--fh);color:var(--white);text-align:center;padding:0 1em;text-wrap:balance}
 html.sc #stw{display:none}
@@ -238,7 +238,7 @@ body:has(.sheet.on) .scr:not(.sheet){visibility:hidden}
   document.getElementById('errB').onclick = function () { location.reload() }; document.getElementById('err').classList.add('on') } addEventListener('error', bad, true) })()</script>
 <div id="pause" class="scr"><div class="panel"><div class="logo">Paused</div><button class="btn r" id="pResume" data-first>Resume</button><button class="btn" data-open="set">Settings</button><button class="btn" data-open="how">How To Play</button><button class="btn" id="pRestart">Restart Episode</button><button class="btn" id="pQuit">Quit To Title</button></div></div>
 <div id="set" class="scr sheet"><div class="panel"><div class="logo">Settings</div><div class="scroll">
-  <div class="set"><div><b>Music</b><span>The band, on its own dial.</span></div><button class="btn" id="bMus" data-first>100%</button></div>
+  <div class="set"><div><b>Music</b><span>How loud the music plays.</span></div><button class="btn" id="bMus" data-first>100%</button></div>
   <div class="set"><div><b>Sound Effects</b><span>Shots, hits, voices and the city around you.</span></div><button class="btn" id="bSfx">100%</button></div>
   <div class="set"><div><b>Light Gun</b><span>Hides the held gun and the crosshair, so your own sights do the aiming.</span></div><button class="btn" id="bLG">Off</button></div>
   <div class="set"><div><b>Crosshair</b><span>Shows where the shot will land.</span></div><button class="btn" id="bXH">On</button></div>

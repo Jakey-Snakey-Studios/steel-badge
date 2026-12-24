@@ -64,7 +64,7 @@ const TL = new THREE.TextureLoader();
 /* The loading bar counts everything that really loads (models, pictures, sounds), through three.js's own loading manager. A model counts for more
    than a sound. How much an episode needs is remembered from the last time (want), so the bar never runs backwards as models ask for more files */
 export const LOAD = { req: 0, done: 0, k: 1, want: 0, r0: 0, d0: 0, id: '', onProg: null };
-const WANT = { harbor: 579, tower: 1 }, lkey = () => 'sb_load_' + (TOUCH ? 't' : 'd') + '_' + LOAD.id;
+const WANT = { harbor: 579, tower: 285 }, lkey = () => 'sb_load_' + (TOUCH ? 't' : 'd') + '_' + LOAD.id;
 const weigh = u => /\.glb/.test(u) ? 4 : /\.mp3/.test(u) ? 0.3 : 1;
 const prog = () => { LOAD.k = Math.max(LOAD.k, Math.min(1, (LOAD.done - LOAD.d0) / Math.max(1, LOAD.want, LOAD.req - LOAD.r0))); LOAD.onProg && LOAD.onProg(LOAD.k) };
 export const count = { on(u) { LOAD.req += weigh(u) }, off(u) { LOAD.done += weigh(u); prog() } };

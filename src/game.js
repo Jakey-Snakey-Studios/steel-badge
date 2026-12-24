@@ -589,7 +589,7 @@ async function startLevel(li, fresh) {
     if (G.state !== 'load') return; bar(0.75, 'Getting Ready'); await paint(slow ? 260 : 60) }
   resetStage(); resetHeli();   /* what burned in the last episode goes out before its world is put away */
   const moved = LV.cur !== L.id; useLevel(L.id); ST.lv = L.id; resetTower(); dayLook(); setRoute(L);
-  if (li > 0 && !L.warmed) { L.warmed = true; await warmLevel(L); bar(1); await paint(180) }
+  if (li > 0 && !L.warmed) { L.warmed = true; await warmLevel(L); bar(1, 'Ready'); await paint(180) }
   clearCrooks(); clearFX(); clearLater(); resetDoors(); resetStage(); resetRounds(fresh); if (fresh) tintGun(null); G.amb = null; G.vw = null; G.ambA = []; G.ambI = 0; G.goal = 0; G.evs = []; G.sp = 0;
   Object.assign(P, { x: ROUTE[0].p[0], z: ROUTE[0].p[1], lives: P.max, inv: 1.2, dead: false }); P.heal = 0; const m0 = fresh ? 0 : RX.m; resetReflex(); RX.m = m0; G.kitStop = -1; G.kitBoss = 0; G.bossN = 0;
   if (fresh) Object.assign(G, { score: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, disarms: 0, lost: 0, conts: 0, healed: 0, dives: 0, t0: CLOCK.t, runFrom: li });
@@ -606,6 +606,8 @@ async function startLevel(li, fresh) {
 function readyShaders() { R.setRenderTarget(POST.rt ? POST.rt() : null); R.compile(S, cam); R.setRenderTarget(null) }
 /* the first real draw, a slice of the scene at a time, so the bar keeps moving while the graphics card builds its shaders. A slice is hidden by its layer, which leaves its children and the lights alone */
 async function drawSlices(all, from, to, n = 16) { const mask = all.map(o => o.layers.mask); for (const o of all) o.layers.mask = 0; await paint(20); readyShaders();
+  /* the card builds the shaders side by side: count the finished ones, so the bar shows that wait too */
+  { const p = R.info.programs, t0 = performance.now(), mid = from + (to - from) * 0.6; for (;;) { let r = 0; for (const q of p) if (q.isReady()) r++; bar(from + (mid - from) * r / Math.max(1, p.length), 'Getting Ready'); if (r >= p.length || performance.now() - t0 > 20000) break; await paint(30) } from = mid }
   for (let i = 0; i < n; i++) { const a = Math.floor(all.length * i / n), b = Math.floor(all.length * (i + 1) / n); for (let q = a; q < b; q++) all[q].layers.mask = mask[q]; R.shadowMap.needsUpdate = true; draw(); for (let q = a; q < b; q++) all[q].layers.mask = 0; bar(from + (to - from) * (i + 1) / n, 'Getting Ready'); await paint(0) }
   all.forEach((o, i) => o.layers.mask = mask[i]) }
 async function warmLevel(L) { G.warm = true; const root = LV.all[L.id].root, off = [], hid = []; steadyMats(root); if (L.id === 'tower') showAllTower(); const rk = warmRocket(), n = L.route[0].p; rk.position.set(n[0], 1.5, n[1] - 6); S.add(rk);
@@ -824,7 +826,9 @@ const CREDITS = [['Characters', 'Adobe Mixamo; DJMaesen; entropy9ine; syedabbas0
 /* 0.9.0 sheets (Settings, How To Play, What's New, Credits) open over the title or the pause screen; Back, B or Esc closes the one on top */
 const SHEETS = ['ini', 'top', 'set', 'how', 'changes', 'cred'], lst = (h, l) => `<h4>${h}</h4><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
 function sheet() { const id = SHEETS.find(i => $(i).classList.contains('on')); if (!id) return false; $(id).classList.remove('on'); return true }
-document.addEventListener('click', e => { const o = e.target.closest && e.target.closest('[data-open]'); if (o) { sheet(); if (o.dataset.open === 'top') drawTop(); $(o.dataset.open).classList.add('on'); const s = $(o.dataset.open).querySelector('.scroll'); if (s) s.scrollTop = 0 } else if (e.target.closest && e.target.closest('[data-back]')) sheet() });
+/* 0.14.0: a long list gets a More button, so a trigger can page through it; after the last page it starts over */
+function moreFor(s) { const back = s.parentElement.querySelector('[data-back]'); let m = s.parentElement.querySelector('.more'); if (!m) { m = document.createElement('button'); m.className = 'btn more'; m.textContent = 'More'; const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:calc(1.2*var(--u))'; back.replaceWith(row); row.append(back, m); m.addEventListener('click', () => { const end = s.scrollTop + s.clientHeight >= s.scrollHeight - 4; s.scrollTo({ top: end ? 0 : s.scrollTop + s.clientHeight * 0.85, behavior: 'smooth' }) }) } m.style.display = s.scrollHeight > s.clientHeight + 4 ? '' : 'none' }
+document.addEventListener('click', e => { const o = e.target.closest && e.target.closest('[data-open]'); if (o) { sheet(); if (o.dataset.open === 'top') drawTop(); $(o.dataset.open).classList.add('on'); const s = $(o.dataset.open).querySelector('.scroll'); if (s) { s.scrollTop = 0; moreFor(s) } } else if (e.target.closest && e.target.closest('[data-back]')) sheet() });
 $('chgB').innerHTML = CHANGES.map(c => lst(c[0], c.slice(1))).join('');
 $('credB').innerHTML = CREDITS.map(c => lst(c[0], [c[1]])).join('') + '<p style="margin-top:1.4em">Sketchfab models by the named artists are used under CC BY 4.0 (creativecommons.org/licenses/by/4.0), resized and retextured for the game.</p>';
 $('pz').onclick = () => { if (G.state === 'play' && !G.paused) pause() };
