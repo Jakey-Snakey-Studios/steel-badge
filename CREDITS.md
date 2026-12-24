@@ -54,4 +54,5 @@ All recorded, from the Sonniss GDC Game Audio Bundles in Jacob's Game Assets lib
 
 ## Typeface
 - Sofia Sans Extra Condensed (0.9.1, test page), SIL Open Font License, `fonts/OFL-Sofia-Sans.txt`.
+- IBM Plex Sans Condensed SemiBold (0.14.1, small text), SIL Open Font License, `fonts/OFL-IBMPlex.txt`.
 - Shared explosions, fire and smoke (assets/fxs, lib/jsm/jss-fx.js, the studio's own effects code): Unity Labs VFX flipbooks, CC0.

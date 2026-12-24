@@ -19,8 +19,9 @@ import { H as HELI, heliHooks, heliPart, startHeli, resetHeli, calmHeli, stepHel
 import { RX, COP, loadCop, warmCop, startReflex, stepReflex, stepCine, skipCine, resetReflex, reflexOn, charge, slowRound, wake } from './reflex.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.14.0';
+export const VERSION = '0.14.1';
 export const CHANGES = [
+  ['0.14.1', 'Small text in a wider typeface that is easier to read from a distance, and a shorter How To Play.'],
   ['0.14.0', 'A loading bar that tracks the real progress, and a Try Again screen when a download fails.', 'Heavy waves and bosses arrive on a striped warning plate with an alarm.', 'Music and Sound Effects each have their own volume in Settings.', 'Bigger recorded explosions, fire and smoke.', 'Sharper picture, with worn surfaces and deeper contact shadows.', 'Smoother: effects no longer stall the picture the first time they appear.'],
   ['0.13.0', 'Pick Your Route: each episode splits once, and a shot chooses the way.', 'Four new stops: The Deck, The Far Pier, Stair Head and Pump House.', 'Two new mid-bosses, and beating one gives a badge back.', 'Hard mode, and a Top 10 with your initials.'],
   ['0.12.0', 'Powered rounds: shoot the ammunition box a crook drops and your gun loads High-Ex, Incendiary, Armor Piercing, Ricochet, Stun Arc or Triple Shot for a few shots.', 'Every stop now ends with a heavy wave, and its first man down always drops a powered round.'],
@@ -822,7 +823,7 @@ $('bNext').onclick = nextLevel; $('bMenu').onclick = toTitle; $('bCont').onclick
 $('pResume').onclick = resume; $('pRestart').onclick = () => { resume(); start(G.lv || 0) }; $('pQuit').onclick = toTitle;
 /* 0.8.0: the artists whose CC BY work is in play (full list with links: CREDITS.md) */
 const CREDITS = [['Characters', 'Adobe Mixamo; DJMaesen; entropy9ine; syedabbas0815'], ['First-Person Gun', '"Cyberpunk Pistol" by asdasd1211'], ['Gunship', '"AH-1W Supercobra Attack Helicopter" by MirzaArrafiERV_45'], ['Vehicles', '"Mercedes Benz Sprinter 2006" by Max; "Range Rover Evoque" by minghauLoh; "Generic Civil Service Vehicles Pack" by Comrade1280'],
-  ['Effects', '"Machine Gun Muzzle Flash Test Effect" by maxi.ariani; Unity Labs flipbooks (CC0); Kenney'], ['Props, Sky And Surfaces', 'Poly Haven; ambientCG; Quaternius (CC0)'], ['Sound', 'Sonniss GDC Bundles; audible-edge (CC0)'], ['Music', 'Holst, "Mars", United States Air Force Heritage of America Band'], ['Lettering', 'Sofia Sans, SIL Open Font License']];
+  ['Effects', '"Machine Gun Muzzle Flash Test Effect" by maxi.ariani; Unity Labs flipbooks (CC0); Kenney'], ['Props, Sky And Surfaces', 'Poly Haven; ambientCG; Quaternius (CC0)'], ['Sound', 'Sonniss GDC Bundles; audible-edge (CC0)'], ['Music', 'Holst, "Mars", United States Air Force Heritage of America Band'], ['Lettering', 'Sofia Sans; IBM Plex Sans Condensed (SIL Open Font License)']];
 /* 0.9.0 sheets (Settings, How To Play, What's New, Credits) open over the title or the pause screen; Back, B or Esc closes the one on top */
 const SHEETS = ['ini', 'top', 'set', 'how', 'changes', 'cred'], lst = (h, l) => `<h4>${h}</h4><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
 function sheet() { const id = SHEETS.find(i => $(i).classList.contains('on')); if (!id) return false; $(id).classList.remove('on'); return true }
@@ -832,7 +833,7 @@ document.addEventListener('click', e => { const o = e.target.closest && e.target
 $('chgB').innerHTML = CHANGES.map(c => lst(c[0], c.slice(1))).join('');
 $('credB').innerHTML = CREDITS.map(c => lst(c[0], [c[1]])).join('') + '<p style="margin-top:1.4em">Sketchfab models by the named artists are used under CC BY 4.0 (creativecommons.org/licenses/by/4.0), resized and retextured for the game.</p>';
 $('pz').onclick = () => { if (G.state === 'play' && !G.paused) pause() };
-if (TOUCH) { $('bCont').textContent = 'Tap To Continue'; $('hAim').textContent = 'Tap to shoot.'; $('hRel').textContent = 'Tap the edge of the screen. On Easy, an empty gun reloads itself.' }
+if (TOUCH) { $('bCont').textContent = 'Tap To Continue'; $('hAim').textContent = 'Tap to shoot.'; $('hRel').textContent = 'Tap the edge of the screen. Easy reloads by itself.' }
 $('ver').textContent = 'v' + VERSION; applySet();
 
 // ---------- steady materials ----------
