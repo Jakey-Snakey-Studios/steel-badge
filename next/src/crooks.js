@@ -193,9 +193,9 @@ function gripEdge(e, w) { const bn = e.c.bn, f = e.face, fx = Math.sin(f), fz = 
 const _b = new V3(), _w = new V3();
 /* 0.4.1: hit areas scale (Easy mode makes them 30% bigger; the gun hand stays the same so body shots still land on the body) */
 export const HIT = { k: 1, tf: 0 };   /* tf: tan of half the view angle, set by the game: far crooks' body zones never shrink below about 2.2% of the screen height */
-export function crookRay(o, d, maxT) {
+export function crookRay(o, d, maxT, not = null) {   /* not: men a piercing round has already been through */
   let best = null;
-  for (const e of CR) { if (e.state === 'gone' || e.state === 'wait' || (!e.alive && !e.fall)) continue; if (e.fall && e.lift < -0.05) continue;
+  for (const e of CR) { if (e.state === 'gone' || e.state === 'wait' || (!e.alive && !e.fall) || (not && not.has(e))) continue; if (e.fall && e.lift < -0.05) continue;
     const sc = e.D.h ? e.D.h / 1.8 : 1;
     for (const [n, , , r0] of ZONES) { const b = e.c.zb[n]; if (!b) continue; if (n === 'fist' && (!e.gun || !e.gun.visible)) continue;
       b.getWorldPosition(_b); const r1 = r0 * sc * (e.fall ? 1.25 : 1) * (n === 'fist' ? (e.bomb ? 1.7 : 1) : HIT.k); _w.subVectors(_b, o); const t = _w.dot(d); if (t < 0.3 || t > maxT) continue;
@@ -265,14 +265,20 @@ export function hitCrook(h, d, dmg = 1, power = 1) {
 }
 /* 0.8.0: a blast throws down every man inside r (no line of sight needed: it goes round cover). The boss takes a heavy hit and staggers. Returns how many fell */
 const _bl = new V3();
-export function blastCrooks(x, y, z, r) { let n = 0;
+export function blastCrooks(x, y, z, r, bossDmg = 9) { let n = 0;
   for (const e of CR.slice()) { if (e.D.civ || e.state === 'gone' || e.state === 'wait') continue; const dx = e.x - x, dy = (e.y + 0.9 - y) * 0.8, dz = e.z - z, d = Math.hypot(dx, dy, dz); if (d > r + (e.D.boss ? 1.2 : 0)) continue;
     const l = Math.hypot(dx, dz) || 1, dir = new V3(dx / l, 0, dz / l), side = _bl.crossVectors(UP, dir).normalize().clone(), pw = 1.4 - 0.7 * d / r;
     if (!e.alive) { if (e.fall && e.y < 0.5) { e.fall.vx += dir.x * 2 * pw; e.fall.vz += dir.z * 2 * pw; e.fall.rest = 0; kick(e, e.c.zbone.chest, side, 14) } continue }
-    if (e.D.boss) { e.hp -= 9; e.aimT = 0; if (e.hp > 0) { e.state = 'stagger'; e.t = 0; e.stag = 1.0; play(e.c, hitClip(e, dir, 'chest'), { once: true, fade: 0.06, ts: 1.1 }); HOOK.onHit && HOOK.onHit(e, 'chest'); continue } }
+    if (e.D.boss) { e.hp -= bossDmg; e.aimT = 0; if (e.hp > 0) { e.state = 'stagger'; e.t = 0; e.stag = 1.0; play(e.c, hitClip(e, dir, 'chest'), { once: true, fade: 0.06, ts: 1.1 }); HOOK.onHit && HOOK.onHit(e, 'chest'); continue } }
     e.alive = false; die(e, dir, side, 'chest'); if (e.y < 0.5) { e.fall.vx = dir.x * 3.4 * pw; e.fall.vz = dir.z * 3.4 * pw } n++; kick(e, e.c.zbone.head, side, 20); kick(e, e.c.zbone.armL, side, 24); kick(e, e.c.zbone.armR, side, 24);
     HOOK.onKill && HOOK.onKill(e, 'blast') }
   return n }
+/* 0.12.0, for the powered rounds: put a man down, stun him (he drops his gun and gives up; a boss only reels), or hold him in a stagger */
+export function fellCrook(e, dir, why) { if (!e.alive) return; e.alive = false; e.hp = 0; die(e, dir, _bl.crossVectors(UP, dir).normalize().clone(), 'chest'); HOOK.onKill && HOOK.onKill(e, why) }
+export function stagCrook(e, t) { if (!e.alive || e.D.boss || e.state === 'rope' || e.state === 'climb') return; e.state = 'stagger'; e.t = 0; e.aimT = 0; e.stag = t; play(e.c, hitClip(e, new V3(0, 0, -1), 'chest'), { once: true, fade: 0.08, ts: 0.9 }) }
+export function stunCrook(e, dir) { if (!e.alive || e.D.civ) return;
+  if (e.D.boss) { e.hp -= 3; e.aimT = 0; if (e.hp <= 0) { fellCrook(e, dir, 'arc'); return } if (e.arrived) { e.state = 'stagger'; e.t = 0; e.stag = 0.9; play(e.c, hitClip(e, dir, 'chest'), { once: true, fade: 0.06, ts: 1.2 }) } HOOK.onHit && HOOK.onHit(e, 'chest'); return }
+  if (e.bomb || e.state === 'rope' || e.state === 'climb') { fellCrook(e, dir, 'arc'); return } for (const n of ['armL', 'armR', 'head', 'chest']) kick(e, e.c.zbone[n], UP, rnd(-20, 20)); disarm(e, dir) }
 function disarm(e, dir) {
   if (e.bomb) { if (e.gun && e.gun.visible) { e.gun.getWorldPosition(_cp); e.gun.visible = false; HOOK.onHandBottle && HOOK.onHandBottle(_cp.clone()); return } }
   if (e.D.boss) { e.aimT = 0; e.state = 'stagger'; e.t = 0; e.stag = 0.45; HOOK.onHit && HOOK.onHit(e, 'fist'); return }

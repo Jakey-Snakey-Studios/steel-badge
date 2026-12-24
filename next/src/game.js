@@ -7,18 +7,20 @@ import { TOUCH, THREE, $, S, R, cam, glowTex, SHOWCASE, opt, rnd, clamp, CLOCK, 
 import { loadSfx, snd, strike as bulletHit, music, musicSpeed, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight, burst, armourHit } from './fx.js';
 import { LEVELS } from './levels.js';
-import { openDoor, resetDoors, stepDoors, DOORS, medKit } from './harbor.js';
+import { openDoor, resetDoors, stepDoors, DOORS, medKit, ammoBox } from './harbor.js';
 import { PIC } from './post.js';
 import { W, LV, useLevel, lights, rayCover3, stepWorld } from './world.js';
 import { play } from './cast.js';
+import { SP, KINDS, css as roundCss, roundHooks, fireRound, pickCap, takeCap, countKill, countBoss, dropCap, load as loadRound, stepRounds, resetRounds } from './rounds.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage, dropKit } from './stage.js';
 import { OX, LIFTS, stepTower, resetTower, showAllTower, smashSky } from './tower.js';
 import { H as HELI, heliHooks, heliPart, startHeli, resetHeli, calmHeli, stepHeli, pickHeli, hitHeli, warmRocket } from './heli.js';
 import { RX, COP, loadCop, warmCop, startReflex, stepReflex, stepCine, skipCine, resetReflex, reflexOn, charge, slowRound, wake } from './reflex.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.11.1';
+export const VERSION = '0.12.0';
 export const CHANGES = [
+  ['0.12.0', 'Powered rounds: shoot the ammunition box a crook drops and your gun loads High-Ex, Incendiary, Armour Piercing, Ricochet, Stun Arc or Triple Shot for a few shots.', 'Every stop now ends with a heavy wave, and its first man down always drops a powered round.'],
   ['0.11.1', 'The gunship flies like a real helicopter: it leans to move, flares to stop and hangs under its rotor. A stray billboard over the helipad is gone.', 'The dead melt into the ground instead of blinking out.'],
   ['0.11.0 Room To Move', 'The bank tower rebuilt inside: stone, walnut and black marble, brass that shines, lamps that throw pools of light and floors that mirror the room. The vault has real steel deposit boxes, gold, cash and two great doors',
     'SWAT men crash through the lobby skylight on their ropes, and hold on when you hit them', 'Your officer has a new finish: midnight blue armour, a struck metal badge, and both hands on the pistol in the roll',
@@ -367,6 +369,11 @@ function fire() {
   muzzleWorld(_mz);
   aimDir(AIM.x, AIM.y, _dir); _o.copy(cam.position);
   if (g.spread) { _dir.x += rnd(-g.spread, g.spread); _dir.y += rnd(-g.spread, g.spread); _dir.z += rnd(-g.spread, g.spread); _dir.normalize() }
+  /* 0.12.0: a box in the air is always hit first; with a powered round loaded the shot is rounds.js's */
+  if (pickCap(_o, aimDir(AIM.x, AIM.y, _p))) { G.hits++; takeCap(); snd('pistol', { vol: 0.7, det: 0.05 }); if (VM2.on) vm2Fire(); VIEW.kick += g.kick * 0.16; xh('hit'); return }
+  if (SP.k) { const K = KINDS[SP.k]; let r = scanDry(_o, _dir); if (!r) { const a = assist(AIM.x, AIM.y); if (a) _dir.copy(a).sub(cam.position).normalize() }
+    if (VM2.on) { vm2Fire(); VM2.rv += 14 * K.kick; VM2.fs *= 1.5 } if (fireRound(_o, _dir, _mz)) { G.hits++; G.chain++; G.chainT = 2.6; xh('hit') }
+    if (RX.k > 0.3) wake(_mz, _wk.copy(cam.position).addScaledVector(_dir, 12)); muzzleLight(_mz.x, _mz.y - 1.6, _mz.z); VIEW.kick += g.kick * 0.16 * K.kick; VMR.slideT = 0.06; ejectShell(); hudAmmo(); return }
   let h = scan(_o, _dir, true, true);
   if (!h) { const a = assist(AIM.x, AIM.y); if (a) { _dir.copy(a).sub(cam.position).normalize(); h = scan(cam.position, _dir, false, false) } }
   if (!h) scan(_o, aimDir(AIM.x, AIM.y, _dir), false, true, true);  /* a miss: the strike lands on what was under the cursor */
@@ -381,6 +388,8 @@ function fire() {
   VIEW.kick += g.kick * 0.16; VMR.slideT = 0.06; ejectShell();
   if (Math.random() < 0.5) snd('shell', { vol: 0.16, delay: 0.25, gap: 0.08 });
 }
+/* is anything worth shooting on this ray? */
+function scanDry(o, d) { const c = rayCover3(o, d, 120), t = c ? c.t : 120, h = crookRay(o, d, t); return h || pickStage(o, d, t) || (HELI.on && pickHeli(o, d, t, HIT.k)) }
 /* one ray: the crooks' hit zones unless cover, a wall or the ground is closer. Returns the crook hit (or null).
    dry: only report, no hit (the miss pass draws the strike on the surface) */
 function scan(o, d, tracerOn, strike, surfaceOnly = false) {
@@ -401,7 +410,7 @@ function scan(o, d, tracerOn, strike, surfaceOnly = false) {
   return null;
 }
 function tracer(o, d, t) { t = Math.min(t, 60); FX.lines.add({ A: [_mz.x, _mz.y, _mz.z], B: [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t], life: 0.05, w: 0.018, c: [1, 0.88, 0.6], slide: true }) }
-function startReload() { if (GS.rel > 0 || GS.mag === GUN[GS.w].mag || P.dead) return; GS.rel = GUN[GS.w].reload; vm2Reload(GS.rel); snd('reload', { vol: 0.8 }); hudAmmo() }
+function startReload() { if (SP.k || GS.rel > 0 || GS.mag === GUN[GS.w].mag || P.dead) return; GS.rel = GUN[GS.w].reload; vm2Reload(GS.rel); snd('reload', { vol: 0.8 }); hudAmmo() }
 function stepGun(dt) {
   if (RX.st === 'cine') { if (AIM.fresh) skipCine(); AIM.fresh = G.botShot = false; return }   /* the trigger cuts the dive short */
   GS.cd -= dt;
@@ -412,7 +421,8 @@ function stepGun(dt) {
   if (AIM.fresh && !P.dead && (GS.cd > 0 || GS.rel > 0) && performance.now() - (AIM.at || 0) < (GS.rel > 0 ? 350 : 200)) return;
   AIM.fresh = false;
   if (pull && !P.dead && GS.cd <= 0 && GS.rel <= 0) {
-    if (GS.mag <= 0) { snd('click', { vol: 0.6, gap: 0.2 }); startReload() }
+    if (SP.k) { const k = SP.k; fire(); GS.cd = KINDS[k].cd }
+    else if (GS.mag <= 0) { snd('click', { vol: 0.6, gap: 0.2 }); startReload() }
     else { fire(); GS.cd = GUN[GS.w].cd; GS.mag--; hudAmmo(); if (SET.easy && GS.mag === 0) startReload() }
   }
 }
@@ -423,7 +433,7 @@ function addScore(n) { G.score += n; G.scoreDirty = true }
 const _hp = new THREE.Vector3();
 function headOf(e, up = 0.35) { const b = e.c.zb && e.c.zb.head; if (b) return b.getWorldPosition(_hp).setY(_hp.y + up); return _hp.set(e.x, e.y + 2, e.z) }
 crookHooks({
-  onKill(e, z, p) { if (G.state !== 'play') return; G.kills++; const hs = z === 'head'; if (hs) G.hs++; const m = e.D.boss ? 1 : mult(), pts = Math.round(e.D.score * (hs ? 1.5 : 1)) * m; addScore(pts); earn(hs ? 2 : 1); if (reflexOn()) { RX.kills++; addScore(pts) } if (!e.D.boss) kitFrom(e);   /* the boss's bounty is flat, never combo-multiplied */
+  onKill(e, z, p) { if (G.state !== 'play') return; G.kills++; const hs = z === 'head'; if (hs) G.hs++; const m = e.D.boss ? 1 : mult(), pts = Math.round(e.D.score * (hs ? 1.5 : 1)) * m; addScore(pts); earn(hs ? 2 : 1); if (reflexOn()) { RX.kills++; addScore(pts) } if (!e.D.boss) { kitFrom(e); countKill(e, G.phase === 'stop' && (crooksLeft() > 0 || G.acts.length > 0 || (G.stopNode && G.beat + 1 < G.stopNode.stop.beats.length))) }   /* the boss's bounty is flat, never combo-multiplied */
     pop('+' + pts + (hs ? ' Headshot' : ''), hs ? 'hs' : ''); xh('kill'); if (e.D.boss) bossDown(e) },
   onHit(e, z, p) { if (e.D.boss) { G.hpDirty = true; bossHit();
     /* 0.8.0: at half health the boss loses his temper: quicker on the trigger, and the rest of his crew pile in */
@@ -437,6 +447,14 @@ crookHooks({
   onDoor(id) { snd('click', { vol: 0.35, gap: 0.1 }); return openDoor(id) },
   onShot(e) { loseLife(false, e) },
   onGlass(i, e) { smashSky(i, e.x, e.z); snd('skylight', { vol: 0.95, x: e.x, z: e.z, gap: 0.05 }); shake(0.1) }
+});
+/* 0.12.0: a powered round goes in: the gun's lights, its flash and the ammo row take its colour, and the magazine under it is full */
+function tintGun(k) { const V = VM2; if (!V.on) return; const c = k ? KINDS[k].c : null; for (const m of V.em) c ? m.emissive.setRGB(c[0] * 3, c[1] * 3, c[2] * 3) : m.emissive.setScalar(1);
+  c ? V.glow.material.color.setRGB(...c) : V.glow.material.color.set(0xff8a30); c ? V.light.color.setRGB(...c) : V.light.color.set(0xffa050); for (const p of V.cone.children) c ? p.material.color.setRGB(...c.map(v => 0.35 + v * 0.65)) : p.material.color.set(0xffffff) }
+roundHooks({
+  onLoad(k) { GS.rel = 0; GS.mag = GUN[GS.w].mag; GS.cd = 0.12; tintGun(k); hudAmmo(); G.known = G.known || {}; if (!G.known[k]) { G.known[k] = 1; banner(KINDS[k].name, KINDS[k].say) } else pop(KINDS[k].name, 'big') },   /* the big title only the first time each one is met */
+  onEmpty() { tintGun(null); GS.mag = GUN[GS.w].mag; GS.rel = 0; snd('rack', { vol: 0.5, delay: 0.1 }); hudAmmo() },
+  onMulti(k, n) { if (G.state !== 'play') return; const pts = 500 * n; addScore(pts); pop('+' + pts + ' ' + KINDS[k].name + ' \u00d7' + n, 'big') }
 });
 /* 0.8.0: what the stage pays */
 stageHooks({
@@ -462,7 +480,7 @@ function heal(t) { if (P.lives >= P.max || P.dead) return; P.lives++; G.healed =
 function earn(n) { if (G.state !== 'play' || P.dead) return; if (charge(n, SET.easy)) { snd('dcharge', { vol: 0.5, rate: 1.2 }); pop('Reflex Ready', 'rx') }
   const miss = P.max - P.lives; if (!miss) { P.heal = 0; return } P.heal += n * (1 + (miss - 1) / 3) / (SET.easy ? 7 : 9); if (P.heal >= 1) { P.heal = 0; heal('Badge Restored') } G.hpDirty = true }
 /* every fifth hit on a boss counts as a takedown */
-function bossHit() { G.bossN = (G.bossN || 0) + 1; if (G.bossN % 5 === 0) earn(1) }
+function bossHit() { G.bossN = (G.bossN || 0) + 1; if (G.bossN % 5 === 0) earn(1); const s = Math.random() < 0.5 ? -1 : 1; countBoss(VIEW.x + s * 3.2, 0.8, VIEW.z - 9) }
 function kitFrom(e) { if (P.lives > 2 || G.kitStop === G.stop || G.phase !== 'stop' || ST.kit) return; const o = medKit(); if (o && dropKit(o, e.x, (e.y || 0) + 1.2, e.z)) G.kitStop = G.stop }
 /* the men who are up and in view, for the dive */
 const upMen = () => CR.filter(e => e.alive && !e.D.civ && e.state !== 'wait' && e.state !== 'gone' && e.c.spine);
@@ -497,6 +515,7 @@ let xhT = 0; function xh(c) { const el = $('xh'); el.classList.remove('hit', 'ki
 const _r = {};
 function startBeat(i) {
   const b = G.stopNode.stop.beats[i]; G.beat = i; G.beatT = 0; G.acts = b.acts.slice().sort((a, c) => a.t - c.t); G.evs = (b.ev || []).slice(); G.goal = Math.max(G.s, G.stopNode.s + (b.go || 0));   /* go: metres past the stop the cop has pushed up to by this beat */
+  if (b.surge) { SP.left = 1; banner('Heavy Wave', 'Watch For Powered Rounds'); snd('dalert', { vol: 0.4 }) }
   if (b.boss) { const B = LVL.boss || { name: 'Boss', sub: '' }; banner(B.name, B.sub); music('boss'); $('bossN').textContent = B.name; shake(0.3) }
 }
 function startStop(ni) {
@@ -550,7 +569,7 @@ async function startLevel(li, fresh) {
   resetStage(); resetHeli();   /* what burned in the last episode goes out before its world is put away */
   const moved = LV.cur !== L.id; useLevel(L.id); ST.lv = L.id; resetTower(); dayLook(); setRoute(L);
   if (li > 0 && !L.warmed) { L.warmed = true; warmLevel(L) }
-  clearCrooks(); clearFX(); clearLater(); resetDoors(); resetStage(); G.amb = null; G.ambA = []; G.ambI = 0; G.goal = 0; G.evs = []; G.sp = 0;
+  clearCrooks(); clearFX(); clearLater(); resetDoors(); resetStage(); resetRounds(fresh); if (fresh) tintGun(null); G.amb = null; G.ambA = []; G.ambI = 0; G.goal = 0; G.evs = []; G.sp = 0;
   Object.assign(P, { x: ROUTE[0].p[0], z: ROUTE[0].p[1], lives: P.max, inv: 1.2, dead: false }); P.heal = 0; const m0 = fresh ? 0 : RX.m; resetReflex(); RX.m = m0; G.kitStop = -1; G.kitBoss = 0; G.bossN = 0;
   if (fresh) Object.assign(G, { score: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, disarms: 0, lost: 0, conts: 0, healed: 0, dives: 0, t0: CLOCK.t, runFrom: li });
   Object.assign(G, { state: 'play', chain: 0, chainT: 0, stop: -1, beat: -1, phase: 'move', s: 0, acts: [], beatT: 0, stopTaken: 0, boss: null, paused: false, moveT0: CLOCK.t, speedK: 0, stopNode: null, scoreDirty: true, hpDirty: true,
@@ -577,7 +596,7 @@ function doContinue() { if (G.state !== 'cont') return; G.conts++; G.score = Mat
   calmHeli(); banner('Back In', 'Score Halved') }
 const tm = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 function endScreen(won) {
-  G.state = 'end'; document.body.classList.remove('play'); $('hud').classList.remove('on'); $('cont').classList.remove('on'); AIM.down = false; ambience(false); music(null);
+  if (won) keepBest(); G.state = 'end'; document.body.classList.remove('play'); $('hud').classList.remove('on'); $('cont').classList.remove('on'); AIM.down = false; ambience(false); music(null);
   const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0, secs = Math.round(CLOCK.t - G.t0);
   const grade = rankOf(acc, G.kills + G.disarms ? (G.hs + G.disarms) / (G.kills + G.disarms) : 0, G.lost, G.conts, won);
   $('eH').textContent = won ? LVL.clear : 'Game Over'; $('eT').textContent = 'Final Score ' + G.score.toLocaleString(); $('eR').innerHTML = '<small>Rank</small>' + grade;
@@ -588,9 +607,14 @@ function endScreen(won) {
 function win() { if (G.state !== 'play') return; if (LEVELS[G.lv + 1]) tally(); else endScreen(true) }
 /* the rank: accuracy, the share of clean takedowns (headshots and disarms), lives lost, continues */
 const rankOf = (acc, clean, lost, conts, won) => { const gp = acc * 0.5 + clean * 100 * 0.3 + Math.max(0, 100 - lost * 20) * 0.2 - conts * 12; return !won ? 'D' : gp >= 62 ? 'S' : gp >= 50 ? 'A' : gp >= 38 ? 'B' : 'C' };
+/* 0.12.0: the best rank and score for each episode are kept, and shown on its button */
+const ORD = 'DCBAS';
+function keepBest() { const a = G.lv0, kills = G.kills - a.kills, dis = G.disarms - a.disarms, shots = G.shots - a.shots, k = rankOf(shots ? Math.round((G.hits - a.hits) / shots * 100) : 0, kills + dis ? (G.hs - a.hs + dis) / (kills + dis) : 0, G.lost - a.lost, G.conts - a.conts, true), pts = G.score - a.score, key = 'sb_ep_' + LVL.id;
+  if (G.bot || G.manual) return; try { const o = JSON.parse(localStorage.getItem(key) || '{}'); if (!o.r || ORD.indexOf(k) > ORD.indexOf(o.r)) o.r = k; o.s = Math.max(o.s || 0, pts); localStorage.setItem(key, JSON.stringify(o)) } catch (e) {} showBest() }
+function showBest() { LEVELS.forEach((L, i) => { let o = {}; try { o = JSON.parse(localStorage.getItem('sb_ep_' + L.id) || '{}') } catch (e) {} const el = i ? document.querySelector(`[data-lv="${i}"] small`) : $('bPlay').querySelector('small'); if (el) el.textContent = 'Episode ' + (i + 1) + (/^[SABCD]$/.test(o.r) ? ' \u00b7 Best Rank ' + o.r : '') }) }
 /* the tally after each episode (its own stats and rank), then the ride on to the next */
 function tally() {
-  G.state = 'tally'; document.body.classList.remove('play'); $('hud').classList.remove('on'); AIM.down = false; music(null); ambience(false);
+  keepBest(); G.state = 'tally'; document.body.classList.remove('play'); $('hud').classList.remove('on'); AIM.down = false; music(null); ambience(false);
   const a = G.lv0, kills = G.kills - a.kills, hs = G.hs - a.hs, dis = G.disarms - a.disarms, shots = G.shots - a.shots, hits = G.hits - a.hits, acc = shots ? Math.round(hits / shots * 100) : 0, secs = Math.round(CLOCK.t - a.t), lost = G.lost - a.lost;
   $('tH').textContent = LVL.clear; $('tT').textContent = 'Episode ' + (G.lv + 1) + ' \u00b7 ' + LVL.name; $('tR').innerHTML = '<small>Rank</small>' + rankOf(acc, kills + dis ? (hs + dis) / (kills + dis) : 0, lost, G.conts - a.conts, true);
   $('tS').innerHTML = [['Kills', kills], ['Headshots', hs], ['Disarms', dis], ['Accuracy', acc + '%'], ['Lives Lost', lost], ['Time', tm(secs)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
@@ -602,7 +626,7 @@ function nextLevel() { if (G.state !== 'tally') return; G.state = 'ride'; $('tal
   fadeTo(1, 'Episode ' + (n + 1) + ' \u00b7 ' + (N.full || N.name)); setTimeout(() => startLevel(n, false), 900) }
 export function pause() { if (G.state !== 'play') return; G.paused = true; AIM.down = false; $('pause').classList.add('on'); document.body.classList.remove('play'); pauseAudio(true); document.documentElement.classList.add('paused') }
 export function resume() { G.paused = false; $('pause').classList.remove('on'); document.body.classList.add('play'); pauseAudio(false); document.documentElement.classList.remove('paused'); last = performance.now() }
-function toTitle() { resetReflex(); G.state = 'title'; G.paused = false; clearCrooks(); clearFX(); clearLater(); resetStage(); resetHeli(); resetTower(); useLevel(LEVELS[0].id); ST.lv = LEVELS[0].id; dayLook(); setRoute(LEVELS[0]); fadeTo(0); ['pause', 'end', 'cont', 'tally'].forEach(i => $(i).classList.remove('on')); $('hud').classList.remove('on'); $('boss').classList.remove('on'); document.body.classList.remove('play'); ambience(false); music(null); pauseAudio(false); $('title').classList.add('on') }
+function toTitle() { resetReflex(); resetRounds(true); tintGun(null); G.state = 'title'; G.paused = false; clearCrooks(); clearFX(); clearLater(); resetStage(); resetHeli(); resetTower(); useLevel(LEVELS[0].id); ST.lv = LEVELS[0].id; dayLook(); setRoute(LEVELS[0]); fadeTo(0); ['pause', 'end', 'cont', 'tally'].forEach(i => $(i).classList.remove('on')); $('hud').classList.remove('on'); $('boss').classList.remove('on'); document.body.classList.remove('play'); ambience(false); music(null); pauseAudio(false); $('title').classList.add('on') }
 
 // ---------- daylight: warm-white sun, sky-blue fill, a hazy sky the colour of the fog; the engine's night torch stays off ----------
 function dayLook() {
@@ -618,7 +642,9 @@ function dayLook() {
 
 // ---------- HUD ----------
 let hudN = 0, shT = 1;
-function hudAmmo() { const g = GUN[GS.w], el = $('amb'); if (el.children.length !== g.mag) el.innerHTML = '<i></i>'.repeat(g.mag);
+function hudAmmo() { const g = GUN[GS.w], el = $('amb'), sp = SP.k; $('amw').classList.toggle('sp', !!sp);
+  if (sp) { const n = KINDS[sp].n; if (el.children.length !== n) el.innerHTML = '<i></i>'.repeat(n); for (let i = 0; i < n; i++) el.children[i].classList.toggle('x', i >= SP.n); $('amw').style.setProperty('--rc', roundCss(sp)); $('amw').classList.remove('empty'); $('wn').textContent = KINDS[sp].name; $('rl').classList.remove('on'); return }
+  if (el.children.length !== g.mag) el.innerHTML = '<i></i>'.repeat(g.mag);
   for (let i = 0; i < g.mag; i++) el.children[i].classList.toggle('x', GS.rel > 0 || i >= GS.mag);
   $('amw').classList.toggle('empty', GS.mag === 0); $('wn').textContent = g.name; $('rl').classList.toggle('on', GS.mag === 0 && GS.rel <= 0) }
 function hud(force) {
@@ -667,6 +693,7 @@ function stepBot(dt) {
   if (HELI.on && HELI.st !== 'down' && HELI.st !== 'enter') { heliPart(HELI.st === 'gun' ? 'gun' : CLOCK.t % 2 < 1 ? 'engL' : 'engR', _sp).project(cam); if (_sp.z < 1 && Math.abs(_sp.x) < 0.95 && Math.abs(_sp.y) < 0.95) best = _sp.clone() }
   for (const o of ST.bottles.concat(HELI.rk)) if (!o.dead && o.t > 0.45) { _sp.copy(o.p).project(cam); if (_sp.z < 1) best = _sp.clone() }   /* a firebomb in the air comes first */
   if (ST.kit && ST.kit.t > 0.7) { _sp.copy(ST.kit.p).project(cam); if (_sp.z < 1) best = _sp.clone() }
+  if (SP.cap && SP.cap.t > 0.7) { _sp.copy(SP.cap.p).project(cam); if (_sp.z < 1 && Math.abs(_sp.x) < 0.95) best = _sp.clone() }
   if (!best) { AIM.x += (innerWidth / 2 - AIM.x) * dt * 2; AIM.y += (innerHeight * 0.55 - AIM.y) * dt * 2; return }
   const tx = (best.x + 1) / 2 * innerWidth, ty = (1 - best.y) / 2 * innerHeight, k = 1 - Math.exp(-dt * 10 / (G.botK || 1)); AIM.x += (tx - AIM.x) * k; AIM.y += (ty - AIM.y) * k;
   if (Math.hypot(tx - AIM.x, ty - AIM.y) < 18 && G.botCd <= 0 && GS.mag > 0) {
@@ -708,7 +735,7 @@ function tick(rdt, doDraw = true) {
   stepWorld(sdt, VIEW.x + VIEW.tx * 10, VIEW.z + VIEW.tz * 10); stepFX(sdt);
   if (G.state === 'play') stepAmbience(sdt, W.fires, [-999, -999]);
   stepXH(rdt); stepLocks();
-  stepDoors(sdt); if (G.state === 'play') stepStage(sdt); stepRoom(rdt);
+  stepDoors(sdt); if (G.state === 'play') { stepStage(sdt); stepRounds(sdt) } stepRoom(rdt);
   if (G.state === 'play') stepCine(rdt, sdt, VIEW.fov);
   if (doDraw) { shT += rdt; if (shT > 0.021 || !R.shadowMap.enabled) { shT = 0; R.shadowMap.needsUpdate = true } draw() }
 }
@@ -752,6 +779,7 @@ $('bEZ').onclick = e => { const b = e.target.closest('[data-ez]'); if (b) { SET.
 $('bPlay').onclick = () => { unlock(); start(0) };
 $('bAgain').onclick = () => start(G.runFrom || 0);
 $('lvRow').innerHTML = LEVELS.slice(1).map((L, i) => `<button class="btn r" data-lv="${i + 1}"><small>Episode ${i + 2}</small>${L.name}</button>`).join('');
+showBest();
 $('lvRow').addEventListener('click', e => { const b = e.target.closest('[data-lv]'); if (b) { unlock(); start(+b.dataset.lv) } });
 $('bNext').onclick = nextLevel; $('bMenu').onclick = toTitle; $('bCont').onclick = doContinue;
 $('pResume').onclick = resume; $('pRestart').onclick = () => { resume(); start(G.lv || 0) }; $('pQuit').onclick = toTitle;
@@ -797,11 +825,11 @@ function steadyMats(root) { const kinds = new Map();
   /* 0.8.0: the van, a firebomber and the burnt-out paint are drawn once too */
   { const e = spawnCrook({ k: 'thug', bomb: true, to: [7.5, 30] }); warm.push(e) } for (const m of Object.values(ST.movers)) m.o.visible = true; const soot = ST.soot.map(m => { const o = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), m); o.castShadow = o.receiveShadow = true; o.position.set(0, 1, 30); S.add(o); return o });
   if (VMG.pistol) VMG.pistol.g.visible = true; vmFlash.visible = true; const vmOn = VM.visible; if (VM2.on) { VM.visible = true; VM2.flash.visible = true }   /* 0.8.0: the muzzle flash is drawn once here, so the first shot no longer stalls */
-  sparks(0, 1, 30, 4); burst(0, 1.4, 30, 0.5); armourHit(null, 0, 1.4, 30, 8); for (const id in DOORS) openDoor(id); stepDoors(0.5); warmCop(true); CAM.rx = 0; { const k = medKit(); if (k) dropKit(k, 1, 1.4, 30) }
+  sparks(0, 1, 30, 4); burst(0, 1.4, 30, 0.5); armourHit(null, 0, 1.4, 30, 8); for (const id in DOORS) openDoor(id); stepDoors(0.5); warmCop(true); CAM.rx = 0; { const k = medKit(); if (k) dropKit(k, 1, 1.4, 30) } SP.src = ammoBox(); dropCap(-1, 1.4, 30, 'hex');
   cam.position.set(3, EYE, 44); cam.lookAt(0, 1.4, 18); cam.updateMatrixWorld();
   { const culled = []; S.traverse(o => { if ((o.isMesh || o.isSprite || o.isLine || o.isPoints) && o.frustumCulled) { o.frustumCulled = false; culled.push(o) } });
     readyShaders(); R.shadowMap.needsUpdate = true; draw(); for (const o of culled) o.frustumCulled = true }
-  clearCrooks(); clearFX(); resetDoors(); resetStage(); warmCop(false); soot.forEach(o => S.remove(o)); vmFlash.visible = false; if (VM2.on) { VM.visible = vmOn; VM2.flash.visible = false }
+  clearCrooks(); clearFX(); resetDoors(); resetStage(); resetRounds(true); warmCop(false); soot.forEach(o => S.remove(o)); vmFlash.visible = false; if (VM2.on) { VM.visible = vmOn; VM2.flash.visible = false }
   R.shadowMap.needsUpdate = true; draw();   /* the first real shadow pass, now that everything is placed */
   $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; $('lvRow').style.display = 'flex'; $('title').classList.add('in');
   G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
@@ -809,7 +837,7 @@ function steadyMats(root) { const kinds = new Map();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup \u00b7 Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 
 // ---------- test hook ----------
-window.__da = { RX, COP, startReflex, resetReflex, dive, earn, heal, loseLife, startBeat, HELI, LIFTS, stepTower, stepHeli, ST, pickStage, hitStage, sendMover, throwBottle, resetStage, G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, VMR, get ROUTE() { return ROUTE }, get STOPS() { return STOPS }, LEVELS, LV, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, startReload, spawnCrook, crookRay, hitCrook, startStop, seen, THREE, rayCover3, routeAt, stepCrooks, clearCrooks, stepStage,
+window.__da = { SP, KINDS, resetRounds, loadRound, dropCap, takeCap, fireRound, RX, COP, startReflex, resetReflex, dive, earn, heal, loseLife, startBeat, HELI, LIFTS, stepTower, stepHeli, ST, pickStage, hitStage, sendMover, throwBottle, resetStage, G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, VMR, get ROUTE() { return ROUTE }, get STOPS() { return STOPS }, LEVELS, LV, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, startReload, spawnCrook, crookRay, hitCrook, startStop, seen, THREE, rayCover3, routeAt, stepCrooks, clearCrooks, stepStage,
   manual(on) { G.manual = on },
   /* QA: one 1/60 s step and draw, timed through a 1-pixel read so the GPU's share counts too (ms) */
   timedTick(dt = 1 / 60) { const g = R.getContext(), px = new Uint8Array(4), t0 = performance.now(); tick(dt, true); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t0 }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight },
