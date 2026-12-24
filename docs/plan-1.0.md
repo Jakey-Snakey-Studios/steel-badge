@@ -20,13 +20,12 @@ A first run of 35 to 45 minutes, start to credits, with reasons to go again. Bot
 Each goes to the test page when it passes its checks.
 
 1. **0.12 Powered rounds.** Six shot types that drop at random, used by every later episode. No extra buttons: shoot the box, and the gun loads it.
-2. **0.13 Episode 3, Midnight Line.** Elevated station, on and through a moving train, tunnel, rail yard. Boss: an armoured truck. Men on the roofs and on a second train alongside.
-3. **0.14 Episode 4, Meridian Point.** Island refinery: jetty, pipe yard, control room, flare deck, the leader's office. Boss: the syndicate leader, three stages.
-4. **0.15 Longer Episodes 1 and 2.** One new stop and a mid-boss each. Episode 1: the ship's deck. Episode 2: the server floor. One fork per episode, chosen by shooting a sign, so a second run differs.
+2. **0.13 Longer Episodes 1 and 2** (moved ahead of Episode 3, which waits for its models). Two new stops and a mid-boss in each, one fork per episode chosen by a shot, Hard mode, top 10 with initials.
+3. **0.14 Episode 3, Midnight Line.** Elevated station, on and through a moving train, tunnel, rail yard. Boss: an armoured truck. Men on the roofs and on a second train alongside.
+4. **0.15 Episode 4, Meridian Point.** Island refinery: jetty, pipe yard, control room, flare deck, the leader's office. Boss: the syndicate leader, three stages.
 5. **0.16 Bonus cases.** Two short unlockable stages from Jacob's ideas: a monster night and neon-beam visitors with saucers.
-6. **0.17 Reasons to replay.** Ranks and best scores saved per episode, episode select, Hard mode, top 10 with initials.
-7. **0.18 Cabinet layer.** Attract mode, coin and start keys, two players, calibration (docs/cabinet-layer.md).
-8. **1.0.** Full review pass, frame rate check on the RTX and the cabinet, music chosen, Jacob's sign-off.
+6. **0.17 Cabinet layer.** Attract mode, coin and start keys, two players, calibration (docs/cabinet-layer.md).
+7. **1.0.** Full review pass, frame rate check on the RTX and the cabinet, music chosen, Jacob's sign-off.
 
 ## Powered Rounds (0.12)
 Working names; names are Jacob's call.

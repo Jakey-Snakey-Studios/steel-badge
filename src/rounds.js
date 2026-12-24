@@ -30,7 +30,7 @@ let lab = null;
 function label() { if (!lab) { lab = document.createElement('div'); lab.id = 'capl'; document.body.appendChild(lab) } return lab }
 /* thrown from x, y, z (a man going down) to a spot part of the way to the cop, inside the picture */
 export function dropCap(x, y, z, k = nextKind()) { if (SP.cap || !SP.src) return false; const o = SP.src.clone(true); S.add(o);
-  const b = new V3(x + (cam.position.x - x) * 0.35, 1.85, z + (cam.position.z - z) * 0.35); SP.cap = { o, k, p: new V3(x, y, z), a: new V3(x, y, z), b, t: 0, T: 6 }; o.position.copy(SP.cap.p);
+  const b = new V3(x + (cam.position.x - x) * 0.35, Math.max(1.85, cam.position.y + 0.23), z + (cam.position.z - z) * 0.35); SP.cap = { o, k, p: new V3(x, y, z), a: new V3(x, y, z), b, t: 0, T: 6 }; o.position.copy(SP.cap.p);
   const l = label(); l.textContent = KINDS[k].name; l.style.color = css(k); SP.stats.boxes++; snd('rack', { vol: 0.5, x, z }); return true }
 function endCap() { if (!SP.cap) return; S.remove(SP.cap.o); SP.cap = null; label().style.display = 'none' }
 /* open: there is still something to shoot at this stop */

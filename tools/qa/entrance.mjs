@@ -1,5 +1,6 @@
 // Every entrance in an episode, checked: is the man out of sight when he arrives (behind something solid, off screen, down behind an edge, on a rope, inside a door)?
 // Does his way to the mark keep clear of cover and open doors? Can the cop see him at the mark? And does the van's hit shape match the van?
+// EP=2 for Episode 2, WAY=1 for the second way at a fork
 // node tools/qa/entrance.mjs [shots dir]   headless Edge on the RTX, no real-time run
 import { chromium } from 'playwright-core'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const ROOT = path.resolve(import.meta.dirname, '../..'), OUT = process.argv[2]; if (OUT) fs.mkdirSync(OUT, { recursive: true });
@@ -8,7 +9,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
 const br = await chromium.launch({ channel: 'msedge', headless: true, args: process.env.SW ? ['--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--mute-audio', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }), errs = [];
 try { const pg = await br.newPage({ viewport: { width: 1280, height: 720 } }); pg.on('pageerror', e => errs.push(e.message));
   await pg.goto(`http://localhost:${srv.address().port}/index.html#showcase`); await pg.waitForFunction(() => window.__ready && __da.G.state === 'play', null, { timeout: 60000 });
-  const res = await pg.evaluate(async EP => { const D = __da; D.manual(true); if (EP > 1) await D.start(EP - 1); const { rayCover3, W, THREE: T } = D, out = [];
+  const res = await pg.evaluate(async ([EP, WAY]) => { const D = __da; D.manual(true); if (EP > 1) await D.start(EP - 1); D.way(WAY); const { rayCover3, W, THREE: T } = D, out = [];
     D.G.bot = false; const V = (x, y, z) => new T.Vector3(x, y, z);
     const vis = (x, y, z) => { const o = D.cam.position, p = V(x, y, z), n = p.clone().project(D.cam); if (n.z > 1 || Math.abs(n.x) > 1 || Math.abs(n.y) > 1) return false; const d = p.sub(o), L = d.length(); d.divideScalar(L); return !rayCover3(o, d, L - 0.02) };
     const inBox = (x, z, r, y) => W.boxes.find(b => { if (!b.on || b.h < y + 0.4 || b.h === 0.6) return false; const dx = x - b.cx, dz = z - b.cz, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; return Math.abs(lx) < b.hx + r && Math.abs(lz) < b.hz + r });
@@ -19,7 +20,7 @@ try { const pg = await br.newPage({ viewport: { width: 1280, height: 720 } }); p
         let t = 0, clip = new Set(), last = null; while (e.state !== 'ready' && t < 9) { D.stepCrooks(1 / 30, { maxAim: 0, seen: () => true }); t += 1 / 30; last = e.state; if (e.state === 'enter' && !(a.door && e.pi === 0)) { const b = inBox(e.x, e.z, 0.22, y); if (b) clip.add([b.cx.toFixed(1), b.cz.toFixed(1)].join()) } }
         const seen = D.seen(e), dist = Math.hypot(e.x - D.cam.position.x, e.z - D.cam.position.z), tall = (e.D.h || 1.8) / (2 * dist * Math.tan(D.cam.fov * Math.PI / 360));
         out.push([name, a.k, start, a.to.join(), 'in ' + t.toFixed(1) + 's', dist.toFixed(1) + ' m', (tall * 100).toFixed(0) + '% tall', seen ? '' : 'NOT SEEN AT MARK', [...new Set(bad)].length ? 'VISIBLE START ' + bad.length + '/6' : '', clip.size ? 'WALKS THROUGH ' + [...clip].join(' ') : ''].join(' | ')); D.clearCrooks() } };
-    const pose = (s, look) => { D.G.s = s; D.routeAt(s, D.VIEW); const r = {}; D.routeAt(s, r); D.VIEW.x = r.x; D.VIEW.z = r.z; D.cam.position.set(r.x, 1.62, r.z); D.cam.lookAt(look[0], look[2] || 1.5, look[1]); D.cam.updateMatrixWorld(true) };
+    const pose = (s, look) => { D.G.s = s; D.routeAt(s, D.VIEW); const r = {}; D.routeAt(s, r); D.VIEW.x = r.x; D.VIEW.z = r.z; D.cam.position.set(r.x, 1.62 + r.y, r.z); D.cam.lookAt(look[0], look[2] || 1.5 + r.y, look[1]); D.cam.updateMatrixWorld(true) };
     if (EP === 1) {   /* staged in Harbor Run's own places */
     /* shot on the way in: off the rope, off the edge, in the doorway. Dead or only hit, he must end on the ground and never hang in the air */
     { const at = s => D.ROUTE.filter(n => n.stop)[s], st = at(2); pose(st.s, st.stop.beats[1].look); const V0 = new T.Vector3(0, 0, -1);
@@ -27,7 +28,7 @@ try { const pg = await br.newPage({ viewport: { width: 1280, height: 720 } }); p
         const l0 = e.lift, p = e.c.spine.getWorldPosition(new T.Vector3()); if (kill) e.hp = 1; D.hitCrook({ e, zone: 'chest', p, t: 5 }, V0, 1); let low = 9; for (let t = 0; t < 4; t += 1 / 60) { D.stepCrooks(1 / 60, { maxAim: 0 }); low = Math.min(low, e.lift) }
         out.push(`shot on the ${nm} at ${l0.toFixed(1)} m, ${kill ? 'killed' : 'wounded'}: ends ${e.state}, height ${e.lift.toFixed(2)} ${Math.abs(e.lift) > 0.01 && nm !== 'climb' ? 'HANGS' : ''}`); D.clearCrooks() } }
     /* the boss under fire on his way out: he must only ever come forward, never jerk back or stop */
-    { const st = D.ROUTE.filter(n => n.stop)[5]; pose(st.s, st.stop.beats[0].look); const d = new T.Vector3(0, 0, -1), e = D.spawnCrook(Object.assign({}, st.stop.beats[0].acts[0])); let back = 0, stall = 0, z0 = e.z; for (let i = 0; i < 180 && !e.arrived; i++) { if (i > 30 && i % 9 === 0) D.hitCrook({ e, zone: 'chest', p: e.c.spine.getWorldPosition(new T.Vector3()), t: 5 }, d, 0.1); D.stepCrooks(1 / 60, { maxAim: 0 }); if (i > 25) { if (e.z < z0 - 1e-4) back++; else if (e.z - z0 < 0.005) stall++ } z0 = e.z } out.push(`boss under fire: ${back} steps back, ${stall} stalled, arrived ${!!e.arrived} ${back + stall > 3 ? 'STUTTERS' : ''}`); D.clearCrooks();
+    { const st = D.ROUTE.find(n => n.stop && n.stop.beats[0].boss); pose(st.s, st.stop.beats[0].look); const d = new T.Vector3(0, 0, -1), e = D.spawnCrook(Object.assign({}, st.stop.beats[0].acts[0])); let back = 0, stall = 0, z0 = e.z; for (let i = 0; i < 180 && !e.arrived; i++) { if (i > 30 && i % 9 === 0) D.hitCrook({ e, zone: 'chest', p: e.c.spine.getWorldPosition(new T.Vector3()), t: 5 }, d, 0.1); D.stepCrooks(1 / 60, { maxAim: 0 }); if (i > 25) { if (e.z < z0 - 1e-4) back++; else if (e.z - z0 < 0.005) stall++ } z0 = e.z } out.push(`boss under fire: ${back} steps back, ${stall} stalled, arrived ${!!e.arrived} ${back + stall > 3 ? 'STUTTERS' : ''}`); D.clearCrooks();
       /* a hundred rounds into the boss at his mark: he must hold his ground (0.8.3: he was shot back into the container, out of reach) */
       { const q = D.spawnCrook({ k: 'boss', to: [-2, -66.6], pop: true }); q.arrived = true; for (let i = 0; i < 900; i++) { if (i % 9 === 0) { q.hp = 40; D.hitCrook({ e: q, zone: 'chest', p: q.c.spine.getWorldPosition(new T.Vector3()), t: 5 }, d, 1) } D.stepCrooks(1 / 60, { maxAim: 0 }) } const off = Math.hypot(q.x + 2, q.z + 66.6); out.push(`boss after 100 hits: ${off.toFixed(2)} m off his mark ${off > 0.8 ? 'SHOVED' : ''}`); D.clearCrooks() }
       /* two men out of one doorway: how close do they ever get? */
@@ -40,6 +41,6 @@ try { const pg = await br.newPage({ viewport: { width: 1280, height: 720 } }); p
           if (b.ev) { /* the van: rays over the screen, its real triangles against its boxes */
             const it = D.ST.items.find(q => q.kind === 'car' && q.boxes === D.ST.movers.van.boxes), rc = new T.Raycaster(); it.o.updateMatrixWorld(true); let both = 0, air = 0, low = 0, thru = 0; const ex = [];
             for (let u = -0.6; u <= 0.4; u += 0.02) for (let v = -0.7; v <= 0.5; v += 0.025) { rc.setFromCamera(new T.Vector2(u, v), D.cam); const m = rc.intersectObject(it.o, true).length > 0, c = !!rayCover3(rc.ray.origin, rc.ray.direction, 60, it.boxes); if (m && c) both++; else if (c) { if (rc.ray.origin.y + rc.ray.direction.y * rayCover3(rc.ray.origin, rc.ray.direction, 60, it.boxes).t < 0.6) low++; else air++ } else if (m) thru++ } out.push(`van: ${both} rays on it, ${air} blocked by empty air, ${low} under its sills, ${thru} pass through its edge`) } } } }
-    return out }, +(process.env.EP || 1));
+    return out }, [+(process.env.EP || 1), +(process.env.WAY || 0)]);
   console.log(res.join('\n')); console.log('errors', errs);
 } finally { await br.close(); srv.close() }

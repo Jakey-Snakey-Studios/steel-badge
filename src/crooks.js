@@ -16,6 +16,8 @@ export const DEF = {
   suit:  { tpl: ['suit_joe', 'suit_josh'], hp: 3, tell: 1.4, score: 500, gun: 'revolver' },
   guard: { tpl: ['guard_swat', 'guard_mask'], ownArmour: true, hp: 5, tell: 1.25, score: 800, gun: 'pistol', armour: true },
   civ:   { tpl: ['civ_brian', 'civ_lewis', 'civ_roth', 'civ_kate', 'civ_megan'], hp: 1, tell: 0, score: 0, civ: true },
+  /* 0.13.0: a mid-boss: a big armoured man with his own health bar; the fight goes on when he falls */
+  heavy: { tpl: ['guard_swat'], ownArmour: true, hp: 20, tell: 1.2, score: 5000, gun: 'pistol', armour: true, boss: true, mid: true, h: 2.15 },
   boss:  { tpl: ['boss_pete'], ownArmour: true, hp: 40, tell: 1.2, score: 20000, gun: 'revolver', armour: true, boss: true, h: 2.25 }
 };
 /* 0.4.0: the arcade cast: Adobe Mixamo characters cut to ~2,600 tris and 256 px textures by tools/cast/build.py --arcade */

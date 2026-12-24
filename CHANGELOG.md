@@ -1,5 +1,14 @@
 # Steel Badge Changelog
 
+## 0.13.0 (Dec 24, 2026), test page
+Longer Episodes 1 and 2, and reasons to play them again (docs/plan-1.0.md).
+- **Pick a route.** Each episode forks once: two boards light up and a shot at either half of the screen chooses. Seven seconds, then it takes the way not played last time. Episode 1: Board The Ship or Stay On The Pier. Episode 2: Stair Head or Water Tank.
+- **New stops.** The Deck, The Far Pier, Stair Head and Pump House, three waves each. The rail can climb now (route points carry a height).
+- **Mid-bosses.** The Foreman and The Captain: a big armoured man with his own health bar at the end of each new stop. Beating one gives a badge back.
+- **Hard.** Rings close a third quicker, three men may aim at once, bottles come sooner, badges take longer to earn back.
+- **Top 10** with three initials, by shot, click, controller or keyboard (src/board.js). Bot runs never count.
+- Episode 3's waves, doors, cover and truck boss are written as data and rules (src/ep3.js, src/truck.js, tools/qa/ep3check.mjs) but not in the game: they wait for the train and truck models.
+
 ## 0.12.0 (Dec 23, 2026), test page
 Jacob: "create powerups for random enhanced bullets ... several powered up shot types to help move the gameplay", and more play time. The whole road to 1.0 is in docs/plan-1.0.md.
 - **Powered rounds** (src/rounds.js). A takedown now and then throws an ammunition box in the air; shoot it and the gun loads it. High-Ex, Incendiary, Armour Piercing, Ricochet, Stun Arc, Triple Shot. All six come up before any repeats. No extra buttons, no reload while loaded, never more than a plain round for a civilian. The gun's lights, flash and ammo row take the round's colour.
