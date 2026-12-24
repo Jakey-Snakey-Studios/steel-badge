@@ -61,8 +61,16 @@ export const clearLater = () => LATER.length = 0;
 // 0.25.1: the street, city and kit models ship Draco-compressed (decoder bundled in lib/draco, no CDN)
 const GL = fitModels(new GLTFLoader()); GL.setMeshoptDecoder(MeshoptDecoder); GL.setDRACOLoader(new DRACOLoader().setDecoderPath('lib/draco/').setDecoderConfig({ type: 'wasm' }));
 const TL = new THREE.TextureLoader();
-export const LOAD = { req: 0, done: 0, onProg: null };
-const prog = () => LOAD.onProg && LOAD.onProg(LOAD.done / Math.max(1, LOAD.req));
+/* The loading bar counts everything that really loads (models, pictures, sounds), through three.js's own loading manager. A model counts for more
+   than a sound. How much an episode needs is remembered from the last time (want), so the bar never runs backwards as models ask for more files */
+export const LOAD = { req: 0, done: 0, k: 1, want: 0, r0: 0, d0: 0, id: '', onProg: null };
+const WANT = { harbor: 579, tower: 285 }, lkey = () => 'sb_load_' + (TOUCH ? 't' : 'd') + '_' + LOAD.id;
+const weigh = u => /\.glb/.test(u) ? 4 : /\.mp3/.test(u) ? 0.3 : 1;
+const prog = () => { LOAD.k = Math.max(LOAD.k, Math.min(1, (LOAD.done - LOAD.d0) / Math.max(1, LOAD.want, LOAD.req - LOAD.r0))); LOAD.onProg && LOAD.onProg(LOAD.k) };
+export const count = { on(u) { LOAD.req += weigh(u) }, off(u) { LOAD.done += weigh(u); prog() } };
+{ const M = THREE.DefaultLoadingManager, a = M.itemStart, b = M.itemEnd; M.itemStart = u => { count.on(u); a.call(M, u) }; M.itemEnd = u => { count.off(u); b.call(M, u) } }
+export function loadBegin(id) { let w = 0; LOAD.id = id; try { w = +localStorage.getItem(lkey()) || 0 } catch (e) {} Object.assign(LOAD, { k: 0, want: w || WANT[id] || 0, r0: LOAD.done, d0: LOAD.done }); prog() }
+export function loadEnd() { try { localStorage.setItem(lkey(), Math.round(LOAD.req - LOAD.r0)) } catch (e) {} LOAD.k = 1; LOAD.onProg && LOAD.onProg(1) }
 const retry = (f, p) => f(p).catch(() => new Promise(r => setTimeout(r, 900)).then(() => f(p))).catch(() => new Promise(r => setTimeout(r, 2500)).then(() => f(p + '?r=' + Date.now())));
 const FLOATIFY = ['position', 'normal', 'uv', 'tangent'];
 // 0.27.1: no transmission anywhere. A transmissive material (zombie hair, vehicle glass) makes three.js draw the whole scene a second
@@ -73,11 +81,10 @@ function dequant(g, keepN) { g.scene.traverse(o => { if (o.material) for (const 
   if (!o.geometry) return; for (const n of FLOATIFY) { const a = o.geometry.attributes[n]; if (!a || a.array instanceof Float32Array) continue;
   const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a.getComponent(i, k);
   o.geometry.setAttribute(n, new THREE.BufferAttribute(f, a.itemSize)) } }); return g }
-export function load(p, keepN = false) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return dequant(g, keepN) }, e => { LOAD.done++; prog(); throw e }) }
+export function load(p, keepN = false) { return retry(q => GL.loadAsync(q), p).then(g => dequant(g, keepN)) }
 export const opt = (p, keepN) => load(p, keepN).catch(e => { console.warn('optional asset skipped', p, e); return null });
 export function tex(n, rep = [1, 1], srgb = false) {
-  LOAD.req++;
-  const t = TL.load('assets/tex/' + (TOUCH ? 's/' : '') + n + '.webp', () => { LOAD.done++; prog() }, undefined, () => { LOAD.done++; prog() });
+  const t = TL.load('assets/tex/' + (TOUCH ? 's/' : '') + n + '.webp');
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = TOUCH ? 2 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 export function fxTex(p) { const t = TL.load(p); t.colorSpace = THREE.SRGBColorSpace; return t }

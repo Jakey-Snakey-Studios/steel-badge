@@ -46,7 +46,7 @@
 <title>Steel Badge (Test Page)</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Steel Badge"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./next/src/audio.js":"./next/src/audio.js?v=0.13.0-my1bwtwy","./next/src/board.js":"./next/src/board.js?v=0.13.0-my1bwtwy","./next/src/cast.js":"./next/src/cast.js?v=0.13.0-my1bwtwy","./next/src/core.js":"./next/src/core.js?v=0.13.0-my1bwtwy","./next/src/crooks.js":"./next/src/crooks.js?v=0.13.0-my1bwtwy","./next/src/ep3.js":"./next/src/ep3.js?v=0.13.0-my1bwtwy","./next/src/flight.js":"./next/src/flight.js?v=0.13.0-my1bwtwy","./next/src/fx.js":"./next/src/fx.js?v=0.13.0-my1bwtwy","./next/src/game.js":"./next/src/game.js?v=0.13.0-my1bwtwy","./next/src/harbor.js":"./next/src/harbor.js?v=0.13.0-my1bwtwy","./next/src/heli.js":"./next/src/heli.js?v=0.13.0-my1bwtwy","./next/src/levels.js":"./next/src/levels.js?v=0.13.0-my1bwtwy","./next/src/lowmem.js":"./next/src/lowmem.js?v=0.13.0-my1bwtwy","./next/src/post.js":"./next/src/post.js?v=0.13.0-my1bwtwy","./next/src/reflex.js":"./next/src/reflex.js?v=0.13.0-my1bwtwy","./next/src/rounds.js":"./next/src/rounds.js?v=0.13.0-my1bwtwy","./next/src/stage.js":"./next/src/stage.js?v=0.13.0-my1bwtwy","./next/src/tower.js":"./next/src/tower.js?v=0.13.0-my1bwtwy","./next/src/truck.js":"./next/src/truck.js?v=0.13.0-my1bwtwy","./next/src/world.js":"./next/src/world.js?v=0.13.0-my1bwtwy"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","jss-look":"./lib/jss-look.js?v=0.14.0-my1zpxmp","./next/src/audio.js":"./next/src/audio.js?v=0.14.0-my1zpxmp","./next/src/board.js":"./next/src/board.js?v=0.14.0-my1zpxmp","./next/src/cast.js":"./next/src/cast.js?v=0.14.0-my1zpxmp","./next/src/core.js":"./next/src/core.js?v=0.14.0-my1zpxmp","./next/src/crooks.js":"./next/src/crooks.js?v=0.14.0-my1zpxmp","./next/src/ep3.js":"./next/src/ep3.js?v=0.14.0-my1zpxmp","./next/src/flight.js":"./next/src/flight.js?v=0.14.0-my1zpxmp","./next/src/fx.js":"./next/src/fx.js?v=0.14.0-my1zpxmp","./next/src/game.js":"./next/src/game.js?v=0.14.0-my1zpxmp","./next/src/harbor.js":"./next/src/harbor.js?v=0.14.0-my1zpxmp","./next/src/heli.js":"./next/src/heli.js?v=0.14.0-my1zpxmp","./next/src/levels.js":"./next/src/levels.js?v=0.14.0-my1zpxmp","./next/src/lowmem.js":"./next/src/lowmem.js?v=0.14.0-my1zpxmp","./next/src/post.js":"./next/src/post.js?v=0.14.0-my1zpxmp","./next/src/reflex.js":"./next/src/reflex.js?v=0.14.0-my1zpxmp","./next/src/rounds.js":"./next/src/rounds.js?v=0.14.0-my1zpxmp","./next/src/stage.js":"./next/src/stage.js?v=0.14.0-my1zpxmp","./next/src/tower.js":"./next/src/tower.js?v=0.14.0-my1zpxmp","./next/src/truck.js":"./next/src/truck.js?v=0.14.0-my1zpxmp","./next/src/world.js":"./next/src/world.js?v=0.14.0-my1zpxmp"}}</script>
 <style>
 /* Steel Badge: a mid-90s arcade cop shooter in daylight. Navy slab, police blue, badge gold, signal red, white figures.
    Type (0.9.0): Sofia Sans Extra Condensed, bundled, OFL: Black Italic for names and numbers, Bold for reading. Impact was never on phones, iPads or Linux. Title Case. */
@@ -105,6 +105,11 @@ body.cine .lock,body.cine #xh,body.cine #hud{visibility:hidden}
 #msg.on{animation:msg 2.4s ease-out forwards}@keyframes msg{0%{opacity:0;transform:translate(calc(-50% - 40px),0)}10%{opacity:1;transform:translate(-50%,0)}75%{opacity:1}100%{opacity:0}}
 #msgT{display:block;font:italic 900 clamp(38px,min(8vw,7.4*var(--u)),230px)/1 var(--fh);color:var(--white);paint-order:stroke fill;-webkit-text-stroke:calc(.6*var(--u)) var(--navy);padding:0 .12em}
 #msgS{display:inline-block;margin-top:calc(.6*var(--u));font:700 calc(1.7*var(--u))/1 var(--fb);color:var(--navy);background:var(--gold);padding:calc(.4*var(--u)) calc(1.2*var(--u)) calc(.5*var(--u))}#msgS:empty{display:none}
+/* the warning plate: hazard stripes above and below, a flashing red tag */
+.warnTag,#msgW{font:italic 900 calc(2.3*var(--u))/1 var(--fh);color:var(--white);background:var(--red);padding:calc(.35*var(--u)) calc(1.4*var(--u)) calc(.45*var(--u));clip-path:polygon(6% 0,100% 0,94% 100%,0 100%)}#msgW{display:none}.warnTag{align-self:flex-start}
+#msg.warn{background:rgba(13,27,46,.93);padding:calc(2.2*var(--u)) calc(6*var(--u)) calc(2.4*var(--u))}#msg.warn::before,#msg.warn::after{content:'';position:absolute;left:0;right:0;height:calc(1*var(--u));background:repeating-linear-gradient(-55deg,var(--gold) 0 calc(1.3*var(--u)),var(--navy) calc(1.3*var(--u)) calc(2.6*var(--u)))}#msg.warn::before{top:0}#msg.warn::after{bottom:0}
+#msg.warn #msgW{display:inline-block;margin-bottom:calc(.5*var(--u));animation:blink .5s ease-in-out infinite}#msg.warn #msgT{font-size:clamp(34px,min(6.4vw,5.8*var(--u)),190px)}
+#lbw{display:none;margin-top:calc(.6*var(--u));width:max-content;font:italic 900 calc(1.9*var(--u))/1 var(--fh);color:var(--white);background:var(--red);padding:calc(.3*var(--u)) calc(1.1*var(--u)) calc(.4*var(--u));clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);animation:blink .8s ease-in-out infinite}#hpw.lowhp #lbw{display:block}
 #boss{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(1*var(--u),env(safe-area-inset-top)) + 7.6*var(--u));width:min(calc(38*var(--u)),50vw);display:none;text-align:center}
 #boss.on{display:block}#boss div{height:calc(1*var(--u));background:var(--navy);padding:calc(.18*var(--u))}#boss i{display:block;height:100%;width:100%;background:linear-gradient(180deg,#ff5a5f,var(--red))}#boss .lb{background:var(--red)}
 #hud:has(#boss.on) #pops{padding-top:calc(4.4*var(--u))}
@@ -113,7 +118,7 @@ body.cine .lock,body.cine #xh,body.cine #hud{visibility:hidden}
 .pop.hs{color:#ffd9a0}.pop.big{color:var(--gold);font-size:calc(2*var(--u))}.pop.jg{color:#9fdcff}.pop.rx{color:#7fe6ff}.pop.hl{color:#8dffa8}
 @keyframes pop{0%{opacity:0;transform:scale(1.3)}10%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-4px)}}
 #xh{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none;z-index:4;display:none}
-body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh body.play #xh{display:block!important}
+body.play #xh{display:block}html.noxh #xh{display:none!important}html.padxh body.play #xh{display:block!important}
 #xh i{position:absolute;background:var(--white);box-shadow:0 0 0 1px var(--navy)}
 #xh i:nth-child(1){left:21px;top:0;width:2px;height:13px}#xh i:nth-child(2){left:21px;bottom:0;width:2px;height:13px}
 #xh i:nth-child(3){top:21px;left:0;height:2px;width:13px}#xh i:nth-child(4){top:21px;right:0;height:2px;width:13px}
@@ -144,7 +149,12 @@ body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh b
 .row{display:flex;flex-wrap:wrap;gap:calc(.8*var(--u)) calc(1.1*var(--u));align-items:center}
 /* one big button an episode; the levels list fills in the rest */
 .eps,#lvRow{display:flex;flex-direction:column;align-items:flex-start;gap:calc(.9*var(--u))}#lvRow:empty{display:none!important}.eps .btn.r{text-align:left;line-height:1;padding-top:calc(.7*var(--u));padding-bottom:calc(.7*var(--u));min-width:calc(30*var(--u))}.eps small{display:block;font:700 calc(1.5*var(--u))/1.15 var(--fb);color:#fff}
-#ld{font:italic 800 calc(2.4*var(--u))/calc(6*var(--u)) var(--fh);color:var(--white);height:calc(6*var(--u));font-variant-numeric:tabular-nums}
+/* the loading bar sits where the episode buttons will be, so nothing moves when they arrive */
+.eps{position:relative}#title:not(.in) .eps .btn{visibility:hidden}#ld{position:absolute;inset:0 auto auto 0;width:calc(34*var(--u));max-width:100%}
+.ldx p{display:flex;justify-content:space-between;align-items:baseline;font:italic 900 calc(2.6*var(--u))/1.1 var(--fh);color:var(--white)}.ldx b,.ldx em{font:inherit}.ldx em{font-variant-numeric:tabular-nums;color:var(--gold)}
+.ldx>div{height:calc(1.5*var(--u));margin-top:calc(.6*var(--u));padding:calc(.25*var(--u));background:#081220;box-shadow:0 0 0 2px #3d5f92;transform:skewX(-10deg);overflow:hidden}.ldx i{display:block;height:100%;background:linear-gradient(180deg,#ffe58a,var(--gold) 55%,#c08a10);transform:scaleX(0);transform-origin:0 50%;transition:transform .22s linear}
+.ldx span{display:block;margin-top:calc(1.1*var(--u));font:700 max(16px,calc(1.7*var(--u)))/1.3 var(--fb);color:#c6d2e2}
+#boot{position:fixed;inset:0;z-index:1;pointer-events:none;background:var(--navy) url(assets/title.webp) center/cover;transition:opacity .6s}#boot.off{opacity:0}
 .seg{display:flex;margin-top:calc(1.1*var(--u));gap:calc(.3*var(--u))}.seg button{position:relative;isolation:isolate;font:italic 800 calc(1.9*var(--u))/1 var(--fh);color:#c6d2e2;background:none;border:0;cursor:pointer;min-height:max(46px,calc(3.2*var(--u)));min-width:calc(11.35*var(--u))}
 .seg button::before{content:'';position:absolute;inset:0;z-index:-1;transform:skewX(-10deg);box-shadow:inset 0 0 0 2px #3d5f92;transition:background .1s}.seg button.sel{color:var(--navy)}.seg button.sel::before{background:var(--white);box-shadow:none}
 #bEZ button{min-width:calc(9.8*var(--u))}
@@ -154,7 +164,7 @@ body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh b
 .seg button:hover,.seg button.padf,.seg button:focus-visible{outline:0;color:var(--navy)}.seg button:hover::before,.seg button.padf::before,.seg button:focus-visible::before{background:var(--gold);box-shadow:none}
 /* the episode on the harbour side, like a caption under a news picture */
 .ep{position:absolute;right:max(3vw,env(safe-area-inset-right));bottom:calc(3*var(--u));text-align:right}.ep b{display:block;font:italic 900 calc(4.6*var(--u))/1 var(--fh);paint-order:stroke fill;-webkit-text-stroke:calc(.45*var(--u)) var(--navy)}.ep span{display:inline-block;font:700 calc(1.6*var(--u))/1 var(--fb);color:var(--navy);background:var(--gold);padding:calc(.4*var(--u)) calc(.9*var(--u)) calc(.5*var(--u));margin-bottom:calc(.3*var(--u))}
-#slow{display:none;font:700 max(15px,calc(1.3*var(--u)))/1.35 var(--fb);color:#ffe08a;max-width:34em;margin-top:calc(1.2*var(--u));text-wrap:pretty}
+#slow{display:none;font:700 max(15px,calc(1.3*var(--u)))/1.35 var(--fb);color:#ffe08a;max-width:34em;margin-top:calc(1.2*var(--u));padding:calc(.5*var(--u)) 0 calc(.6*var(--u)) calc(1.9*var(--u));background:repeating-linear-gradient(-55deg,var(--gold) 0 calc(.7*var(--u)),var(--navy) calc(.7*var(--u)) calc(1.4*var(--u))) 0 0/calc(1*var(--u)) 100% no-repeat;text-wrap:pretty}#slow b{display:block;font:italic 900 calc(2*var(--u))/1.1 var(--fh);color:var(--white)}#errP,#cP{font:700 max(17px,calc(1.8*var(--u)))/1.35 var(--fb);color:#dbe4f0;max-width:32em;text-wrap:pretty}#cP{margin-bottom:calc(1.4*var(--u))}#cN.tk{animation:tk .3s ease-out}@keyframes tk{from{scale:1.18}}#cN{transform-origin:0 50%}
 #ver{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));font:700 14px/1 var(--fb);color:var(--white);text-shadow:0 1px 3px #000;z-index:7}
 #cont{cursor:pointer}#cN{font:italic 900 calc(17*var(--u))/.95 var(--fh);color:var(--gold);font-variant-numeric:tabular-nums}
 /* results: figures ruled on the slab, the rank as a gold badge out in the daylight */
@@ -168,20 +178,25 @@ body.play #xh{display:block}html.lg.noxh #xh{display:none!important}html.padxh b
 #pause{z-index:8}#pause .panel{gap:calc(.8*var(--u))}#pause .logo{margin-bottom:calc(1*var(--u))}#pause .btn:not(.r){min-width:calc(23*var(--u))}
 /* sheets: the slab's contents change, the harbour stays */
 .sheet{z-index:9;--w:60vw}.sheet .panel{gap:calc(1.5*var(--u))}.sheet .logo{font-size:calc(5*var(--u))}
-.scroll{overflow:auto;width:100%;max-height:66vh;max-height:66dvh;padding-right:calc(1.4*var(--u));scrollbar-color:var(--blue) transparent;touch-action:pan-y;overscroll-behavior:contain}
+.scroll{overflow:auto;width:100%;max-height:72vh;max-height:72dvh;padding-right:calc(1.4*var(--u));scrollbar-color:var(--blue) transparent;touch-action:pan-y;overscroll-behavior:contain}
 .scroll h4{font:italic 800 calc(2*var(--u))/1.1 var(--fh);color:var(--gold);margin:calc(1.2*var(--u)) 0 calc(.3*var(--u))}.scroll h4:first-child{margin-top:0}.scroll li,.scroll p{font:700 max(17px,calc(1.7*var(--u)))/1.35 var(--fb);color:#e4eaf3;list-style:none;margin-bottom:calc(.35*var(--u));max-width:74ch;text-wrap:pretty}
 .set{display:flex;align-items:center;justify-content:space-between;gap:calc(2*var(--u));border-bottom:1px solid #345482;padding:calc(1*var(--u)) calc(.8*var(--u)) calc(1*var(--u)) 0}.set b{display:block;font:italic 800 calc(2.1*var(--u))/1.1 var(--fh)}.set span{font:700 max(17px,calc(1.65*var(--u)))/1.3 var(--fb);color:#c6d2e2}.set .btn{flex:none;min-width:calc(8*var(--u));text-align:center}
-.how{display:grid;grid-template-columns:auto 1fr;gap:calc(1.1*var(--u)) calc(1.6*var(--u));align-items:center}.how svg{width:calc(4.2*var(--u));height:calc(4.2*var(--u))}.how b{display:block;font:italic 800 calc(2.05*var(--u))/1.1 var(--fh)}.how span{font:700 max(17px,calc(1.65*var(--u)))/1.3 var(--fb);color:#dbe4f0}
-#fade{position:fixed;inset:0;z-index:7;background:var(--navy);opacity:0;pointer-events:none;transition:opacity .7s;display:grid;place-items:center}#fade.on{opacity:1}
-#fadeT{font:italic 900 clamp(30px,calc(5*var(--u)),150px)/1.1 var(--fh);color:var(--white);text-align:center;padding:0 1em;text-wrap:balance}
+.how{display:grid;grid-template-columns:auto 1fr;gap:calc(.75*var(--u)) calc(1.6*var(--u));align-items:center}.how svg{width:calc(4.2*var(--u));height:calc(4.2*var(--u))}.how b{display:block;font:italic 800 calc(2.05*var(--u))/1.1 var(--fh)}.how span{font:700 max(17px,calc(1.65*var(--u)))/1.3 var(--fb);color:#dbe4f0}
+#fade{position:fixed;inset:0;z-index:7;background:var(--navy) center/cover;opacity:0;pointer-events:none;transition:opacity .7s;display:grid;place-items:center}#fade.on{opacity:1}
+#fade .ldx{display:none;width:min(80vw,calc(46*var(--u)));margin:calc(2*var(--u)) auto 0}#fade.load .ldx{display:block}#fade>div{text-align:center}#fadeT{display:block;font:italic 900 clamp(30px,calc(5*var(--u)),150px)/1.1 var(--fh);color:var(--white);text-align:center;padding:0 1em;text-wrap:balance}
 html.sc #stw{display:none}
+/* every other screen slides in quickly; the rank is stamped on */
+.scr:not(#title).on .panel>*:not(.rank){animation:slab .18s ease-out backwards}@keyframes slab{from{opacity:0;translate:-22px 0}}.scr.on .rank{animation:stamp .32s .22s cubic-bezier(.3,1.3,.5,1) backwards}@keyframes stamp{from{opacity:0;scale:1.9}}
+/* the shared studio parts wear this game's lettering; its gold plates already show what a controller is on */
+#jssPadRing{display:none!important}#jssPadHint{font:700 18px/1.2 var(--fb)!important;border-radius:0!important;background:var(--navy)!important}#jssPadHint i{font-size:15px!important}
+#jssBack,#jssRot .rb{font:700 18px/1 var(--fb)!important;letter-spacing:.03em!important;text-transform:none!important;border-radius:0!important;border-color:#3d5f92!important;background:var(--navy)!important;box-shadow:none!important}#jssRot h3{font:italic 900 34px/1.1 var(--fh)!important;letter-spacing:0!important;text-transform:none!important}#jssRot p{font:700 19px/1.3 var(--fb)!important}
 body:has(.scr.on) #hud{display:none}
 body:has(.sheet.on) .scr:not(.sheet){visibility:hidden}
 /* the slab drives in once, when the title comes up */
 #title.in .panel>*{animation:drive .45s cubic-bezier(.2,.8,.2,1) backwards}#title.in .panel>:nth-child(n+3){animation-delay:.08s}#title.in .nav{animation-delay:.16s!important}@keyframes drive{from{opacity:0;transform:translateX(-40px)}}
-@media (max-height:520px){.scr{--w:56vw;--k:5vh}.sheet{--w:74vw}.panel{padding:8px 16px 8px max(26px,env(safe-area-inset-left))}.logo{font-size:40px}.logo.long{font-size:min(74px,14vh);margin-bottom:6px}.unit{font-size:17px;margin-bottom:10px}.btn{font-size:18px;min-height:44px}.btn.r{font-size:28px;min-height:50px;min-width:240px}.seg{margin-top:6px}.seg button{font-size:18px;min-height:44px;min-width:118px}.nav{grid-template-columns:repeat(3,auto);gap:6px 8px;margin-top:8px}.ep{bottom:14px}.ep b{font-size:32px}.ep span{font-size:15px}#ver{display:none}#ld{height:50px;line-height:50px;font-size:20px}
+@media (max-height:520px){.scr{--w:56vw;--k:5vh}.sheet{--w:74vw}.panel{padding:8px 16px 8px max(26px,env(safe-area-inset-left))}.logo{font-size:40px}.logo.long{font-size:min(74px,14vh);margin-bottom:6px}.unit{font-size:17px;margin-bottom:10px}.btn{font-size:18px;min-height:44px}.btn.r{font-size:28px;min-height:50px;min-width:240px}.seg{margin-top:6px}.seg button{font-size:18px;min-height:44px;min-width:118px}.nav{grid-template-columns:repeat(3,auto);gap:6px 8px;margin-top:8px}.ep{bottom:14px}.ep b{font-size:32px}.ep span{font-size:15px}#ver{display:none}
 #eS div,#tS div{padding:1px 0}#eS span,#tS span{font-size:16px}#eS b,#tS b{font-size:20px}#eS,#tS{margin:6px 0 8px}#eT,#tT{font-size:16px;margin-top:0}#tN{font-size:16px;margin-bottom:4px}#tC{font-size:15px;margin-top:6px}#pause .panel{gap:4px}#pause .logo{margin:0}#pause .btn{min-height:44px}.sheet .panel{gap:8px}.sheet .logo{font-size:30px}.scroll{max-height:60vh}.how svg{width:38px;height:38px}.how b,.set b{font-size:19px}.set{padding:5px 8px 5px 0}#cN{font-size:130px}#pause .btn:not(.r){min-width:240px}}
-@media (prefers-reduced-motion:reduce){#title.in .panel>*,#rl.on b,#rxw.rdy #rxi,#hpw.lowhp #hpb i{animation:none!important}.btn,.btn::before{transition:none}}
+@media (prefers-reduced-motion:reduce){.scr .panel>*,.scr .rank,#cN.tk,#lbw,#msg.warn #msgW{animation:none!important}#title.in .panel>*,#rl.on b,#rxw.rdy #rxi,#hpw.lowhp #hpb i{animation:none!important}.btn,.btn::before{transition:none}}
 /* touch only: a way into the pause screen without a keyboard */
 #pz{display:none;position:fixed;z-index:5;right:max(12px,env(safe-area-inset-right));top:70px;width:48px;height:48px;border:0;padding:0;background:rgba(14,30,58,.8);align-items:center;justify-content:center;gap:6px;cursor:pointer}#pz i{width:5px;height:18px;background:#fff;pointer-events:none}.touch body.play #pz,body.touch.play #pz{display:flex}
 /* a short browser window: a smaller logo and tighter gaps, so the title and all its buttons fit */
@@ -189,14 +204,14 @@ body:has(.sheet.on) .scr:not(.sheet){visibility:hidden}
 @media (max-height:520px){.eps{flex-direction:row;gap:12px}.eps .btn.r{min-width:0;font-size:24px;padding:6px 20px;min-height:54px}.eps small{font-size:14px}}
 </style>
 </head><body>
-<canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div><div id="low"></div><div id="bars"></div>
+<canvas id="c"></canvas><div id="boot"></div><div id="vig"></div><div id="hurt"></div><div id="low"></div><div id="bars"></div>
 <div id="hud">
-  <div id="hpw"><div class="lb">Lives</div><div id="hpb"></div><div id="rxw"><div><i id="rxi"></i></div><span>Reflex</span></div></div>
-  <div id="scw"><div id="sc" class="fig">0</div><div id="cb">X2 Combo</div><div id="cbar"><i></i></div><div id="pops"></div></div>
+  <div id="hpw"><div class="lb">Badges</div><div id="hpb"></div><div id="rxw"><div><i id="rxi"></i></div><span>Reflex</span></div><div id="lbw">Last Badge</div></div>
+  <div id="scw"><div id="sc" class="fig">0</div><div id="cb">&times;2 Combo</div><div id="cbar"><i></i></div><div id="pops"></div></div>
   <div id="stw"><div class="lb" id="stL">Port Halcyon Docks</div><div id="st" class="fig">Afternoon</div></div>
   <div id="boss"><span class="lb" id="bossN">Boss</span><div><i id="bossI"></i></div></div>
-  <div id="msg"><span id="msgT"></span><span id="msgS"></span></div>
-  <div id="rl"><b>Reload</b><small id="rlH">Shoot Off The Screen</small></div>
+  <div id="msg"><em id="msgW">Warning</em><span id="msgT"></span><span id="msgS"></span></div>
+  <div id="rl"><b>Reload</b><small id="rlH">Right Click Or Press R</small></div>
   <div id="amw"><div id="amb"></div><div id="wn">Service Pistol</div></div>
 </div>
 <button id="pz" aria-label="Pause" onpointerdown="event.stopPropagation()"><i></i><i></i></button>
@@ -204,30 +219,37 @@ body:has(.sheet.on) .scr:not(.sheet){visibility:hidden}
 <div id="title" class="scr on"><div class="panel">
   <h1 class="logo long">Steel <b>Badge</b></h1>
   <div class="unit">Port Halcyon Task Force</div>
-  <div id="ld">Loading</div><div class="eps"><button class="btn r" id="bPlay" data-first style="display:none"><small>Episode 1</small>Harbor Run</button><div id="lvRow" style="display:none"></div></div>
+  <div class="eps"><div id="ld" class="ldx" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><p><b id="ldS">Loading</b><em id="ldN">0%</em></p><div><i id="ldB"></i></div><span id="ldT"></span></div><button class="btn r" id="bPlay" data-first><small>Episode 1</small>Harbor Run</button><div id="lvRow"></div></div>
   <div class="seg" id="bEZ" role="group" aria-label="Difficulty"><button data-ez="1">Easy</button><button data-ez="0">Normal</button><button data-ez="2">Hard</button></div>
   <div class="nav"><button class="btn" data-open="how">How To Play</button><button class="btn" data-open="set">Settings</button><button class="btn" data-open="top">Top 10</button><button class="btn" data-open="changes" id="bNew">What's New</button><button class="btn" data-open="cred" id="bCred">Credits</button></div>
-  <div id="slow">This window is using the slow built-in graphics chip. Open the game in Edge or Chrome for the full picture and frame rate.</div>
+  <div id="slow"><b>Slow Graphics</b>This window is using the slower built-in graphics chip. Open the game in Edge or Chrome for full speed.</div>
 </div></div>
-<div id="cont" class="scr"><div class="panel"><div class="logo">Continue?</div><div id="cN">9</div><button class="btn r" id="bCont">Shoot To Continue</button></div></div>
+<div id="cont" class="scr"><div class="panel"><div class="logo">Continue?</div><div id="cN">9</div><p id="cP">Your score will be halved.</p><button class="btn r" id="bCont">Shoot To Continue</button></div></div>
 <div id="end" class="scr"><div class="panel"><div class="logo" id="eH">Docks Secured</div><div id="eT">Final Score 0</div><div class="rank" id="eR"></div>
   <div id="eS"></div><div class="row"><button class="btn r" id="bAgain" data-first>Play Again</button><button class="btn" id="bMenu">Title Screen</button></div></div></div>
 <div id="tally" class="scr"><div class="panel"><div class="logo" id="tH">Docks Secured</div><div id="tT">Episode 1</div><div class="rank" id="tR"></div>
   <div id="tS"></div><div id="tN">Next</div><button class="btn r" id="bNext" data-first>Continue</button><div id="tC"></div></div></div>
 <div id="fork"><p>Shoot A Route</p><div id="fork0" class="way"><i>&#9664;</i><b></b><span></span></div><div id="fork1" class="way"><i>&#9654;</i><b></b><span></span></div><div id="forkB"><i id="forkI"></i></div></div>
-<div id="fade"><span id="fadeT"></span></div>
+<div id="fade"><div><span id="fadeT"></span><div class="ldx"><p><b id="flS">Loading</b><em id="flN">0%</em></p><div><i id="flB"></i></div></div></div></div>
+<div id="err" class="scr sheet"><div class="panel"><div class="warnTag">Warning</div><div class="logo">Loading Stopped</div><p id="errP">Some game files did not arrive. Check your connection, then try again.</p><button class="btn r" id="errB" data-first>Try Again</button></div></div>
+<script>/* the game could not start at all (a file missing, or no 3D graphics): say so, with a way on */
+(function () { function bad(e) { if (window.__ready || !(e.error || (e.target && e.target.tagName === 'SCRIPT'))) return; var c = document.createElement('canvas'), gl = null; try { gl = c.getContext('webgl2') } catch (x) {}
+  if (!gl) { document.querySelector('#err .logo').textContent = 'No 3D Graphics'; document.getElementById('errP').textContent = 'This browser has 3D graphics turned off. Turn on graphics acceleration in its settings, or open the game in Edge or Chrome.' }
+  document.getElementById('errB').onclick = function () { location.reload() }; document.getElementById('err').classList.add('on') } addEventListener('error', bad, true) })()</script>
 <div id="pause" class="scr"><div class="panel"><div class="logo">Paused</div><button class="btn r" id="pResume" data-first>Resume</button><button class="btn" data-open="set">Settings</button><button class="btn" data-open="how">How To Play</button><button class="btn" id="pRestart">Restart Episode</button><button class="btn" id="pQuit">Quit To Title</button></div></div>
 <div id="set" class="scr sheet"><div class="panel"><div class="logo">Settings</div><div class="scroll">
-  <div class="set"><div><b>Light Gun</b><span>Hides the held gun and the crosshair, so your own sights do the aiming.</span></div><button class="btn" id="bLG" data-first>Off</button></div>
+  <div class="set"><div><b>Music</b><span>How loud the music plays.</span></div><button class="btn" id="bMus" data-first>100%</button></div>
+  <div class="set"><div><b>Sound Effects</b><span>Shots, hits, voices and the city around you.</span></div><button class="btn" id="bSfx">100%</button></div>
+  <div class="set"><div><b>Light Gun</b><span>Hides the held gun and the crosshair, so your own sights do the aiming.</span></div><button class="btn" id="bLG">Off</button></div>
   <div class="set"><div><b>Crosshair</b><span>Shows where the shot will land.</span></div><button class="btn" id="bXH">On</button></div>
 </div><button class="btn" data-back>Back</button></div></div>
 <div id="how" class="scr sheet"><div class="panel"><div class="logo">How To Play</div><div class="scroll"><div class="how">
   <svg viewBox="0 0 48 48" fill="none" stroke="#e8b923" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="24" r="13"/><path d="M24 4v12M24 32v12M4 24h12M32 24h12"/></svg><div><b>Aim And Shoot</b><span id="hAim">Mouse or light gun. Click or pull the trigger.</span></div>
-  <svg viewBox="0 0 48 48" fill="none" stroke="#e8b923" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 8h29v23H4zM12 39h13M44 16l-9 6 9 6M35 22h9"/></svg><div><b>Reload</b><span id="hRel">Shoot off the screen or right click. On Easy, an empty gun reloads itself.</span></div>
+  <svg viewBox="0 0 48 48" fill="none" stroke="#e8b923" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 8h29v23H4zM12 39h13M44 16l-9 6 9 6M35 22h9"/></svg><div><b>Reload</b><span id="hRel">Shoot off the screen, right click or press R. On Easy, an empty gun reloads itself.</span></div>
   <svg viewBox="0 0 48 48" fill="none" stroke="#e8b923" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 18h38v23H5zM5 18l5-9h28l5 9M19 18v8h10v-8"/></svg><div><b>Powered Rounds</b><span>Shoot the ammunition box a crook drops. Your gun fires it for a few shots, with no reload.</span></div>
   <svg viewBox="0 0 48 48" fill="none" stroke="#e8b923" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="24" r="19"/><circle cx="24" cy="24" r="9"/><path d="M24 2v7M24 39v7M2 24h7M39 24h7"/></svg><div><b>Watch The Rings</b><span>Green, yellow, red: a crook fires when his ring turns red. Shoot him first.</span></div>
   <svg viewBox="0 0 48 48" fill="none" stroke="#e8b923" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 15h31v9H25l-3 6h-8v11H6l3-17H5zM40 8l4-4M43 17h4M38 5V1"/></svg><div><b>Disarm</b><span>Shoot the gun out of his hand for a bonus.</span></div>
-  <svg viewBox="0 0 48 48" fill="none" stroke="#e8b923" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 8h24v34H12zM12 17h24M12 33h24M24 21l-4 5h7l-3 4"/></svg><div><b>Shoot The Dock</b><span>Fuel drums and firebombs go up. First-aid boxes give a life back.</span></div>
+  <svg viewBox="0 0 48 48" fill="none" stroke="#e8b923" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 8h24v34H12zM12 17h24M12 33h24M24 21l-4 5h7l-3 4"/></svg><div><b>Shoot The Scenery</b><span>Fuel drums and firebombs blow up. First-aid boxes give a badge back.</span></div>
   <svg viewBox="0 0 48 48" fill="none" stroke="#e8b923" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="35" cy="14" r="5"/><path d="M29 19L17 25L5 22M17 25L12 35L4 40M22 23L34 31M3 45h42M3 9h12M3 15h8"/></svg><div><b>Reflex</b><span>Good shooting fills the blue meter. When it is full, the next hit becomes a dive and time slows down.</span></div>
   <svg viewBox="0 0 48 48" fill="none" stroke="#e8b923" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M24 4l17 5c0 16-4 27-17 35C11 36 7 25 7 9zM24 16v14M17 23h14"/></svg><div><b>Win Badges Back</b><span>Takedowns rebuild a lost badge. Clear a stop without a hit, or shoot a green-ringed field kit.</span></div>
   <svg viewBox="0 0 48 48" fill="none" stroke="#e8b923" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="4" y="13" width="40" height="23" rx="11"/><path d="M15 19v10M10 24h10"/><circle cx="33" cy="24" r="3"/></svg><div><b>Controller</b><span>Sticks aim, RT shoots, X or LB reloads, Start pauses. On a keyboard, Esc pauses.</span></div>
@@ -239,7 +261,7 @@ body:has(.sheet.on) .scr:not(.sheet){visibility:hidden}
 <div id="ver"></div>
 <script>window.JSS_MENU={playing:function(){return window.JSS_PAD&&JSS_PAD.playing()},back:function(){return window.JSS_PAD&&JSS_PAD.sheet&&JSS_PAD.sheet()}}</script><script src="jss-menu.js?v=0.9.1"></script>
 <script src="jss-pad.js?v=0.7.0"></script>
-<script type="module">import * as THREE from 'three'; const own = new Set([]); THREE.DefaultLoadingManager.setURLModifier(u => own.has(u) ? 'next/' + u + '?v=0.13.0-my1bwtwy' : u); import('./next/src/game.js')</script>
+<script type="module">import * as THREE from 'three'; const own = new Set([]); THREE.DefaultLoadingManager.setURLModifier(u => own.has(u) ? 'next/' + u + '?v=0.14.0-my1zpxmp' : u); import('./next/src/game.js')</script>
 <script>window.JSS_CFG={slug:'steel-badge',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.
