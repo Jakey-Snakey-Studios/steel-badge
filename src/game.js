@@ -5,7 +5,7 @@
 // Built on the studio's light-gun engine (core, world, fx, audio, cast); the level is harbor.js, the episode levels.js.
 import { TOUCH, THREE, $, S, R, cam, glowTex, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, fullRes, POST } from './core.js';
 import { loadSfx, snd, strike as bulletHit, music, musicSpeed, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
-import { initFX, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight, burst, armourHit } from './fx.js';
+import { initFX, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight, burst, armourHit, warmFX } from './fx.js';
 import { LEVELS } from './levels.js';
 import { openDoor, resetDoors, stepDoors, DOORS, medKit, ammoBox } from './harbor.js';
 import { PIC } from './post.js';
@@ -598,8 +598,8 @@ async function startLevel(li, fresh) {
 function readyShaders() { R.setRenderTarget(POST.rt ? POST.rt() : null); R.compile(S, cam); R.setRenderTarget(null) }
 function warmLevel(L) { const root = LV.all[L.id].root, off = [], hid = []; steadyMats(root); if (L.id === 'tower') showAllTower(); const rk = warmRocket(), n = L.route[0].p; rk.position.set(n[0], 1.5, n[1] - 6); S.add(rk);
   root.traverse(o => { if ((o.isMesh || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; off.push(o) } if (o.isMesh && !o.visible) { o.visible = true; hid.push(o) } });
-  cam.position.set(n[0], EYE, n[1]); cam.lookAt(n[0], 1.5, n[1] - 10); cam.updateMatrixWorld(); readyShaders(); R.shadowMap.needsUpdate = true; draw();
-  for (const o of off) o.frustumCulled = true; for (const o of hid) o.visible = false; S.remove(rk); resetTower(); resetHeli(); if (HELI.o) HELI.o.visible = false; else root.traverse(o => { if (o.name === 'gunship') o.visible = false }) }
+  cam.position.set(n[0], EYE, n[1]); cam.lookAt(n[0], 1.5, n[1] - 10); cam.updateMatrixWorld(); warmFX(n[0], 1.5, n[1] - 5); readyShaders(); R.shadowMap.needsUpdate = true; draw();
+  for (const o of off) o.frustumCulled = true; for (const o of hid) o.visible = false; clearFX(); FX.rings.clear(); S.remove(rk); resetTower(); resetHeli(); if (HELI.o) HELI.o.visible = false; else root.traverse(o => { if (o.name === 'gunship') o.visible = false }) }
 function fadeTo(on, text = '') { const f = $('fade'); f.classList.toggle('on', !!on); $('fadeT').textContent = text }
 function contScreen() { G.state = 'cont'; G.contT = 9.99; AIM.down = false; $('cont').classList.add('on'); document.body.classList.remove('play'); if (G.bot) later(1.5, doContinue) }
 function doContinue() { if (G.state !== 'cont') return; G.conts++; G.score = Math.floor(G.score * 0.5); $('cont').classList.remove('on'); document.body.classList.add('play'); G.state = 'play';
@@ -822,6 +822,19 @@ function steadyMats(root) { const kinds = new Map();
     const fix = m => { if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; let k = kinds.get(m); if (!k) kinds.set(m, k = new Map([[kind, m]])); if (!k.has(kind)) { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; /* clone() leaves these behind */ k.set(kind, c) }; return k.get(kind) };
     o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material) }) }
 
+/* the lettering, badges and rings are drawn by the browser on the same graphics card, and the first of each kind stalled the picture 35 to 65 ms mid-fight.
+   So every kind is shown once while the game is still loading, too faint to see: numbers, pop-ups in each colour, banner, boss bar, reload sign, powered rounds, rings at three sizes, cracked glass */
+async function warmHud() { const zz = ms => new Promise(r => setTimeout(r, ms)), faint = [$('hud'), $('hurt'), $('low'), $('fork'), $('capl'), $('xh')].filter(Boolean), was = faint.map(e => e.style.opacity);
+  for (const e of faint) e.style.opacity = '0.004'; hud(true); for (const id of ['hud', 'boss', 'fork', 'hurt', 'cb', 'rl']) $(id).classList.add('on'); $('rxw').classList.add('rdy'); $('rxi').style.width = '60%'; $('cbar').firstChild.style.width = '60%';
+  if ($('capl')) $('capl').style.display = 'block'; $('sc').textContent = '1,234,567,890'; banner('Boss Down Badge', 'Episode 1');
+  const rings = [[0.18, 190], [0.3, 60], [0.4, 0]].map(([s, h], i) => { const el = lockEl(i), S = Math.min(innerWidth, innerHeight) * s; el.style.opacity = '0.004'; el.style.display = 'block'; el.style.width = el.style.height = S + 'px'; el.style.borderColor = el.style.color = `hsl(${h},95%,54%)`; el.style.transform = `translate(${innerWidth * 0.3 + i * 90}px,${innerHeight * 0.3}px)`; el.classList.toggle('hot', i > 1);
+    for (let q = 0; q < 4; q++) { const a = Math.PI / 4 + q * Math.PI / 2; el.children[q + 1].style.transform = `translate(${Math.cos(a) * S * 0.6}px,${Math.sin(a) * S * 0.6}px) rotate(${a}rad)` } return el });
+  pop('+1,234 Headshot'); pop('+5,678 High-Ex \u00d72', 'big'); pop('Reflex Ready', 'rx'); pop('+90 Juggle \u00d73', 'jg'); await zz(140);
+  xh('hit'); $('hpw').classList.add('lowhp'); for (const i of $('hpb').children) i.style.setProperty('--f', '40%'); $('hpb').lastChild.classList.add('x'); const amw = $('amw'); amw.style.setProperty('--rc', '#ff7a1a'); amw.classList.add('sp'); $('amb').firstChild.classList.add('x'); await zz(140);
+  xh('kill'); document.body.classList.add('cine'); await zz(60); document.body.classList.remove('cine'); await zz(100);
+  for (const id of ['hud', 'boss', 'fork', 'hurt', 'cb', 'rl', 'msg']) $(id).classList.remove('on'); $('hpw').classList.remove('lowhp'); $('rxw').classList.remove('rdy'); amw.classList.remove('sp'); $('xh').classList.remove('hit', 'kill'); $('pops').textContent = ''; $('msgT').textContent = $('msgS').textContent = '';
+  if ($('capl')) $('capl').style.display = 'none'; for (const el of rings) { el.style.display = 'none'; el.style.opacity = ''; el.classList.remove('hot') } faint.forEach((e, i) => e.style.opacity = was[i]); hud(true) }
+
 // ---------- boot ----------
 (async () => {
   W.R = R; LOAD.onProg = k => $('ld').textContent = 'Loading ' + Math.round(k * 100) + '%';
@@ -843,10 +856,12 @@ function steadyMats(root) { const kinds = new Map();
   if (VMG.pistol) VMG.pistol.g.visible = true; vmFlash.visible = true; const vmOn = VM.visible; if (VM2.on) { VM.visible = true; VM2.flash.visible = true }   /* 0.8.0: the muzzle flash is drawn once here, so the first shot no longer stalls */
   sparks(0, 1, 30, 4); burst(0, 1.4, 30, 0.5); armourHit(null, 0, 1.4, 30, 8); for (const id in DOORS) openDoor(id); stepDoors(0.5); warmCop(true); CAM.rx = 0; { const k = medKit(); if (k) dropKit(k, 1, 1.4, 30) } SP.src = ammoBox(); dropCap(-1, 1.4, 30, 'hex');
   cam.position.set(3, EYE, 44); cam.lookAt(0, 1.4, 18); cam.updateMatrixWorld();
+  warmFX(0, 1.4, 30);
   { const culled = []; S.traverse(o => { if ((o.isMesh || o.isSprite || o.isLine || o.isPoints) && o.frustumCulled) { o.frustumCulled = false; culled.push(o) } });
     readyShaders(); R.shadowMap.needsUpdate = true; draw(); for (const o of culled) o.frustumCulled = true }
-  clearCrooks(); clearFX(); resetDoors(); resetStage(); resetRounds(true); warmCop(false); soot.forEach(o => S.remove(o)); vmFlash.visible = false; if (VM2.on) { VM.visible = vmOn; VM2.flash.visible = false }
+  clearCrooks(); clearFX(); FX.rings.clear(); resetDoors(); resetStage(); resetRounds(true); warmCop(false); soot.forEach(o => S.remove(o)); vmFlash.visible = false; if (VM2.on) { VM.visible = vmOn; VM2.flash.visible = false }
   R.shadowMap.needsUpdate = true; draw();   /* the first real shadow pass, now that everything is placed */
+  await warmHud();
   $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; $('lvRow').style.display = 'flex'; $('title').classList.add('in');
   G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
   if (SHOWCASE) start();

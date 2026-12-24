@@ -178,6 +178,12 @@ export function stepFX(dt) {
   for (const l of LIGHTS) { const u = l.userData; if (l.intensity > 0) { u.t += dt; const k = Math.max(0, 1 - u.t / u.d); l.intensity = u.i0 * k * k; if (k <= 0) l.intensity = 0 } }
   { const u = MZ.userData; u.hot -= dt; u.lvl = u.hot > 0 ? Math.min(1, u.lvl + dt * 40) : Math.max(0, u.lvl - dt / 0.08); MZ.intensity = u.lvl * MZ_CAP * (0.88 + Math.random() * 0.12) }
 }
+/* one of every effect, really drawn behind the loading screen. A batch with nothing in it is skipped by the graphics card, so its driver used to finish the shader on the first real spark or blast: a 50 ms stall mid-fight */
+export function warmFX(x, y, z) {
+  for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'burst', 'impact', 'arm']) FX[k].add({ x, y, z, life: 9, s0: 0.3, f0: 0 });
+  armourHit(null, x, y, z, 8); tracer(x, y, z, x + 0.5, y, z); FX.lasers.add({ A: [x, y, z], B: [x + 0.5, y, z], life: 9, w: 0.05, c: [1, 0.1, 0.1] });
+  for (const k of ['scorch', 'blood', 'ichor', 'rings']) FX[k].add(x, z, 0.5);
+  FX.chunks.add({ x, y, z, vx: 0, vy: 0, vz: 0, s: [0.1, 0.1, 0.1], col: new THREE.Color(0x3e3b38), life: 9 }); stepFX(0.001) }
 export const beginFX = () => FX.rings.clear();
 export function clearFX() { for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'burst', 'impact', 'arm', 'needles', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'ichor']) FX[k].clear() }
 
