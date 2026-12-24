@@ -11,7 +11,7 @@ fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out + '/src', { r
 for (const f of fs.readdirSync(R + '/src').filter(f => f.endsWith('.js'))) fs.copyFileSync(`${R}/src/${f}`, `${out}/src/${f}`);
 const changed = execSync('git diff --name-only --diff-filter=M origin/main -- assets music sfx lib', { cwd: R, encoding: 'utf8' }).split('\n').filter(Boolean);
 for (const f of changed) { fs.mkdirSync(path.dirname(`${out}/${f}`), { recursive: true }); fs.copyFileSync(`${R}/${f}`, `${out}/${f}`) }
-const imp = { three: './lib/three.module.min.js', 'three/addons/': './lib/jsm/' }; for (const f of fs.readdirSync(out + '/src')) imp['./next/src/' + f] = `./next/src/${f}?v=${tag}`;
+const imp = { three: './lib/three.module.min.js', 'three/addons/': './lib/jsm/', 'jss-look': `./lib/jss-look.js?v=${tag}` }; for (const f of fs.readdirSync(out + '/src')) imp['./next/src/' + f] = `./next/src/${f}?v=${tag}`;
 let h = fs.readFileSync(R + '/index.html', 'utf8'); const swap = (a, b) => { if (!h.match(a)) throw new Error('not found: ' + a); h = h.replace(a, b) };
 swap('<meta charset="utf-8">', '<meta charset="utf-8"><base href="../"><meta name="robots" content="noindex">');
 swap(/<script type="importmap">.*?<\/script>/, '<script type="importmap">' + JSON.stringify({ imports: imp }) + '</script>');
