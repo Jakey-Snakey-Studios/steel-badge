@@ -52,7 +52,7 @@ export function throwBottle(p, T = 1.55) { const o = ST.src ? ST.src.clone(true)
   const to = cam.position.clone().addScaledVector(right, rnd(-0.35, 0.35)).add(new V3(0, -0.1, 0)); to.addScaledVector(_i.set(p.x - to.x, 0, p.z - to.z).normalize(), 0.7);
   ST.bottles.push({ o, p: p.clone(), a: p.clone(), b: to, t: 0, T, arc: clamp(p.distanceTo(to) * 0.13, 0.7, 1.7), acc: 0 }); snd('swish', { vol: 0.7, x: p.x, z: p.z }) }
 export const bottlesUp = () => ST.bottles.length;
-function fireball(x, y, z, k = 1) { FX.boom.add({ x, y, z, life: 0.7, s0: 2.6 * k, s1: 3.4 * k, r: rnd(-0.3, 0.3), f0: 0, f1: 25, a0: 1, a1: 0, fade: 0.4 }); FX.glow.add({ x, y, z, life: 0.35, s0: 4.5 * k, s1: 3 * k, c: [1, 0.5, 0.18], a0: 0.6, a1: 0 });
+export function fireball(x, y, z, k = 1) { FX.boom.add({ x, y, z, life: 0.7, s0: 2.6 * k, s1: 3.4 * k, r: rnd(-0.3, 0.3), f0: 0, f1: 25, a0: 1, a1: 0, fade: 0.4 }); FX.glow.add({ x, y, z, life: 0.35, s0: 4.5 * k, s1: 3 * k, c: [1, 0.5, 0.18], a0: 0.6, a1: 0 });
   for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28), u = rnd(0.5, 3.5); FX.fire.add({ x, y, z, vx: Math.cos(a) * u, vy: rnd(-1.5, 2.5), vz: Math.sin(a) * u, life: rnd(0.35, 0.8), s0: rnd(0.4, 0.9) * k, s1: rnd(0.9, 1.5) * k, c: [1, rnd(0.6, 0.9), 0.5], a0: 1, a1: 0, drag: 2, grav: 3, vr: rnd(-2, 2) }) }
   sparks(x, y, z, 12, [1, 0.7, 0.3], 8); flash(x, y, z, 7, 0.3, 0xff8a3a, 12); snd('bottle', { vol: 0.8, x, z, gap: 0.03 }); snd('boom', { vol: 0.4, x, z, rate: 1.4, gap: 0.05 }) }
 /* one that gets through breaks at the cop's feet: glass and a lick of flame along the bottom of the view, never a red screen */

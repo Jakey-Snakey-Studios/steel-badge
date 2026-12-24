@@ -1,5 +1,11 @@
 # Steel Badge Changelog
 
+## 0.12.0 (Dec 23, 2026), test page
+Jacob: "create powerups for random enhanced bullets ... several powered up shot types to help move the gameplay", and more play time. The whole road to 1.0 is in docs/plan-1.0.md.
+- **Powered rounds** (src/rounds.js). A takedown now and then throws an ammunition box in the air; shoot it and the gun loads it. High-Ex, Incendiary, Armour Piercing, Ricochet, Stun Arc, Triple Shot. All six come up before any repeats. No extra buttons, no reload while loaded, never more than a plain round for a civilian. The gun's lights, flash and ammo row take the round's colour.
+- **Heavy waves.** Every stop but the bosses ends with two more groups (levels.js `surge`), and the first man down drops a powered round.
+- New check: tools/qa/rounds.mjs.
+
 ## 0.11.1 (Dec 23, 2026), live, with 0.10.0 and 0.11.0
 Jacob's two notes on Review 9.
 - **Gunship flight.** It slid on springs and rocked about its skids, with a fast shake when hit. New flight model (src/flight.js): the pilot asks for a lean, the lean is what moves it, it leans back to stop, and the body hangs from a point under the mast. A jammed gun is one shove it recovers from; pistol rounds no longer rock it. It comes in over the edge and flares nose-up. The crash rolls slowly instead of shaking. `node tools/qa/flight.mjs` checks the motion as numbers.
