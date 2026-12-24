@@ -822,6 +822,11 @@ function steadyMats(root) { const kinds = new Map();
     const fix = m => { if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; let k = kinds.get(m); if (!k) kinds.set(m, k = new Map([[kind, m]])); if (!k.has(kind)) { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; /* clone() leaves these behind */ k.set(kind, c) }; return k.get(kind) };
     o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material) }) }
 
+/* the combo line used to fade in over the score's blurred drop shadow, which made the browser redraw the score a slower way: a 30 to 40 ms stall on the first combo.
+   The combo now shows at once, spent rounds go dark at once, and the figures use a plain text shadow */
+for (const id of ['cb', 'cbar']) $(id).style.transition = 'none';
+for (const id of ['sc', 'st']) { $(id).style.filter = 'none'; $(id).style.textShadow = '0 2px 5px rgba(0,0,0,.45)' }
+{ const st = document.createElement('style'); st.textContent = '#amb i{transition:none!important}'; document.head.appendChild(st) }
 /* the lettering, badges and rings are drawn by the browser on the same graphics card, and the first of each kind stalled the picture 35 to 65 ms mid-fight.
    So every kind is shown once while the game is still loading, too faint to see: numbers, pop-ups in each colour, banner, boss bar, reload sign, powered rounds, rings at three sizes, cracked glass */
 async function warmHud() { const zz = ms => new Promise(r => setTimeout(r, ms)), faint = [$('hud'), $('hurt'), $('low'), $('fork'), $('capl'), $('xh')].filter(Boolean), was = faint.map(e => e.style.opacity);
