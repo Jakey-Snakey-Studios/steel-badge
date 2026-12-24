@@ -1,6 +1,6 @@
 // Old look against new on the very same frozen moment: two pages, same random seed, same wave, drawn in turn. ms a frame for drawing only (a 1-pixel read makes the card's share count).
-// node tools/qa/gate.mjs "tools/qa/pair.mjs <out dir> 0,2,4"   stops from 0; EP=2 for Episode 2; A=0 B=1 pick the two ?look= settings
-import { chromium } from 'playwright-core'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+// node tools/qa/pair.mjs <out dir> 0,2,4   (waits for a free card and an empty chair by itself: card.mjs)   stops from 0; EP=2 for Episode 2; A=0 B=1 pick the two ?look= settings
+import { chromium } from './card.mjs'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const ROOT = path.resolve(import.meta.dirname, '../..'), OUT = path.resolve(process.argv[2]), EP = +(process.env.EP || 1), SET = [process.env.A || '0', process.env.B || '1']; fs.mkdirSync(OUT, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.png': 'image/png' };
 const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; fs.readFile(path.join(ROOT, p), (e, d) => { if (e) { r.writeHead(404); r.end(); return } r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(d) }) }).listen(0);
