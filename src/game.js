@@ -614,7 +614,7 @@ async function warmLevel(L) { G.warm = true; const root = LV.all[L.id].root, off
   root.traverse(o => { if ((o.isMesh || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; off.push(o) } if (o.isMesh && !o.visible) { o.visible = true; hid.push(o) } });
   cam.position.set(n[0], EYE, n[1]); cam.lookAt(n[0], 1.5, n[1] - 10); cam.updateMatrixWorld(); warmFX(n[0], 1.5, n[1] - 5); await drawSlices(off, 0.76, 0.98); R.shadowMap.needsUpdate = true; draw();
   for (const o of off) o.frustumCulled = true; for (const o of hid) o.visible = false; clearFX(); FX.rings.clear(); S.remove(rk); resetTower(); resetHeli(); if (HELI.o) HELI.o.visible = false; else root.traverse(o => { if (o.name === 'gunship') o.visible = false }); G.warm = false }
-function fadeTo(on, text = '', load = false) { const f = $('fade'); f.classList.toggle('on', !!on); f.classList.toggle('load', load); if (on) $('fadeT').textContent = text }
+function fadeTo(on, text = '', load = false) { const f = $('fade'); f.classList.toggle('on', !!on); f.classList.toggle('load', load); f.style.backgroundImage = load && LEVELS[G.lv].pic ? 'linear-gradient(rgba(13,27,46,.62),rgba(13,27,46,.82)),url(' + LEVELS[G.lv].pic + ')' : ''; if (on) $('fadeT').textContent = text }
 /* one bar, two places: the title while the game starts, and the plate between episodes */
 function bar(k, say = 'Loading') { for (const q of ['ld', 'fl']) { $(q + 'B').style.transform = `scaleX(${k})`; $(q + 'N').textContent = Math.floor(k * 100) + '%'; $(q + 'S').textContent = say } $('ld').setAttribute('aria-valuenow', Math.floor(k * 100)) }
 function contScreen() { G.state = 'cont'; G.contT = 9.99; AIM.down = false; $('cont').classList.add('on'); document.body.classList.remove('play'); if (G.bot) later(1.5, doContinue) }
@@ -894,6 +894,7 @@ function tips() { let i = Math.random() * TIPS.length | 0; const f = () => $('ld
   R.shadowMap.needsUpdate = true; draw();   /* the first real shadow pass, now that everything is placed */
   bar(0.97, 'Getting Ready'); await warmHud(); bar(1, 'Ready'); await paint(260);
   clearInterval(tipT); $('ld').style.display = 'none'; $('title').classList.add('in'); $('boot').classList.add('off'); setTimeout(() => $('boot').remove(), 700);
+  for (const l of LEVELS) if (l.pic) new Image().src = l.pic;   /* the next episode's loading picture is ready before it is needed */
   G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
   if (SHOWCASE) start();
 })().catch(e => { console.error('boot', e); loadFailed(() => location.reload()) });
