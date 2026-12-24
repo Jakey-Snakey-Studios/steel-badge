@@ -212,7 +212,7 @@ export const LEVELS = [
           { t: 6.0, k: 'suit', to: [3.5, -67.8], pop: true }] }] } }
     ] },
   /* Episode 2 (0.9.0): one ride from the plaza to the roof, two lifts between. x from the tower's centre line; shifted to its place in the world below */
-  { id: 'tower', name: 'Tower Siege', full: 'Episode 2 \u00b7 Tower Siege', place: 'Halcyon Trust Tower', time: 'Sunset', clear: 'Tower Secured', build: buildTower, ox: OX,
+  { id: 'tower', name: 'Tower Siege', pic: 'assets/tower.webp', full: 'Episode 2 \u00b7 Tower Siege', place: 'Halcyon Trust Tower', time: 'Sunset', clear: 'Tower Secured', build: buildTower, ox: OX,
     boss: { name: 'Black Kite', sub: 'Black Meridian Gunship' },
     route: [
       { p: [0, 53] },

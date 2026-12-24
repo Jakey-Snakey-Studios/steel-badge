@@ -26,7 +26,7 @@ export const COVER3 = [
 export const ZONES3 = { 'Ticket Hall': [-5.6, 5.6, 40, 50], 'Last Platform': [-5.6, 5.6, 18.4, 34], 'Car 1': [-0.95, 0.95, 2.4, 18], 'Lights Out': [-0.95, 0.95, -14, 1.6], 'Flatcar': [-1.3, 4.8, -30.4, -14.8], 'Rail Yard': [-6.4, 6.4, -84, -50], 'Depot Gate': [-8, 8, -112, -88] };
 
 export const EP3 = { id: 'line', name: 'Midnight Line', full: 'Episode 3 \u00b7 Midnight Line', place: 'Halcyon Elevated', time: 'Night', clear: 'Line Secured', ox: 800,
-  boss: { name: 'The Collector', sub: 'Black Meridian Armoured Truck' },
+  boss: { name: 'The Collector', sub: 'Black Meridian Armored Truck' },
   route: [
     { p: [0, 58] },
     { p: [0, 52], stop: { name: 'Ticket Hall', beats: [

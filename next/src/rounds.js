@@ -1,7 +1,7 @@
 // Steel Badge 0.12.0: powered rounds (Jacob, 23 Dec 2026: "powerups for random enhanced bullets ... several powered up shot types to help move the gameplay").
 // One trigger, no new buttons: a takedown now and then throws an ammunition box in the air; shoot it and the gun loads what's inside for a few shots.
 import { THREE, S, cam, CLOCK, rnd, clamp, shake, hitStop } from './core.js';
-import { FX, sparks, flash, shockwave } from './fx.js';
+import { FX, airBlast, SHARE, sparks, flash, shockwave } from './fx.js';
 import { rayCover3 } from './world.js';
 import { snd } from './audio.js';
 import { CR, HIT, crookRay, hitCrook, blastCrooks, fellCrook, stunCrook, stagCrook } from './crooks.js';
@@ -13,7 +13,7 @@ const V3 = THREE.Vector3;
 export const KINDS = {
   hex: { name: 'High-Ex', n: 6, cd: 0.26, c: [1, 0.48, 0.1], kick: 1.8, say: 'Everything Near It Goes Down' },
   inc: { name: 'Incendiary', n: 8, cd: 0.18, c: [1, 0.2, 0.12], kick: 1.2, say: 'Fire Spreads Man To Man' },
-  ap: { name: 'Armour Piercing', n: 8, cd: 0.2, c: [0.92, 0.95, 1], kick: 2.0, say: 'Straight Through Cover' },
+  ap: { name: 'Armor Piercing', n: 8, cd: 0.2, c: [0.92, 0.95, 1], kick: 2.0, say: 'Straight Through Cover' },
   ric: { name: 'Ricochet', n: 8, cd: 0.14, c: [0.3, 1, 0.42], kick: 1.1, say: 'One Round, Four Men' },
   arc: { name: 'Stun Arc', n: 8, cd: 0.2, c: [0.3, 0.68, 1], kick: 1.0, say: 'They Drop Their Guns' },
   tri: { name: 'Triple Shot', n: 10, cd: 0.16, c: [1, 0.82, 0.18], kick: 1.5, say: 'Three Rounds Find Three Men' }
@@ -84,8 +84,8 @@ export function fireRound(o, d, mz) { const k = SP.k, K = KINDS[k], r = probe(o,
   const shot = (dd, R, x) => { streak(mz, R.p, c, 0.035); if (R.h && !R.h.e.D.civ) hitCrook(R.h, dd, R.h.e.D.boss ? (x ? 0.35 : 1) : 1.5, 1); else if (R.q) hitStage(R.q, o, dd); else if (R.g) heli(R.g, o, dd, 1); else if (!R.none) sparks(R.p.x, R.p.y, R.p.z, 5, [1, 0.85, 0.55], 6); return !!((R.h && !R.h.e.D.civ) || R.q || R.g) };
   hit = shot(d, r); for (let i = 0; i < 2; i++) { const m = men[i], dd = new V3(); if (m) dd.subVectors(m.q, o).normalize(); else dd.copy(d).addScaledVector(_a.set(1, 0, 0).applyQuaternion(cam.quaternion), (i ? 1 : -1) * 0.012).normalize(); hit = shot(dd, probe(o, dd), true) || hit } return hit }
 /* the High-Ex burst: only the hot start of the flipbook (its later frames are a flat red ball), then streaks, thrown grit and dark smoke */
-function bang(x, y, z) { FX.boom.add({ x, y, z, life: 0.34, s0: 3.2, s1: 5.0, r: rnd(-.3, .3), f0: 0, f1: 9, a0: 1, a1: 0, fade: 0.5 }); FX.flashS.add({ x, y, z, life: 0.08, s0: 3.6, s1: 5, c: [1, 0.95, 0.85], a0: 1, a1: 0 }); FX.glow.add({ x, y, z, life: 0.35, s0: 7, s1: 4, c: [1, 0.55, 0.2], a0: 0.7, a1: 0 });
-  for (let i = 0; i < 12; i++) { const a = rnd(0, 6.28), u = rnd(1, 4); FX.puff.add({ x: x + Math.cos(a) * 0.4, y: y + rnd(-.2, .4), z: z + Math.sin(a) * 0.4, vx: Math.cos(a) * u, vy: rnd(0.6, 2.4), vz: Math.sin(a) * u, life: rnd(0.6, 1.2), s0: 0.8, s1: rnd(1.8, 2.8), c: i < 4 ? [0.95, 0.5, 0.2] : [0.3, 0.28, 0.27], a0: 0.6, a1: 0, drag: 3, vr: rnd(-1, 1), fade: 0.12 }) }
+export function bang(x, y, z) { airBlast({ x, y, z, life: 0.34, s0: 3.2, s1: 5.0, r: rnd(-.3, .3), f0: 0, f1: 9, a0: 1, a1: 0, fade: 0.5 }); FX.flashS.add({ x, y, z, life: 0.08, s0: 3.6, s1: 5, c: [1, 0.95, 0.85], a0: 1, a1: 0 }); FX.glow.add({ x, y, z, life: 0.35, s0: 7, s1: 4, c: [1, 0.55, 0.2], a0: 0.7, a1: 0 });
+  if (!SHARE.on) for (let i = 0; i < 12; i++) { const a = rnd(0, 6.28), u = rnd(1, 4); FX.puff.add({ x: x + Math.cos(a) * 0.4, y: y + rnd(-.2, .4), z: z + Math.sin(a) * 0.4, vx: Math.cos(a) * u, vy: rnd(0.6, 2.4), vz: Math.sin(a) * u, life: rnd(0.6, 1.2), s0: 0.8, s1: rnd(1.8, 2.8), c: i < 4 ? [0.95, 0.5, 0.2] : [0.3, 0.28, 0.27], a0: 0.6, a1: 0, drag: 3, vr: rnd(-1, 1), fade: 0.12 }) }
   for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28), u = rnd(4, 10); FX.lines.add({ p: [x, y, z], v: [Math.cos(a) * u, rnd(1, 7), Math.sin(a) * u], len: 0.09, grav: 9, life: rnd(0.35, 0.8), w: 0.05, c: [1, 0.65, 0.25] }) } sparks(x, y, z, 18, [1, 0.75, 0.35], 11); flash(x, y, z, 9, 0.25, 0xff9a4a, 14) }
 /* the next jump of a ricochet */
 function hop(p, not, left, n) { if (!left) { if (n > 1) SP.hook.onMulti && SP.hook.onMulti('ric', n); return } const m = near(p, 9, 1, not)[0]; if (!m) { hop(p, not, 0, n); return } after(0.07, () => { not.add(m.e); if (!alive(m.e)) { hop(p, not, left - 1, n); return } chest(m.e, _a); streak(p, _a, KINDS.ric.c, 0.05, 0.12); snd('bric', { vol: 0.7, x: _a.x, z: _a.z, gap: 0.02 }); const d = _b.subVectors(_a, p).normalize().clone(), q = _a.clone(); hitCrook({ e: m.e, zone: 'chest', t: 1, p: q.clone() }, d, 1.5, 1); hop(q, not, left - 1, n + 1) }) }
