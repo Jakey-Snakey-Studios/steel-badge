@@ -29,7 +29,7 @@ const take = () => { sweep(); if (others()) return false; try { fs.mkdirSync(LOC
 async function stop(why) { console.log('STOPPED: ' + why); clearInterval(watch); setTimeout(() => process.exit(4), 6000); /* leaving also ends the browser */ await Promise.allSettled([...brs].map(b => b.close())); process.exit(4) }
 async function hold() {
   if (users++) return; const T0 = Date.now(); let why = '';
-  for (;;) { if (why = await taken()) ; else if (!take()) why = 'another test holds the card'; else { const a = await smi(); await zz(700); const b = await smi(); if (a && b && b[0] <= env('START', 70) && Math.min(a[1], b[1]) < 40 && b[2] < 5000) break; why = `card is busy or warm (${b})`; free() }
+  for (;;) { if (why = await taken()) ; else if (!take()) why = 'another test holds the card'; else { const a = await smi(); await zz(700); const b = await smi(); if (a && b && b[0] <= env('START', 70) && Math.min(a[1], b[1]) < 40 && b[2] < env('MEM', 5000)) break; why = `card is busy or warm (${b})`; free() }
     if (Date.now() - T0 > env('WAIT', 540) * 1000) { console.log('NOT RUN: ' + why); process.exit(3) } await zz(4000 + Math.random() * 2000) }
   const T1 = Date.now(), lim = Math.min(600, env('LIMIT', 600)); let blind = 0, busy = false, n = 0, odd = 0; top = 0; console.log(`card taken after ${Math.round((T1 - T0) / 1000)} s`);
   watch = setInterval(async () => { if (busy) return; busy = true; const v = await smi(1); if (!v) { if (++blind > 4) return stop('the heat reading failed') } else { blind = 0; top = Math.max(top, v[0]); if (v[0] >= 85) return stop(v[0] + ' C'); if (v[2] > 6500) return stop(v[2] + ' MB') }
