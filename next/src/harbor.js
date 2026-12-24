@@ -403,19 +403,24 @@ mapN.xy*=normalScale*mix(1.0,0.35,smoothstep(20.0,90.0,length(vViewPosition)));n
         quad(ax, az, bx, bz, -1.2, 3.05, u, u1, 0, 4.25 / 5.3, A);
         if (i === 0) { /* the gangway gap at z -47.6..-49.2 on the pier side */
           const f = t => [ax + (bx - ax) * t, az + (bz - az) * t], t0 = (47.4 - 47) / 33, t1 = (49.4 - 47) / 33;
-          const [c0x, c0z] = f(t0), [c1x, c1z] = f(t1); quad(ax, az, c0x, c0z, 3.05, 4.1, u, u + t0 * L / 8, 4.25 / 5.3, 1, A); quad(c1x, c1z, bx, bz, 3.05, 4.1, u + t1 * L / 8, u1, 4.25 / 5.3, 1, A) }
+          /* 0.13.0: and a second one at z -54.6..-56.6, where the cop comes back down */
+          const t2 = (54.6 - 47) / 33, t3 = (56.6 - 47) / 33, [c0x, c0z] = f(t0), [c1x, c1z] = f(t1), [c2x, c2z] = f(t2), [c3x, c3z] = f(t3);
+          quad(ax, az, c0x, c0z, 3.05, 4.1, u, u + t0 * L / 8, 4.25 / 5.3, 1, A); quad(c1x, c1z, c2x, c2z, 3.05, 4.1, u + t1 * L / 8, u + t2 * L / 8, 4.25 / 5.3, 1, A); quad(c3x, c3z, bx, bz, 3.05, 4.1, u + t3 * L / 8, u1, 4.25 / 5.3, 1, A) }
         else quad(ax, az, bx, bz, 3.05, 4.1, u, u1, 4.25 / 5.3, 1, A);
         u = u1 }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); add(g, hm);
       /* inner bulwark: the same outline pulled in 0.18 m, faces turned inward */
       const cx = -15, cz = -61.8, Q = P.map(([x, z]) => [cx + (x - cx) * (1 - 0.18 / 7), cz + (z - cz) * (1 - 0.18 / 22.5)]);
-      for (let i = 0; i < Q.length; i++) { const [ax, az] = Q[(i + 1) % Q.length], [bx, bz] = Q[i]; quad(ax, az, bx, bz, 3.05, 4.1, 0, Math.hypot(bx - ax, bz - az) / 2, 0, 0.55, B) }
+      for (let i = 0; i < Q.length; i++) { const [ax, az] = Q[(i + 1) % Q.length], [bx, bz] = Q[i]; if (i === 0) { for (const [z0, z1] of [[bz, -47.4], [-49.4, -54.6], [-56.6, az]]) quad(ax, z1, bx, z0, 3.05, 4.1, 0, Math.abs(z1 - z0) / 2, 0, 0.55, B); continue } quad(ax, az, bx, bz, 3.05, 4.1, 0, Math.hypot(bx - ax, bz - az) / 2, 0, 0.55, B) }
       const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g2.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); add(g2, bm);
       /* the bulwark cap and the deck (deck shape is the inner outline, at 3.05) */
       const sh = new THREE.Shape(); Q.forEach(([x, z], i) => i ? sh.lineTo(x, -z) : sh.moveTo(x, -z)); sh.closePath();
       const dg = new THREE.ShapeGeometry(sh); dg.rotateX(-Math.PI / 2); dg.translate(0, 3.05, 0); metricUV(dg, 3); add(dg, mat('deck', { r: 0.8 }), false);
-      const ring = new THREE.Shape(); P.forEach(([x, z], i) => i ? ring.lineTo(x, -z) : ring.moveTo(x, -z)); ring.closePath(); const hole = new THREE.Path(); [...Q].reverse().forEach(([x, z], i) => i ? hole.lineTo(x, -z) : hole.moveTo(x, -z)); hole.closePath(); ring.holes.push(hole);
-      const cg = new THREE.ShapeGeometry(ring); cg.rotateX(-Math.PI / 2); cg.translate(0, 4.1, 0); metricUV(cg, 2); add(cg, bm, false);
+      /* the cap, edge by edge, left open over both gangways */
+      { const v = [], tri = (a, b, c) => v.push(a[0], 4.1, a[1], b[0], 4.1, b[1], c[0], 4.1, c[1]), strip = (a, b, c, d) => { tri(a, c, b); tri(b, c, d) }, on = (p, q, z) => [p[0] + (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1]), z];
+        for (let i = 0; i < P.length; i++) { const p = P[i], p2 = P[(i + 1) % P.length], q = Q[i], q2 = Q[(i + 1) % Q.length]; if (i) { strip(p, p2, q, q2); continue } for (const [a, b] of [[null, -47.4], [-49.4, -54.6], [-56.6, null]]) strip(a === null ? p : on(p, p2, a), b === null ? p2 : on(p, p2, b), a === null ? q : on(q, q2, a), b === null ? q2 : on(q, q2, b)) }
+        const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); const nn = []; for (let k = 0; k < v.length; k += 9) { const up = (v[k + 5] - v[k + 2]) * (v[k + 6] - v[k]) - (v[k + 3] - v[k]) * (v[k + 8] - v[k + 2]); if (up < 0) { for (let m = 0; m < 3; m++) { const t = v[k + 3 + m]; v[k + 3 + m] = v[k + 6 + m]; v[k + 6 + m] = t } } nn.push(0, 1, 0, 0, 1, 0, 0, 1, 0) }
+        cg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); cg.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(v.length / 3 * 2), 2)); metricUV(cg, 2); add(cg, bm, false) }
       addBox(-15, -62, 7, 22.5, 0, 3.05);
       /* the ship's name and draft marks, painted on the pier side */
       decal('decals', [0, 0, 512, 96], 7.5, 1.4, -7.97, 2.1, -64, Math.PI / 2); decal('decals', [0, 144, 64, 512], 0.6, 3.6, -7.97, 0.9, -53.5, Math.PI / 2); decal('decals', [0, 144, 64, 512], 0.6, 3.6, -7.97, 0.9, -78.5, Math.PI / 2) }
@@ -427,14 +432,17 @@ mapN.xy*=normalScale*mix(1.0,0.35,smoothstep(20.0,90.0,length(vViewPosition)));n
       for (const x of [-19.5, -10.5]) { cyl(x, -71.6, 0.05, 3.05, 4.6, steel, 1, 1, 6) } sign('noent', 0.7, 0.7, -15, 4.0, -71.97, 0, 0.04) }
     /* deck cargo: containers lashed down the middle, a deck crane, coils of gear */
     for (const [z, n, p] of [[-45.5, 2, 0], [-52, 1, 1], [-58.5, 2, 2]]) for (let i = 0; i < n; i++) container(-15, 3.05 + i * 2.6, z, Math.PI / 2 + (i ? 0.03 : 0), p * 2 + i + 1);
+    /* 0.13.0: the deck is a stop of its own now: its containers stop rounds, and crates give the crew cover */
+    for (const [z, n] of [[-45.5, 2], [-52, 1], [-58.5, 2]]) addBox(-15, z, 1.22, 3.03, 0, 3.05 + n * 2.6).m = 'metal';
+    for (const [x, z, k] of [[-12.4, -60.6, 0], [-9.3, -62.4, 1]]) { crate(x, z, 1.05, 3.05, CK[k]); addBox(x, z, 0.525, 0.525, 0, 4.1).m = 'wood' }
     { cyl(-18.6, -66, 0.7, 3.05, 7.0, ys, 2, 2, 12); mbox(-19.4, -17.8, 7.0, 8.4, -67.0, -65.0, ys, 2); beam(new V3(-18.6, 7.8, -66), new V3(-13.2, 13.5, -64.5), 0.45, ys); beam(new V3(-13.2, 13.5, -64.5), new V3(-13.2, 6.2, -64.5), 0.03, steel); addBox(-18.6, -66, 0.8, 0.8, 0, 7) }
     put('drum_blue', -11.0, -69.2, 0.2, { y: 3.05 }); put('drum_red', -10.4, -69.6, 1.0, { y: 3.05 }); put('ibc', -19.2, -70.0, 0.3, { y: 3.05, s: 1.5 });
     /* the gangway from the pier up to the deck, with hand ropes */
-    { const G = new THREE.Group(), L = 4.5, ang = Math.atan2(3.05, 3.2);
+    for (const gz of [-48.4, -55.6]) { const G = new THREE.Group(), L = 4.5, ang = Math.atan2(3.05, 3.2);
       const tr = new THREE.Mesh(metricUV(new THREE.BoxGeometry(L, 0.08, 1.2), 1), grate); G.add(tr);
       for (const s of [-0.6, 0.6]) { const r = new THREE.Mesh(metricUV(new THREE.BoxGeometry(L, 0.05, 0.05), 1), ys); r.position.set(0, 1.0, s); G.add(r); const k = new THREE.Mesh(metricUV(new THREE.BoxGeometry(L, 0.18, 0.04), 1), steel); k.position.set(0, 0.1, s); G.add(k);
         for (const t of [-1.8, 0, 1.8]) { const p = new THREE.Mesh(metricUV(new THREE.BoxGeometry(0.04, 1.0, 0.04), 1), steel); p.position.set(t, 0.5, s); G.add(p) } }
-      G.position.set(-6.6, 1.5, -48.4); G.rotation.z = -ang; G.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true } }); ROOT.add(G) }
+      G.position.set(-6.6, 1.5, gz); G.rotation.z = -ang; G.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true } }); ROOT.add(G) }
     /* mooring lines from the ship's rail to the pier bollards */
     for (const [z0, z1] of [[-44, -42], [-72, -78]]) beam(new V3(-8.1, 3.9, z0), new V3(-5.4, 0.5, z1 < -76 ? -75.4 : z1), 0.035, mat('pallet', { c: 0xd8c8a0 }));
     // pier crates and the forklift bay at the end

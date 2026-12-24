@@ -42,7 +42,7 @@ ST.soot = [SOOT, SOOTG];
 
 function medGlow(x, y, z) { snd('ping', { vol: 0.6 }); snd('radio', { vol: 0.35, delay: 0.1 }); for (let i = 0; i < 10; i++) FX.glow.add({ x: x + rnd(-0.2, 0.2), y: y + rnd(-0.1, 0.2), z: z + rnd(-0.2, 0.2), vy: rnd(0.8, 1.8), life: rnd(0.4, 0.7), s0: 0.3, s1: 0.05, c: [0.4, 1, 0.55], a0: 0.9, a1: 0 }) }
 /* 0.10.0: a field kit flies off a downed man, hangs in the air part of the way to the cop and is gone in five seconds: shoot it for a badge */
-export function dropKit(o, x, y, z) { if (!o || ST.kit) return false; S.add(o); const k = 0.3; ST.kit = { o, p: new V3(x, y, z), a: new V3(x, y, z), b: new V3(x + (cam.position.x - x) * k, 1.75, z + (cam.position.z - z) * k), t: 0, T: 5 }; o.position.copy(ST.kit.p); return true }
+export function dropKit(o, x, y, z) { if (!o || ST.kit) return false; S.add(o); const k = 0.3; ST.kit = { o, p: new V3(x, y, z), a: new V3(x, y, z), b: new V3(x + (cam.position.x - x) * k, Math.max(1.75, cam.position.y + 0.13), z + (cam.position.z - z) * k), t: 0, T: 5 }; o.position.copy(ST.kit.p); return true }
 function stepKit(dt) { const k = ST.kit; if (!k) return; k.t += dt; if (k.t > k.T) { S.remove(k.o); ST.kit = null; return } const u = clamp(k.t / 0.7, 0, 1), e = 1 - (1 - u) ** 2; k.p.lerpVectors(k.a, k.b, e); k.p.y += Math.sin(u * Math.PI) * 0.6 + Math.sin(k.t * 3) * 0.04 * u; k.o.position.copy(k.p); k.o.rotation.set(0.25, k.t * 2.4, 0);
   k.o.visible = k.t < k.T - 1.2 || (k.t * 9 | 0) % 2 === 0; if (k.o.visible) FX.glow.add({ x: k.p.x, y: k.p.y, z: k.p.z, life: CLOCK.h, s0: 1.5, c: [0.3, 1, 0.5], a0: 0.3, a1: 0.3 }) }
 
