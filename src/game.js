@@ -5,13 +5,13 @@
 // Built on the studio's light-gun engine (core, world, fx, audio, cast); the level is harbor.js, the episode levels.js.
 import { TOUCH, THREE, $, S, R, cam, glowTex, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, fullRes, POST } from './core.js';
 import { loadSfx, snd, strike as bulletHit, music, musicSpeed, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
-import { initFX, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight, burst, armourHit, warmFX } from './fx.js';
+import { initFX, explosion, carBlast, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight, burst, armourHit, warmFX, loadShared, SHARE } from './fx.js';
 import { LEVELS } from './levels.js';
 import { openDoor, resetDoors, stepDoors, DOORS, medKit, ammoBox } from './harbor.js';
 import { PIC } from './post.js';
 import { W, LV, useLevel, lights, rayCover3, stepWorld } from './world.js';
 import { play } from './cast.js';
-import { SP, KINDS, css as roundCss, roundHooks, fireRound, pickCap, takeCap, countKill, countBoss, dropCap, load as loadRound, stepRounds, resetRounds } from './rounds.js';
+import { SP, KINDS, css as roundCss, roundHooks, fireRound, bang, pickCap, takeCap, countKill, countBoss, dropCap, load as loadRound, stepRounds, resetRounds } from './rounds.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage, dropKit } from './stage.js';
 import { OX, LIFTS, stepTower, resetTower, showAllTower, smashSky } from './tower.js';
 import { enterRun, drawTop, setupBoard } from './board.js';
@@ -801,7 +801,7 @@ $('bNext').onclick = nextLevel; $('bMenu').onclick = toTitle; $('bCont').onclick
 $('pResume').onclick = resume; $('pRestart').onclick = () => { resume(); start(G.lv || 0) }; $('pQuit').onclick = toTitle;
 /* 0.8.0: the artists whose CC BY work is in play (full list with links: CREDITS.md) */
 const CREDITS = [['Characters', 'Adobe Mixamo; DJMaesen; entropy9ine; syedabbas0815'], ['First-Person Gun', '"Cyberpunk Pistol" by asdasd1211'], ['Gunship', '"AH-1W Supercobra Attack Helicopter" by MirzaArrafiERV_45'], ['Vehicles', '"Mercedes Benz Sprinter 2006" by Max; "Range Rover Evoque" by minghauLoh; "Generic Civil Service Vehicles Pack" by Comrade1280'],
-  ['Effects', '"Machine Gun Muzzle Flash Test Effect" by maxi.ariani; Kenney'], ['Props, Sky And Surfaces', 'Poly Haven; ambientCG; Quaternius (CC0)'], ['Sound', 'Sonniss GDC Bundles; audible-edge (CC0)'], ['Music', 'Holst, "Mars", United States Air Force Heritage of America Band'], ['Lettering', 'Sofia Sans, SIL Open Font License']];
+  ['Effects', '"Machine Gun Muzzle Flash Test Effect" by maxi.ariani; Unity Labs flipbooks (CC0); Kenney'], ['Props, Sky And Surfaces', 'Poly Haven; ambientCG; Quaternius (CC0)'], ['Sound', 'Sonniss GDC Bundles; audible-edge (CC0)'], ['Music', 'Holst, "Mars", United States Air Force Heritage of America Band'], ['Lettering', 'Sofia Sans, SIL Open Font License']];
 /* 0.9.0 sheets (Settings, How To Play, What's New, Credits) open over the title or the pause screen; Back, B or Esc closes the one on top */
 const SHEETS = ['ini', 'top', 'set', 'how', 'changes', 'cred'], lst = (h, l) => `<h4>${h}</h4><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
 function sheet() { const id = SHEETS.find(i => $(i).classList.contains('on')); if (!id) return false; $(id).classList.remove('on'); return true }
@@ -825,7 +825,7 @@ function steadyMats(root) { const kinds = new Map();
 /* the combo line used to fade in over the score's blurred drop shadow, which made the browser redraw the score a slower way: a 30 to 40 ms stall on the first combo.
    The combo now shows at once, spent rounds go dark at once, and the figures use a plain text shadow */
 for (const id of ['cb', 'cbar']) $(id).style.transition = 'none';
-for (const id of ['sc', 'st']) { $(id).style.filter = 'none'; $(id).style.textShadow = '0 2px 5px rgba(0,0,0,.45)' }
+for (const id of ['sc', 'st']) { $(id).style.filter = 'none'; $(id).style.textShadow = '0 2px 7px rgba(0,0,0,.75)' }
 { const st = document.createElement('style'); st.textContent = '#amb i{transition:none!important}'; document.head.appendChild(st) }
 /* the lettering, badges and rings are drawn by the browser on the same graphics card, and the first of each kind stalled the picture 35 to 65 ms mid-fight.
    So every kind is shown once while the game is still loading, too faint to see: numbers, pop-ups in each colour, banner, boss bar, reload sign, powered rounds, rings at three sizes, cracked glass */
@@ -845,7 +845,7 @@ async function warmHud() { const zz = ms => new Promise(r => setTimeout(r, ms)),
   W.R = R; LOAD.onProg = k => $('ld').textContent = 'Loading ' + Math.round(k * 100) + '%';
   S.fog = new THREE.Fog(S.fog.color.getHex(), 34, 120);
   initFX(); lights();
-  await Promise.all([lvLoad(0), loadCrooks(), loadSfx(), loadFP()]); await loadCop(FPG.hands && FPG.hands.scene);
+  await Promise.all([loadShared(), lvLoad(0), loadCrooks(), loadSfx(), loadFP()]); await loadCop(FPG.hands && FPG.hands.scene);
   useLevel(LEVELS[0].id); dayLook();
   R.shadowMap.autoUpdate = false;  /* the sun's shadows redraw every other frame */
   W.P = P; W.EN = []; buildVM();
@@ -873,7 +873,7 @@ async function warmHud() { const zz = ms => new Promise(r => setTimeout(r, ms)),
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup \u00b7 Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 
 // ---------- test hook ----------
-window.__da = { endScreen, SP, KINDS, resetRounds, loadRound, dropCap, takeCap, fireRound, RX, COP, startReflex, resetReflex, dive, earn, heal, loseLife, startBeat, HELI, LIFTS, stepTower, stepHeli, ST, pickStage, hitStage, sendMover, throwBottle, resetStage, G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, VMR, get ROUTE() { return ROUTE }, get STOPS() { return STOPS }, LEVELS, LV, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, startReload, spawnCrook, crookRay, hitCrook, startStop, seen, THREE, rayCover3, routeAt, stepCrooks, clearCrooks, stepStage,
+window.__da = { SHARE, FX, burstAt: { explosion, carBlast, bang }, endScreen, SP, KINDS, resetRounds, loadRound, dropCap, takeCap, fireRound, RX, COP, startReflex, resetReflex, dive, earn, heal, loseLife, startBeat, HELI, LIFTS, stepTower, stepHeli, ST, pickStage, hitStage, sendMover, throwBottle, resetStage, G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, VMR, get ROUTE() { return ROUTE }, get STOPS() { return STOPS }, LEVELS, LV, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, startReload, spawnCrook, crookRay, hitCrook, startStop, seen, THREE, rayCover3, routeAt, stepCrooks, clearCrooks, stepStage,
   manual(on) { G.manual = on },
   /* QA: one 1/60 s step and draw, timed through a 1-pixel read so the GPU's share counts too (ms) */
   timedTick(dt = 1 / 60) { const g = R.getContext(), px = new Uint8Array(4), t0 = performance.now(); tick(dt, true); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t0 }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight },

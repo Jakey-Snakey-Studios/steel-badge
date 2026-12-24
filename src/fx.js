@@ -1,7 +1,8 @@
 // Effects, all batched: billboard sprite sheets, tracers and sparks, ground decals, blob shadows, debris.
 // Each batch is one draw call however many are alive.
-import { THREE, S, cam, TOUCH, rnd, fxTex, glowTex, shake, hitStop, CLOCK } from './core.js';
+import { THREE, S, R, cam, TOUCH, rnd, fxTex, glowTex, shake, hitStop, CLOCK } from './core.js';
 import { snd , blastSound } from './audio.js';
+import { createFx } from 'three/addons/jss-fx.js';
 
 // ---------- billboard sprite sheets ----------
 // flipbooks blend between neighbouring frames (0.14.0: smoother explosions); random-frame sheets don't (blend = 0)
@@ -172,6 +173,7 @@ export function initFX() {
   FX.blobs = new Blobs(TOUCH ? 280 : 420);  // 0.29.0: room for the horde (was 64)
 }
 export function stepFX(dt) {
+  if (FXS) FXS.step(dt, cam);
   FX.needles.step(dt);
   for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'burst', 'impact', 'arm']) FX[k].step(dt);
   FX.lines.step(dt); FX.lasers.step(dt); FX.chunks.step(dt); stepWaves(dt);
@@ -183,9 +185,22 @@ export function warmFX(x, y, z) {
   for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'burst', 'impact', 'arm']) FX[k].add({ x, y, z, life: 9, s0: 0.3, f0: 0 });
   armourHit(null, x, y, z, 8); tracer(x, y, z, x + 0.5, y, z); FX.lasers.add({ A: [x, y, z], B: [x + 0.5, y, z], life: 9, w: 0.05, c: [1, 0.1, 0.1] });
   for (const k of ['scorch', 'blood', 'ichor', 'rings']) FX[k].add(x, z, 0.5);
-  FX.chunks.add({ x, y, z, vx: 0, vy: 0, vz: 0, s: [0.1, 0.1, 0.1], col: new THREE.Color(0x3e3b38), life: 9 }); stepFX(0.001) }
+  FX.chunks.add({ x, y, z, vx: 0, vy: 0, vz: 0, s: [0.1, 0.1, 0.1], col: new THREE.Color(0x3e3b38), life: 9 });
+  if (FXS) for (const n in FXS.sheets) FXS.sheets[n].add({ x, y, z, life: 9, s0: 0.3, a0: 0.5, near: 0 }); stepFX(0.001) }
+/* the studio's shared explosions, fire and smoke (lib/jsm/jss-fx.js, pictures in assets/fxs). A blast is all new or all old, never a mix. ?fx=0 keeps the old ones, and so does a failed download */
+let FXS = null; export const SHARE = { on: false, get s() { return FXS } };
+export async function loadShared() { if (new URLSearchParams(location.search).get('fx') === '0') return;
+  const f = createFx({ S, base: 'assets/fxs/', lite: TOUCH, renderer: R, budget: TOUCH ? 3 : 6, use: TOUCH ? ['boom_a', 'burst', 'smoke', 'fire', 'flame'] : ['boom_hd', 'boom_a', 'boom_b', 'burst', 'smoke', 'cloud', 'fire', 'flame'] });
+  const got = await f.ready; for (const n in f.sheets) { const m = f.sheets[n].mesh; if (m) { m.layers.set(1); m.material.toneMapped = false; m.material.uniforms.hot.value *= 0.3 } }   /* drawn over the finished picture like the other effects */
+  if (got.includes(null)) { f.clear(); return } FXS = f; SHARE.on = true }
+/* a blast at a point, or false when the old ones should draw it */
+export function sharedBlast(x, y, z, size, o = {}) { if (!FXS || !SHARE.on) return false; if (size > 0.05) FXS.explosion(x, y, z, size, { smoke: 0.4, skirt: false, tongues: false, ...o }); return true }
+/* a blast in the air, for everything that used to throw one flipbook card */
+/* quick and clean: a fireball that is gone in about a second, with no smoke column, so the men behind it can be seen and shot */
+export function airBlast(o) { if (!FXS || !SHARE.on) { FX.boom.add(o); return } const { x, y, z } = o, s = o.s1, L = FXS.sheets, k = L.boom_b.mesh && Math.random() < 0.5 ? L.boom_b : L.boom_a, life = Math.max(0.75, o.life * 1.5);
+  k.add({ x, y, z, vy: 0.4, life, s0: s * 0.7, s1: s * 1.1, r: rnd(-.35, .35), a0: 1, a1: 0, f1: 17, near: 0, gy: -9 }); L.fire.add({ x, y, z, life: 0.12, s0: s * 0.5, s1: s, a0: 0.9, a1: 0, gy: -9 }) }
 export const beginFX = () => FX.rings.clear();
-export function clearFX() { for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'burst', 'impact', 'arm', 'needles', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'ichor']) FX[k].clear() }
+export function clearFX() { if (FXS) FXS.clear(); for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'burst', 'impact', 'arm', 'needles', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'ichor']) FX[k].clear() }
 
 /* 0.3.0: a small bright starburst of 8 spikes (pale cyan-white), drawn once into a canvas */
 function burstTex() { const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), h = N / 2;
@@ -298,10 +313,11 @@ export function brass(x, y, z, dx, dz) {
 const BRASS = new THREE.Color(0xc89a3a), ROCK = new THREE.Color(0x3e3b38);
 // a big explosion: flipbook fireball, flame burst, sparks, lingering smoke, debris, scorch, light, shake and hit-stop
 export function explosion(x, z, size = 1, { loud = true, debris = true } = {}) {
-  FX.boom.add({ x, y: 1.4 * size, z, life: 1.15, s0: 5.5 * size, s1: 6.5 * size, r: rnd(-0.3, 0.3), f0: 0, f1: 27, a0: 1, a1: 0, fade: 0.45 });   /* 0.8.0: fades out while it still burns: its last frames are a solid black ball in daylight; the grey smoke below carries on */
-  for (let i = 0; i < (TOUCH ? 14 : 24) * size; i++) { const a = rnd(0, 6.28), u = rnd(0.3, 1);
+  const shared = sharedBlast(x, 0.9, z, size, { smoke: 0.5, skirt: true });
+  if (!shared) FX.boom.add({ x, y: 1.4 * size, z, life: 1.15, s0: 5.5 * size, s1: 6.5 * size, r: rnd(-0.3, 0.3), f0: 0, f1: 27, a0: 1, a1: 0, fade: 0.45 });   /* 0.8.0: fades out while it still burns: its last frames are a solid black ball in daylight; the grey smoke below carries on */
+  if (!shared) for (let i = 0; i < (TOUCH ? 14 : 24) * size; i++) { const a = rnd(0, 6.28), u = rnd(0.3, 1);
     FX.fire.add({ x: x + Math.cos(a) * 0.4, y: 0.6, z: z + Math.sin(a) * 0.4, vx: Math.cos(a) * 6 * u * size, vy: rnd(2, 6), vz: Math.sin(a) * 6 * u * size, life: rnd(0.35, 0.7), s0: rnd(1, 1.8) * size, s1: rnd(2, 3) * size, c: [1, rnd(0.6, 0.9), 0.5], a0: 1, a1: 0, drag: 4, vr: rnd(-2, 2) }) }
-  for (let i = 0; i < (TOUCH ? 6 : 10); i++) FX.smoke.add({ x: x + rnd(-1, 1), y: rnd(0.8, 2), z: z + rnd(-1, 1), vx: rnd(-1, 1), vy: rnd(0.6, 1.6), vz: rnd(-1, 1), life: rnd(2.6, 4), s0: 2 * size, s1: 5.2 * size, c: [0.9, 0.87, 0.84], a0: 0.26, a1: 0, drag: 0.9, vr: rnd(-.25, .25), fade: 0.25 });
+  if (!shared) for (let i = 0; i < (TOUCH ? 6 : 10); i++) FX.smoke.add({ x: x + rnd(-1, 1), y: rnd(0.8, 2), z: z + rnd(-1, 1), vx: rnd(-1, 1), vy: rnd(0.6, 1.6), vz: rnd(-1, 1), life: rnd(2.6, 4), s0: 2 * size, s1: 5.2 * size, c: [0.9, 0.87, 0.84], a0: 0.26, a1: 0, drag: 0.9, vr: rnd(-.25, .25), fade: 0.25 });
   FX.glow.add({ x, y: 1.2, z, life: 0.4, s0: 7 * size, s1: 5 * size, c: [1, 0.5, 0.18], a0: 0.6, a1: 0 });
   sparks(x, 0.8, z, TOUCH ? 14 : 26, [1, 0.7, 0.3], 14 * size);
   if (debris) for (let i = 0; i < (TOUCH ? 2 : 4); i++) { const a = rnd(0, 6.28), sp = rnd(4, 11) * size;
@@ -324,11 +340,11 @@ export function carBlast(x, z, size = 1.6) {
   explosion(x, z, size); hitStop(0.1);
   FX.flashS.add({ x, y: 1.4, z, life: 0.16, s0: 6 * size, s1: 9 * size, c: [1, 0.95, 0.85], a0: 1, a1: 0 });
   FX.glow.add({ x, y: 1.0, z, life: 0.7, s0: 11 * size, s1: 7 * size, c: [1, 0.42, 0.12], a0: 0.55, a1: 0 });
-  for (let i = 0; i < (TOUCH ? 10 : 16); i++) { const a = i / (TOUCH ? 10 : 16) * 6.28 + rnd(-0.15, 0.15), sp = rnd(7, 12) * size * 0.7;
+  const shared = FXS && SHARE.on; if (!shared) for (let i = 0; i < (TOUCH ? 10 : 16); i++) { const a = i / (TOUCH ? 10 : 16) * 6.28 + rnd(-0.15, 0.15), sp = rnd(7, 12) * size * 0.7;
     FX.puff.add({ x: x + Math.cos(a) * 1.2, y: 0.35, z: z + Math.sin(a) * 1.2, vx: Math.cos(a) * sp, vy: rnd(0.2, 0.8), vz: Math.sin(a) * sp, life: rnd(0.8, 1.3), s0: 1.1, s1: 3.2, c: [0.5, 0.46, 0.42], a0: 0.65, a1: 0, drag: 2.6, fade: 0.1 }) }
   for (let i = 0; i < (TOUCH ? 10 : 18); i++) { const a = rnd(0, 6.28), u = rnd(1, 6);
     FX.lines.add({ p: [x + rnd(-0.6, 0.6), rnd(1, 2.5), z + rnd(-0.6, 0.6)], v: [Math.cos(a) * u, rnd(4, 10), Math.sin(a) * u], len: 0.12, grav: 7, life: rnd(1, 2.1), w: 0.06, c: [1, 0.55, 0.18] }) }
-  for (let i = 0; i < (TOUCH ? 4 : 7); i++) FX.smoke.add({ x: x + rnd(-0.8, 0.8), y: rnd(1.5, 3), z: z + rnd(-0.8, 0.8), vx: rnd(-0.4, 0.4), vy: rnd(1.6, 2.8), vz: rnd(-0.4, 0.4), life: rnd(3.5, 5), s0: 2.2, s1: 6.5, c: [0.3, 0.29, 0.28], a0: 0.4, a1: 0, drag: 0.6, vr: rnd(-.2, .2), fade: 0.2 });
+  if (!shared) for (let i = 0; i < (TOUCH ? 4 : 7); i++) FX.smoke.add({ x: x + rnd(-0.8, 0.8), y: rnd(1.5, 3), z: z + rnd(-0.8, 0.8), vx: rnd(-0.4, 0.4), vy: rnd(1.6, 2.8), vz: rnd(-0.4, 0.4), life: rnd(3.5, 5), s0: 2.2, s1: 6.5, c: [0.3, 0.29, 0.28], a0: 0.4, a1: 0, drag: 0.6, vr: rnd(-.2, .2), fade: 0.2 });
   shockwave(x, z, 7.5 * size / 1.6);
 }
 export const FXTIME = () => CLOCK.t;
