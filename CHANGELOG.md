@@ -1,6 +1,6 @@
 # Steel Badge Changelog
 
-## Next build (not on the test page yet)
+## 0.14.0 (Dec 24, 2026), test page
 Menus, text and loading, reviewed screen by screen.
 - **Loading.** A real bar that counts every file as it arrives and every slice of the first draw; it only moves forward. A picture of the harbor sits behind it, with a tip under it. Each episode has its own bar.
 - **When a load fails** the game says so and offers Try Again. It used to hang on the loading screen. A browser with no 3D graphics gets its own message.

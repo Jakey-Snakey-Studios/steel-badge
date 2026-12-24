@@ -19,8 +19,9 @@ import { H as HELI, heliHooks, heliPart, startHeli, resetHeli, calmHeli, stepHel
 import { RX, COP, loadCop, warmCop, startReflex, stepReflex, stepCine, skipCine, resetReflex, reflexOn, charge, slowRound, wake } from './reflex.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.13.0';
+export const VERSION = '0.14.0';
 export const CHANGES = [
+  ['0.14.0', 'A loading bar that tracks the real progress, and a Try Again screen when a download fails.', 'Heavy waves and bosses arrive on a striped warning plate with an alarm.', 'Music and Sound Effects each have their own volume in Settings.', 'Bigger recorded explosions, fire and smoke.', 'Sharper picture, with worn surfaces and deeper contact shadows.', 'Smoother: effects no longer stall the picture the first time they appear.'],
   ['0.13.0', 'Pick Your Route: each episode splits once, and a shot chooses the way.', 'Four new stops: The Deck, The Far Pier, Stair Head and Pump House.', 'Two new mid-bosses, and beating one gives a badge back.', 'Hard mode, and a Top 10 with your initials.'],
   ['0.12.0', 'Powered rounds: shoot the ammunition box a crook drops and your gun loads High-Ex, Incendiary, Armor Piercing, Ricochet, Stun Arc or Triple Shot for a few shots.', 'Every stop now ends with a heavy wave, and its first man down always drops a powered round.'],
   ['0.11.1', 'The gunship flies like a real helicopter: it leans to move, flares to stop and hangs under its rotor. A stray billboard over the helipad is gone.', 'The dead melt into the ground instead of blinking out.'],
