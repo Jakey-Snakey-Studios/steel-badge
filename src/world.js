@@ -2,7 +2,7 @@
 // collision is a list of rotated boxes plus a 1 m nav grid with a flow field toward the player.
 import { THREE, S, TOUCH, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FX, explosion, flash, carBlast } from './fx.js';
+import { FX, SHARE, explosion, flash, carBlast } from './fx.js';
 import { snd } from './audio.js';
 
 export const W = { parts: [], boxes: [], cars: [], bars: [], fires: [], lamps: [], spawns: [], props: [], lampP: [], hydP: [], booms: [], dirty: true };
@@ -239,6 +239,11 @@ export function stepWorld(dt, px, pz) {
   if (W.mistT) W.mistT.value += dt;
   // fires: flames and smoke rising, flicker, nearest ones lit
   for (const f of W.fires) { f.t += dt; f.acc += dt;
+    /* the shared flame picture stands on the wreck in overlapping tongues, with a thin column of its own smoke */
+    if (SHARE.on) { if (f.acc > 0.16) { f.acc = 0; if (Math.hypot(f.x - px, f.z - pz) > 32) continue; const s = 1.5 * f.s + 0.3;
+      SHARE.s.sheets.flame.add({ x: f.x + rnd(-.45, .45) * f.s, y: f.y - 0.35, z: f.z + rnd(-.35, .35) * f.s, life: rnd(0.7, 1), s0: s * rnd(0.75, 1), s1: s * rnd(1, 1.25), foot: 1, a0: 0.75, a1: 0, fade: 0.25, gy: -9 });
+      if (f.emb && Math.random() < 0.8) FX.lines.add({ p: [f.x + rnd(-1, 1), f.y + 0.5, f.z + rnd(-1, 1)], v: [rnd(-.6, .6), rnd(2, 4), rnd(-.6, .6)], len: 0.08, grav: -0.5, life: rnd(1, 1.8), w: 0.05, c: [1, 0.55, 0.2] });
+      if (Math.random() < 0.45) SHARE.s.smoke(f.x, f.y + 0.9, f.z, 1.1 * f.s + 0.3, { v: 0.45, a: 0.3, rise: 1.3, vx: 0.3, vz: -0.3 }) } continue }
     if (f.acc > (TOUCH ? 0.11 : 0.06)) { f.acc = 0; const d = Math.hypot(f.x - px, f.z - pz); if (d > 32) continue;
       FX.fire.add({ x: f.x + rnd(-.5, .5) * f.s, y: f.y, z: f.z + rnd(-.4, .4) * f.s, vy: rnd(1.2, 2.4), vx: rnd(-.2, .2), vz: rnd(-.2, .2), life: rnd(0.5, 0.8), s0: rnd(0.8, 1.2) * f.s, s1: 0.3, c: [1, 0.75, 0.45], a0: 0.9, a1: 0, vr: rnd(-1, 1) });
       if (f.emb && Math.random() < 0.35) FX.lines.add({ p: [f.x + rnd(-1, 1), f.y + 0.5, f.z + rnd(-1, 1)], v: [rnd(-.6, .6), rnd(2, 4), rnd(-.6, .6)], len: 0.08, grav: -0.5, life: rnd(1, 1.8), w: 0.05, c: [1, 0.55, 0.2] });
