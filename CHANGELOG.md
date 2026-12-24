@@ -1,5 +1,17 @@
 # Steel Badge Changelog
 
+## Next build (not on the test page yet)
+Menus, text and loading, reviewed screen by screen.
+- **Loading.** A real bar that counts every file as it arrives and every slice of the first draw; it only moves forward. A picture of the harbor sits behind it, with a tip under it. Each episode has its own bar.
+- **When a load fails** the game says so and offers Try Again. It used to hang on the loading screen. A browser with no 3D graphics gets its own message.
+- **Warnings.** A heavy wave, a mid-boss and a boss come in on a striped warning plate with an alarm. Last Badge flashes under the badges when one is left.
+- **Settings.** Music and Sound Effects each have a volume. Crosshair Off now works without Light Gun on.
+- **Wording.** Badges, never lives; takedowns, never kills; American spelling; the reload sign names the button in the player's hand.
+- **Menu feel.** Screens slide in, the rank is stamped on, controller hints use the game's lettering.
+- **Effects.** Shared studio explosions, fire and smoke for drums, vehicles, High-Ex, firebombs and the gunship (?fx=0 keeps the old ones).
+- **Look.** The shared studio look, inside the game's own finishing pass: surface wear, contact shadows, sharpening and fine grain (?look=0 shows the picture without it).
+- **Smoother.** Every effect and every kind of HUD lettering is drawn once while loading, and the first combo no longer stalls the picture.
+
 ## 0.13.0 (Dec 24, 2026), test page
 Longer Episodes 1 and 2, and reasons to play them again (docs/plan-1.0.md).
 - **Pick a route.** Each episode forks once: two boards light up and a shot at either half of the screen chooses. Seven seconds, then it takes the way not played last time. Episode 1: Board The Ship or Stay On The Pier. Episode 2: Stair Head or Water Tank.

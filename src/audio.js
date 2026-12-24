@@ -3,7 +3,7 @@
 // shot plays at once. Groups play round-robin (never the same take twice in a row) with small pitch and level changes.
 // Buses: sfx and ambience go through the Web Audio graph; music is an <audio> element. Big blasts duck the ambience
 // and music for a moment, the way Helldivers-style shooters keep explosions on top.
-import { CAM } from './core.js';
+import { CAM, count } from './core.js';
 const AC = new (window.AudioContext || window.webkitAudioContext)();
 const master = AC.createGain(); master.gain.value = 0.9;
 // a gentle bus compressor keeps a 20-enemy fight from stacking into clipping
@@ -18,7 +18,7 @@ const G = {
 };
 const ONE = ['shotgun', 'pump', 'rocket', 'pistol', 'reload', 'rack', 'pin', 'sub', 'dalert', 'dcharge', 'hurt', 'swish', 'ping', 'click', 'radio', 'crumble', 'jet', 'ship', 'skid', 'vandoor', 'woodcrash', 'carboom', 'drumboom', 'bottle', 'ambcity', 'ambhum', 'ambfire', 'ambwind', 'rotor', 'liftdoor', 'lifthum', 'liftding', 'rxin', 'rxout', 'skylight', 'rhex', 'rap', 'rric', 'rarc', 'rload', 'rinc'];
 const NAMES = [...ONE, ...Object.entries(G).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + (i + 1)))];
-export const loadSfx = () => Promise.all(NAMES.map(n => fetch('sfx/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(d => BUF[n] = d).catch(() => {})));
+export const loadSfx = () => Promise.all(NAMES.map(n => (count.on('.mp3'), fetch('sfx/' + n + '.mp3')).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(d => BUF[n] = d).catch(() => {}).finally(() => count.off('.mp3'))));
 const last = {}, recent = {};
 function pick(n) { const k = G[n]; if (!k) return n; let i; do { i = 1 + (Math.random() * k | 0) } while (k > 1 && i === last[n]); last[n] = i; return n + i }
 // live voices per group, kept as their end times: keeps a horde from turning into a wall of moans. 0.33.2: counted by end

@@ -13,7 +13,7 @@ const V3 = THREE.Vector3;
 export const KINDS = {
   hex: { name: 'High-Ex', n: 6, cd: 0.26, c: [1, 0.48, 0.1], kick: 1.8, say: 'Everything Near It Goes Down' },
   inc: { name: 'Incendiary', n: 8, cd: 0.18, c: [1, 0.2, 0.12], kick: 1.2, say: 'Fire Spreads Man To Man' },
-  ap: { name: 'Armour Piercing', n: 8, cd: 0.2, c: [0.92, 0.95, 1], kick: 2.0, say: 'Straight Through Cover' },
+  ap: { name: 'Armor Piercing', n: 8, cd: 0.2, c: [0.92, 0.95, 1], kick: 2.0, say: 'Straight Through Cover' },
   ric: { name: 'Ricochet', n: 8, cd: 0.14, c: [0.3, 1, 0.42], kick: 1.1, say: 'One Round, Four Men' },
   arc: { name: 'Stun Arc', n: 8, cd: 0.2, c: [0.3, 0.68, 1], kick: 1.0, say: 'They Drop Their Guns' },
   tri: { name: 'Triple Shot', n: 10, cd: 0.16, c: [1, 0.82, 0.18], kick: 1.5, say: 'Three Rounds Find Three Men' }

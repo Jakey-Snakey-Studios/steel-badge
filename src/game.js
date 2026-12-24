@@ -3,8 +3,8 @@
 // the cursor (mouse, light gun, touch or pad) is the aim. Crooks step out of cover, a lock-on ring closes before each
 // one fires, hits land where they strike (crooks.js). This file is the rail, the cop's pistol and the arcade layer.
 // Built on the studio's light-gun engine (core, world, fx, audio, cast); the level is harbor.js, the episode levels.js.
-import { TOUCH, THREE, $, S, R, cam, glowTex, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, fullRes, POST } from './core.js';
-import { loadSfx, snd, strike as bulletHit, music, musicSpeed, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
+import { TOUCH, THREE, $, S, R, cam, glowTex, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, loadBegin, loadEnd, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, fullRes, POST } from './core.js';
+import { loadSfx, setMusicOn, setMusicVol, setSfxVol, snd, strike as bulletHit, music, musicSpeed, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, explosion, carBlast, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight, burst, armourHit, warmFX, loadShared, SHARE } from './fx.js';
 import { LEVELS } from './levels.js';
 import { openDoor, resetDoors, stepDoors, DOORS, medKit, ammoBox } from './harbor.js';
@@ -22,14 +22,14 @@ import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, cle
 export const VERSION = '0.13.0';
 export const CHANGES = [
   ['0.13.0', 'Pick Your Route: each episode splits once, and a shot chooses the way.', 'Four new stops: The Deck, The Far Pier, Stair Head and Pump House.', 'Two new mid-bosses, and beating one gives a badge back.', 'Hard mode, and a Top 10 with your initials.'],
-  ['0.12.0', 'Powered rounds: shoot the ammunition box a crook drops and your gun loads High-Ex, Incendiary, Armour Piercing, Ricochet, Stun Arc or Triple Shot for a few shots.', 'Every stop now ends with a heavy wave, and its first man down always drops a powered round.'],
+  ['0.12.0', 'Powered rounds: shoot the ammunition box a crook drops and your gun loads High-Ex, Incendiary, Armor Piercing, Ricochet, Stun Arc or Triple Shot for a few shots.', 'Every stop now ends with a heavy wave, and its first man down always drops a powered round.'],
   ['0.11.1', 'The gunship flies like a real helicopter: it leans to move, flares to stop and hangs under its rotor. A stray billboard over the helipad is gone.', 'The dead melt into the ground instead of blinking out.'],
   ['0.11.0 Room To Move', 'The bank tower rebuilt inside: stone, walnut and black marble, brass that shines, lamps that throw pools of light and floors that mirror the room. The vault has real steel deposit boxes, gold, cash and two great doors',
-    'SWAT men crash through the lobby skylight on their ropes, and hold on when you hit them', 'Your officer has a new finish: midnight blue armour, a struck metal badge, and both hands on the pistol in the roll',
-    'Reflex: rounds push rings through the air, dust hangs still, your brass floats, and colours split at the edges of the visor', 'The gunship has worn, riveted armour, dark glass and rotors that blur', 'Every round that lands on armour now shows a full hit star'],
+    'SWAT men crash through the lobby skylight on their ropes, and hold on when you hit them', 'Your officer has a new finish: midnight blue armor, a struck metal badge, and both hands on the pistol in the roll',
+    'Reflex: rounds push rings through the air, dust hangs still, your brass floats, and colors split at the edges of the visor', 'The gunship has worn, riveted armor, dark glass and rotors that blur', 'Every round that lands on armor now shows a full hit star'],
   ['0.10.0 Reflex', 'Reflex: clean shooting fills a meter under your badges. When it is full, the next shot that would have hit you becomes a dive: the camera cuts outside to show the officer leap, roll or slide clear, then you are back behind the gun with the world in slow motion and your trigger at full speed',
     'It fires by itself, also when you are outnumbered. Pull the trigger to cut the dive short and get straight to shooting. Takedowns in Reflex pay double',
-    'Your officer on screen for the first time: Port Halcyon Police armour, shield and visor',
+    'Your officer on screen for the first time: Port Halcyon Police armor, shield and visor',
     'Badges grow back: takedowns rebuild a lost badge (headshots and disarms count double), and the more you have lost, the quicker it goes. A stop cleared without a hit gives one back, and when you are down to two, a downed man drops a field kit: shoot it', 'The gunship\'s rockets now stay on screen all the way in, so every one can be shot down'],
   ['0.9.1', 'New title screen, menus and HUD: a navy slab with the harbor in full view beside it', 'A new heavy italic typeface that looks the same on every computer, phone and iPad', 'Settings, How To Play and Credits each have their own screen', 'Each episode has its own button on the title screen: shoot the one you want', 'Your rank is pinned up as a gold badge at the end', 'Bigger text everywhere, and it grows with your screen', 'Arrow keys and Enter work in every menu'],
   ['0.9.0', 'Episode 2, Tower Siege: storm the Halcyon Trust tower from the plaza to the roof', 'Five shootouts, two lift rides, and a gunship over the helipad: break its gun runs, shoot its rockets down and hit the engines'],
@@ -39,7 +39,7 @@ export const CHANGES = [
   ['0.8.11', 'The tattooed dealer holds his gun properly, with both hands round the grip'],
   ['0.8.10', 'Crooks stand square to you with their elbows out, so their gun arms no longer cut through their chests'],
   ['0.8.9', 'Full sharpness on scaled Windows screens: the game was dropping to two thirds of its pixels as it loaded', 'Every crook grips his gun with closed fingers and a proper support hand, aiming or at the ready'],
-  ['0.8.8', 'Rounds on SWAT and the boss now burst into white needles and an orange glow that build up the faster you hit them, so you can tell who is armoured'],
+  ['0.8.8', 'Rounds on SWAT and the boss now burst into white needles and an orange glow that build up the faster you hit them, so you can tell who is armored'],
   ['0.8.7', 'Bigger arcade hits with long sparks, sized against Time Crisis; containers get a raised steel and timber floor; every boot stands on the ground'],
   ['0.8.6', 'The dock boss struts out with his feet planted, and the masked firebomber carries his bottle upright and throws it overhand'],
   ['0.8.5', 'Hits now flash a crisp arcade star that lights up the crook, not a fireball, sparks and bullet streaks finally show, and your first shot no longer floods the screen'],
@@ -49,7 +49,7 @@ export const CHANGES = [
   ['0.8.2', 'Crooks never appear out of thin air: they come out of doors and open containers, slide down ropes from the warehouse roof, climb over edges, or step round real cover',
     'The pier and boss fights are closer: you push right up to them, and Brick Halloran kicks his way out of a container',
     'Shots go past the van and the car where you can see past them', 'Nobody walks through an open door any more', 'Fixed the flickering brick on the guard hut and the gap in the warehouse roof line',
-    'A new gun: a big futuristic police sidearm, with no hand or grip in the way', 'No more 60 fps cap: the game draws as fast as your screen does', 'The gun fires on the click itself, clicks made during a reload are kept, and hits no longer hold the trigger', 'Police lights and tyre dust look the same at any frame rate', 'The crosshair and gun follow the mouse without lag, and the walk between fights is quicker'],
+    'A new gun: a big futuristic police sidearm, with no hand or grip in the way', 'No more 60 fps cap: the game draws as fast as your screen does', 'The gun fires on the click itself, clicks made during a reload are kept, and hits no longer hold the trigger', 'Police lights and tire dust look the same at any frame rate', 'The crosshair and gun follow the mouse without lag, and the walk between fights is quicker'],
   ['0.8.1', 'Phones and iPads load smaller pictures, so the game should no longer run out of memory and close', 'PC graphics are unchanged, and a touchscreen PC now gets the full PC picture'],
   ['0.8.0', 'The docks relit: a real afternoon sky, sunlight and deep shadows, wet ground that mirrors the sky, ribbed steel, built crates, moving water, and a warehouse lit by its skylight and lamps',
     'Shoot the scenery: fuel drums and gas bottles blow up and take the crooks beside them, and the load hanging in the warehouse drops on whoever is under it',
@@ -73,7 +73,7 @@ export const CHANGES = [
     'Bodies lie a moment, then blink out, slowly at first and quicker at the end. Crooks who give up blink out too',
     'Running crooks no longer skate: their feet match the ground',
     'Nobody rises from inside a crate or walks through the wall beside a door, and the pier gunman steps out from behind a crate instead of out of the water'],
-  ['0.4.0 Arcade', 'A new cast: suited gunmen, dock thugs, SWAT-armoured guards, a hi-vis dock boss and five different hostages',
+  ['0.4.0 Arcade', 'A new cast: suited gunmen, dock thugs, SWAT-armored guards, a hi-vis dock boss and five different hostages',
     'The mid-90s arcade look: the scene draws at 384 lines with hard pixels and sharp low-resolution textures'],
   ['0.3.0 Sharper', 'Every hit now flashes the crook white for an instant and throws a small bright starburst where the round lands. Juggles still jolt and shove a falling body, with no launch into the air, and bodies stay about 3 seconds before they sink away',
     'Points pop up in a short list under your score instead of over the crooks',
@@ -81,7 +81,7 @@ export const CHANGES = [
     'The lock-on ring counts down from blue through green and yellow to red, sized to the crook, and every crook takes between 1.2 and 1.7 seconds to fire',
     'Real doors: crooks step out of the guard hut, the warehouse side doors, doors onto the catwalks and the ship\'s wheelhouse, and the door swings open just before they come through. Nobody pops up from behind the catwalk railings any more',
     'Sharper docks: signs, containers, walls and road paint are four times as detailed, and faces and clothes are twice as sharp',
-    'Crooks hold their guns properly in both hands, fingers closed round the grip, turned so you can see the gun. Guards wear helmets and vests, and the boss is bigger and armoured',
+    'Crooks hold their guns properly in both hands, fingers closed round the grip, turned so you can see the gun. Guards wear helmets and vests, and the boss is bigger and armored',
     'Your pistol now points straight at the crosshair',
     'Smoother: a steady 60 frames a second, everything prepared during loading, and shots can no longer pass through walls behind low cover',
     'Fixed: the hostage and one of the civilians could have their head turned into their chest'],
@@ -103,7 +103,8 @@ export const CHANGES = [
 // ---------- the arcade state ----------
 export const G = { state: 'load', score: 0, chain: 0, chainT: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, disarms: 0, lost: 0, conts: 0, stop: -1, beat: -1, phase: 'move',
   s: 0, acts: [], beatT: 0, stopTaken: 0, contT: 0, boss: null, bot: SHOWCASE, manual: false, paused: false, t0: 0, speedK: 0, stopNode: null, botShot: false, botCd: 0 };
-const SET = { lg: false, xh: true, easy: false, hard: false };
+const SET = { lg: false, xh: true, easy: false, hard: false, mus: 4, sfx: 4 };
+try { for (const k of ['mus', 'sfx']) { const v = localStorage.getItem('sb_' + k); if (/^[0-4]$/.test(v || '')) SET[k] = +v } } catch (e) {}
 try { SET.lg = localStorage.getItem('sb_lg') === '1'; SET.xh = localStorage.getItem('sb_xh') !== '0'; SET.easy = localStorage.getItem('sb_easy') === '1'; SET.hard = !SET.easy && localStorage.getItem('sb_hard') === '1' } catch (e) {}
 document.documentElement.classList.toggle('sc', SHOWCASE);
 if (SHOWCASE) document.documentElement.classList.add('sc-wait');
@@ -465,7 +466,7 @@ roundHooks({
 stageHooks({
   onBlast(it, n) { if (G.state !== 'play') return; if (n > 1) { const pts = 500 * n; addScore(pts); pop('+' + pts + (it.kind === 'load' ? ' Drop' : ' Blast') + ' \u00d7' + n, 'big') } },
   onBottle(n, hand) { if (G.state !== 'play') return; const pts = (hand ? 1000 : 500) * mult(); addScore(pts); earn(1); pop('+' + pts + ' Firebomb', 'big') },
-  onMed() { if (G.state !== 'play') return; if (P.lives < P.max) heal('+1 Life'); else { addScore(2000); pop('+2000 First Aid', 'big') } },
+  onMed() { if (G.state !== 'play') return; if (P.lives < P.max) heal('+1 Badge'); else { addScore(2000); pop('+2000 First Aid', 'big') } },
   onBurn() { loseLife(false) }
 });
 /* 0.9.0: what the gunship pays and costs */
@@ -514,16 +515,16 @@ function bossDown(e) {
   later(2.6, win);
 }
 /* 0.3.0 (genre rule): the score popup is a short line in a stack under the score, about 0.9 s, never at the crook. Newest on top, four at most */
-function pop(text, cls = '') { const box = $('pops'), d = document.createElement('div'); d.className = 'pop ' + cls; d.textContent = text; box.prepend(d); while (box.children.length > 4) box.lastChild.remove(); setTimeout(() => d.remove(), 900) }
+function pop(text, cls = '') { const box = $('pops'), d = document.createElement('div'); d.className = 'pop ' + cls; d.textContent = text.replace(/^\+(\d{4,})/, (_, n) => '+' + (+n).toLocaleString()); box.prepend(d); while (box.children.length > 4) box.lastChild.remove(); setTimeout(() => d.remove(), 900) }
 let xhT = 0; function xh(c) { const el = $('xh'); el.classList.remove('hit', 'kill'); el.classList.add(c); xhT = c === 'kill' ? 0.16 : 0.07 }
 
 // ---------- the director: the rail moves, stops, and each stop runs its beats. A beat is a script of acts (levels.js) ----------
 const _r = {};
 function startBeat(i) {
   const b = G.stopNode.stop.beats[i]; G.beat = i; G.beatT = 0; G.acts = b.acts.slice().sort((a, c) => a.t - c.t); G.evs = (b.ev || []).slice(); G.goal = Math.max(G.s, G.stopNode.s + (b.go || 0));   /* go: metres past the stop the cop has pushed up to by this beat */
-  if (b.surge) { SP.left = 1; banner('Heavy Wave', 'Watch For Powered Rounds'); snd('dalert', { vol: 0.4 }) }
-  if (b.mid) { banner(b.mid.name, b.mid.sub); $('bossN').textContent = b.mid.name; shake(0.2) }
-  if (b.boss) { const B = LVL.boss || { name: 'Boss', sub: '' }; banner(B.name, B.sub); music('boss'); $('bossN').textContent = B.name; shake(0.3) }
+  if (b.surge) { SP.left = 1; banner('Heavy Wave', 'Watch For Powered Rounds', true); snd('dalert', { vol: 0.4 }) }
+  if (b.mid) { banner(b.mid.name, b.mid.sub, true); snd('dalert', { vol: 0.4 }); $('bossN').textContent = b.mid.name; shake(0.2) }
+  if (b.boss) { const B = LVL.boss || { name: 'Boss', sub: '' }; banner(B.name, B.sub, true); snd('dalert', { vol: 0.4 }); music('boss'); $('bossN').textContent = B.name; shake(0.3) }
 }
 function startStop(ni) {
   G.stopNode = ROUTE[ni]; G.phase = 'stop'; G.stop = STOPS.indexOf(ni); G.stopTaken = 0;
@@ -571,17 +572,23 @@ function stepDirector(dt) {
 }
 
 // ---------- states ----------
-function banner(t, s = '') { $('msgT').textContent = t; $('msgS').textContent = s; const m = $('msg'); m.classList.remove('on'); void m.offsetWidth; m.classList.add('on') }
+/* warn: the striped warning plate, for a heavy wave or a boss */
+function banner(t, s = '', warn = false) { $('msg').classList.toggle('warn', warn); $('msgT').textContent = t; $('msgS').textContent = s; const m = $('msg'); m.classList.remove('on'); void m.offsetWidth; m.classList.add('on') }
 const post = cap => { if (SHOWCASE) try { parent.postMessage({ jssCap: cap }, '*') } catch (e) {} };
 export function start(li = 0) { return startLevel(li, true) }
 /* load (the first time) and enter an episode. fresh: a new run (score and stats reset); otherwise the run carries on */
-const lvLoad = li => { const L = LEVELS[li]; if (!L || !L.build) return Promise.resolve(); return L.ready || (L.ready = L.build()) };
+const lvLoad = li => { const L = LEVELS[li]; if (!L || !L.build) return Promise.resolve(); if (!L.ready) { if (li) loadBegin(L.id); L.ready = L.build().then(r => { if (li) loadEnd(); return r }, e => { L.ready = null; throw e }) } return L.ready };
+const paint = (ms = 40) => new Promise(r => setTimeout(r, ms));
+/* a load that fails says so and offers another go, instead of a loading screen that never ends */
+function loadFailed(again) { $('errB').onclick = () => { $('err').classList.remove('on'); again() }; $('err').classList.add('on') }
 async function startLevel(li, fresh) {
   const L = LEVELS[li]; if (!L) return; G.lv = li;
-  if (L.build && !LV.all[L.id]) { G.state = 'load'; fadeTo(1, 'Loading ' + (L.full || L.name)); await lvLoad(li) }
+  if (L.build && (!LV.all[L.id] || (li > 0 && !L.warmed))) { const slow = !LV.all[L.id]; G.state = 'load'; fadeTo(1, L.full || L.name, true); bar(LOAD.k * 0.75);
+    try { await lvLoad(li) } catch (e) { console.error('episode', e); toTitle(); loadFailed(() => startLevel(li, fresh)); return }
+    if (G.state !== 'load') return; bar(0.75, 'Getting Ready'); await paint(slow ? 260 : 60) }
   resetStage(); resetHeli();   /* what burned in the last episode goes out before its world is put away */
   const moved = LV.cur !== L.id; useLevel(L.id); ST.lv = L.id; resetTower(); dayLook(); setRoute(L);
-  if (li > 0 && !L.warmed) { L.warmed = true; warmLevel(L) }
+  if (li > 0 && !L.warmed) { L.warmed = true; await warmLevel(L); bar(1); await paint(180) }
   clearCrooks(); clearFX(); clearLater(); resetDoors(); resetStage(); resetRounds(fresh); if (fresh) tintGun(null); G.amb = null; G.vw = null; G.ambA = []; G.ambI = 0; G.goal = 0; G.evs = []; G.sp = 0;
   Object.assign(P, { x: ROUTE[0].p[0], z: ROUTE[0].p[1], lives: P.max, inv: 1.2, dead: false }); P.heal = 0; const m0 = fresh ? 0 : RX.m; resetReflex(); RX.m = m0; G.kitStop = -1; G.kitBoss = 0; G.bossN = 0;
   if (fresh) Object.assign(G, { score: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, disarms: 0, lost: 0, conts: 0, healed: 0, dives: 0, t0: CLOCK.t, runFrom: li });
@@ -596,11 +603,17 @@ async function startLevel(li, fresh) {
 /* 0.9.0: an episode loaded after boot gets the same hidden first draw as the first one: every mesh and door once, so nothing stalls mid-fight */
 /* 0.11.0: shaders depend on where they draw. The world goes into the picture's own buffer, so they are readied for that: they used to be readied for the screen, never used, and built again on the first draw */
 function readyShaders() { R.setRenderTarget(POST.rt ? POST.rt() : null); R.compile(S, cam); R.setRenderTarget(null) }
-function warmLevel(L) { const root = LV.all[L.id].root, off = [], hid = []; steadyMats(root); if (L.id === 'tower') showAllTower(); const rk = warmRocket(), n = L.route[0].p; rk.position.set(n[0], 1.5, n[1] - 6); S.add(rk);
+/* the first real draw, a slice of the scene at a time, so the bar keeps moving while the graphics card builds its shaders. A slice is hidden by its layer, which leaves its children and the lights alone */
+async function drawSlices(all, from, to, n = 16) { const mask = all.map(o => o.layers.mask); for (const o of all) o.layers.mask = 0; await paint(20); readyShaders();
+  for (let i = 0; i < n; i++) { const a = Math.floor(all.length * i / n), b = Math.floor(all.length * (i + 1) / n); for (let q = a; q < b; q++) all[q].layers.mask = mask[q]; R.shadowMap.needsUpdate = true; draw(); for (let q = a; q < b; q++) all[q].layers.mask = 0; bar(from + (to - from) * (i + 1) / n, 'Getting Ready'); await paint(0) }
+  all.forEach((o, i) => o.layers.mask = mask[i]) }
+async function warmLevel(L) { G.warm = true; const root = LV.all[L.id].root, off = [], hid = []; steadyMats(root); if (L.id === 'tower') showAllTower(); const rk = warmRocket(), n = L.route[0].p; rk.position.set(n[0], 1.5, n[1] - 6); S.add(rk);
   root.traverse(o => { if ((o.isMesh || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; off.push(o) } if (o.isMesh && !o.visible) { o.visible = true; hid.push(o) } });
-  cam.position.set(n[0], EYE, n[1]); cam.lookAt(n[0], 1.5, n[1] - 10); cam.updateMatrixWorld(); warmFX(n[0], 1.5, n[1] - 5); readyShaders(); R.shadowMap.needsUpdate = true; draw();
-  for (const o of off) o.frustumCulled = true; for (const o of hid) o.visible = false; clearFX(); FX.rings.clear(); S.remove(rk); resetTower(); resetHeli(); if (HELI.o) HELI.o.visible = false; else root.traverse(o => { if (o.name === 'gunship') o.visible = false }) }
-function fadeTo(on, text = '') { const f = $('fade'); f.classList.toggle('on', !!on); $('fadeT').textContent = text }
+  cam.position.set(n[0], EYE, n[1]); cam.lookAt(n[0], 1.5, n[1] - 10); cam.updateMatrixWorld(); warmFX(n[0], 1.5, n[1] - 5); await drawSlices(off, 0.76, 0.98); R.shadowMap.needsUpdate = true; draw();
+  for (const o of off) o.frustumCulled = true; for (const o of hid) o.visible = false; clearFX(); FX.rings.clear(); S.remove(rk); resetTower(); resetHeli(); if (HELI.o) HELI.o.visible = false; else root.traverse(o => { if (o.name === 'gunship') o.visible = false }); G.warm = false }
+function fadeTo(on, text = '', load = false) { const f = $('fade'); f.classList.toggle('on', !!on); f.classList.toggle('load', load); if (on) $('fadeT').textContent = text }
+/* one bar, two places: the title while the game starts, and the plate between episodes */
+function bar(k, say = 'Loading') { for (const q of ['ld', 'fl']) { $(q + 'B').style.transform = `scaleX(${k})`; $(q + 'N').textContent = Math.floor(k * 100) + '%'; $(q + 'S').textContent = say } $('ld').setAttribute('aria-valuenow', Math.floor(k * 100)) }
 function contScreen() { G.state = 'cont'; G.contT = 9.99; AIM.down = false; $('cont').classList.add('on'); document.body.classList.remove('play'); if (G.bot) later(1.5, doContinue) }
 function doContinue() { if (G.state !== 'cont') return; G.conts++; G.score = Math.floor(G.score * 0.5); $('cont').classList.remove('on'); document.body.classList.add('play'); G.state = 'play';
   P.dead = false; P.lives = P.max; P.heal = 0; P.inv = 2.5; G.hpDirty = G.scoreDirty = true;
@@ -613,7 +626,7 @@ function endScreen(won) {
   const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0, secs = Math.round(CLOCK.t - G.t0);
   const grade = rankOf(acc, G.kills + G.disarms ? (G.hs + G.disarms) / (G.kills + G.disarms) : 0, G.lost, G.conts, won);
   $('eH').textContent = won ? LVL.clear : 'Game Over'; $('eT').textContent = 'Final Score ' + G.score.toLocaleString(); $('eR').innerHTML = '<small>Rank</small>' + grade;
-  $('eS').innerHTML = [['Kills', G.kills], ['Headshots', G.hs], ['Disarms', G.disarms], ['Accuracy', acc + '%'], ['Lives Lost', G.lost], ['Time', tm(secs)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  $('eS').innerHTML = [['Takedowns', G.kills], ['Headshots', G.hs], ['Disarms', G.disarms], ['Accuracy', acc + '%'], ['Badges Lost', G.lost], ['Time', tm(secs)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   $('end').classList.add('on'); post(won ? LVL.clear : 'Game Over'); if (G.bot && SHOWCASE) later(5, start);
   if (!G.bot && !G.manual) later(won ? 1.6 : 1.1, () => { if (G.state === 'end') enterRun(G.score, SET.easy ? 'e' : SET.hard ? 'h' : 'n', G.lv + 1) });
   try { const b = +localStorage.getItem('sb_best') || 0; if (G.score > b) localStorage.setItem('sb_best', G.score) } catch (e) {}
@@ -631,9 +644,9 @@ function tally() {
   keepBest(); G.state = 'tally'; document.body.classList.remove('play'); $('hud').classList.remove('on'); AIM.down = false; music(null); ambience(false);
   const a = G.lv0, kills = G.kills - a.kills, hs = G.hs - a.hs, dis = G.disarms - a.disarms, shots = G.shots - a.shots, hits = G.hits - a.hits, acc = shots ? Math.round(hits / shots * 100) : 0, secs = Math.round(CLOCK.t - a.t), lost = G.lost - a.lost;
   $('tH').textContent = LVL.clear; $('tT').textContent = 'Episode ' + (G.lv + 1) + ' \u00b7 ' + LVL.name; $('tR').innerHTML = '<small>Rank</small>' + rankOf(acc, kills + dis ? (hs + dis) / (kills + dis) : 0, lost, G.conts - a.conts, true);
-  $('tS').innerHTML = [['Kills', kills], ['Headshots', hs], ['Disarms', dis], ['Accuracy', acc + '%'], ['Lives Lost', lost], ['Time', tm(secs)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  $('tS').innerHTML = [['Takedowns', kills], ['Headshots', hs], ['Disarms', dis], ['Accuracy', acc + '%'], ['Badges Lost', lost], ['Time', tm(secs)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   const N = LEVELS[G.lv + 1]; $('tN').textContent = 'Next \u00b7 Episode ' + (G.lv + 2) + ' \u00b7 ' + N.name;
-  setTimeout(() => lvLoad(G.lv + 1), 700);   /* the next episode loads while the score is up */
+  setTimeout(() => lvLoad(G.lv + 1).catch(() => {}), 700);   /* the next episode loads while the score is up */
   $('tally').classList.add('on'); post(LVL.clear); G.tallyT = G.bot ? 2.5 : 15; snd('radio', { vol: 0.5 });
 }
 function nextLevel() { if (G.state !== 'tally') return; G.state = 'ride'; $('tally').classList.remove('on'); const n = G.lv + 1, N = LEVELS[n];
@@ -660,10 +673,12 @@ function hudAmmo() { const g = GUN[GS.w], el = $('amb'), sp = SP.k; $('amw').cla
   if (sp) { const n = KINDS[sp].n; if (el.children.length !== n) el.innerHTML = '<i></i>'.repeat(n); for (let i = 0; i < n; i++) el.children[i].classList.toggle('x', i >= SP.n); $('amw').style.setProperty('--rc', roundCss(sp)); $('amw').classList.remove('empty'); $('wn').textContent = KINDS[sp].name; $('rl').classList.remove('on'); return }
   if (el.children.length !== g.mag) el.innerHTML = '<i></i>'.repeat(g.mag);
   for (let i = 0; i < g.mag; i++) el.children[i].classList.toggle('x', GS.rel > 0 || i >= GS.mag);
-  $('amw').classList.toggle('empty', GS.mag === 0); $('wn').textContent = g.name; $('rl').classList.toggle('on', GS.mag === 0 && GS.rel <= 0) }
+  $('amw').classList.toggle('empty', GS.mag === 0); $('wn').textContent = g.name; const dry = GS.mag === 0 && GS.rel <= 0; if (dry) reloadHint(); $('rl').classList.toggle('on', dry) }
+/* the way to reload with what is in the player's hand */
+function reloadHint() { const t = TOUCH ? 'Tap The Edge Of The Screen' : PADS.on ? (window.JSSPAD && JSSPAD.ps ? 'Press Square' : 'Press X') : SET.lg ? 'Shoot Off The Screen' : 'Right Click Or Press R', el = $('rlH'); if (el.textContent !== t) el.textContent = t }
 function hud(force) {
   if (G.scoreDirty || force) { $('sc').textContent = G.score.toLocaleString(); G.scoreDirty = false }
-  const m = mult(); if (m > G.maxMult) G.maxMult = m; $('cb').textContent = 'X' + m + ' Combo'; $('cb').classList.toggle('on', m >= 2); $('cbar').firstChild.style.width = (G.chainT / 2.6 * 100) + '%';
+  const m = mult(); if (m > G.maxMult) G.maxMult = m; $('cb').textContent = '\u00d7' + m + ' Combo'; $('cb').classList.toggle('on', m >= 2); $('cbar').firstChild.style.width = (G.chainT / 2.6 * 100) + '%';
   if (G.hpDirty || force) { const el = $('hpb'); if (el.children.length !== P.max) el.innerHTML = '<i></i>'.repeat(P.max); for (let i = 0; i < P.max; i++) { const q = el.children[i]; q.classList.toggle('x', i >= P.lives); q.style.setProperty('--f', i === P.lives ? (P.heal * 100).toFixed(0) + '%' : '0%') }
     $('hpw').classList.toggle('lowhp', P.lives === 1); $('low').classList.toggle('on', P.lives === 1); G.hpDirty = false }
   if (G.boss) $('bossI').style.width = Math.max(0, G.boss.hp / G.boss.max * 100) + '%';
@@ -742,7 +757,7 @@ function tick(rdt, doDraw = true) {
     if ((G.chainT -= sdt) <= 0) { G.chainT = 0; G.chain = 0 }
     if (++hudN % 3 === 0 || G.hpDirty) hud();
     if (P.inv > 0) P.inv -= sdt; VM.visible = showGun();
-  } else if (G.state === 'cont') { stepView(sdt, rdt); G.contT -= rdt; $('cN').textContent = Math.max(0, Math.floor(G.contT)); if (G.contT <= 0) endScreen(false) }
+  } else if (G.state === 'cont') { stepView(sdt, rdt); G.contT -= rdt; { const c = String(Math.max(0, Math.floor(G.contT))), el = $('cN'); if (el.textContent !== c) { el.textContent = c; el.classList.remove('tk'); void el.offsetWidth; el.classList.add('tk') } } if (G.contT <= 0) endScreen(false) }
   else if (G.state === 'tally') { G.tallyT -= rdt; $('tC').textContent = 'Continue In ' + Math.max(0, Math.ceil(G.tallyT)); if (G.tallyT <= 0) nextLevel() }
   else if (G.state === 'ride' || G.state === 'load') {}
   else { G.speedK = 0; stepTitleCam() }
@@ -763,7 +778,7 @@ function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 3 + Math.sin(t) * 1
 /* 0.8.1 (Jacob: 100+ fps): no 60 fps cap in this game. It draws at the screen's own rate, up to 170, on a fixed clock so the frames stay evenly spaced; ?fps=60 brings a cap back. */
 let capAt = 0;
 const FPSCAP = clamp(+(new URLSearchParams(location.search).get('fps') || 170), 30, 360);
-function frame(now) { requestAnimationFrame(frame); if (G.manual) return;
+function frame(now) { requestAnimationFrame(frame); if (G.manual || G.warm) return;
   if (now < capAt - 1) return; capAt = now - capAt > 100 ? now + 1000 / FPSCAP : capAt + 1000 / FPSCAP;
   const raw = (now - last) / 1000; last = now; stepPad(raw); if (G.paused) return;
   const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 60) - 0.01))), st = Math.min(raw, 4 / 60) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
@@ -782,6 +797,8 @@ const STAT = /\/next\/|[?&]stats/.test(location.href) && (() => { let t = 0, n =
 // ---------- title buttons and settings ----------
 function applySet() { document.documentElement.classList.toggle('lg', SET.lg); document.documentElement.classList.toggle('noxh', !SET.xh);
   $('bLG').textContent = SET.lg ? 'On' : 'Off'; $('bXH').textContent = SET.xh ? 'On' : 'Off';
+  for (const [k, b] of [['mus', 'bMus'], ['sfx', 'bSfx']]) { $(b).textContent = SET[k] ? SET[k] * 25 + '%' : 'Off'; try { localStorage.setItem('sb_' + k, SET[k]) } catch (e) {} }
+  setMusicOn(SET.mus > 0); setMusicVol(0.05 * SET.mus); setSfxVol(SET.sfx / 4); if (window.JSS_CFG) JSS_CFG.uiVol = 0.55 * SET.sfx / 4;
   /* 0.4.1 Easy mode (from Dead Man's Hand, for Jakey): lock-on rings take two thirds longer, one crook aims at a time, hit areas 30% bigger,
      2 s safe after a hit, and the gun reloads itself when empty. Normal is unchanged */
   if (/[?&]easy\b/.test(location.search)) { SET.easy = true; SET.hard = false } else if (/[?&]normal\b/.test(location.search)) SET.easy = SET.hard = false; else if (/[?&]hard\b/.test(location.search)) { SET.hard = true; SET.easy = false }
@@ -789,6 +806,7 @@ function applySet() { document.documentElement.classList.toggle('lg', SET.lg); d
   VIEWK.tellK = SET.easy ? 0.6 : SET.hard ? 1.35 : 1; VIEWK.maxAim = SET.easy ? 1 : SET.hard ? 3 : 2; HIT.k = SET.easy ? 1.3 : 1; for (const b of $('bEZ').children) { const on = b.dataset.ez === (SET.easy ? '1' : SET.hard ? '2' : '0'); b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on) }
   try { localStorage.setItem('sb_lg', SET.lg ? '1' : '0'); localStorage.setItem('sb_xh', SET.xh ? '1' : '0'); localStorage.setItem('sb_easy', SET.easy ? '1' : '0'); localStorage.setItem('sb_hard', SET.hard ? '1' : '0') } catch (e) {} }
 $('bLG').onclick = () => { SET.lg = !SET.lg; SET.xh = !SET.lg; applySet() };
+for (const [k, b] of [['mus', 'bMus'], ['sfx', 'bSfx']]) $(b).onclick = () => { SET[k] = (SET[k] + 4) % 5; applySet() };
 $('bXH').onclick = () => { SET.xh = !SET.xh; applySet() };
 $('bEZ').onclick = e => { const b = e.target.closest('[data-ez]'); if (b) { SET.easy = b.dataset.ez === '1'; SET.hard = b.dataset.ez === '2'; applySet() } };
 $('bPlay').onclick = () => { unlock(); start(0) };
@@ -809,7 +827,7 @@ document.addEventListener('click', e => { const o = e.target.closest && e.target
 $('chgB').innerHTML = CHANGES.map(c => lst(c[0], c.slice(1))).join('');
 $('credB').innerHTML = CREDITS.map(c => lst(c[0], [c[1]])).join('') + '<p style="margin-top:1.4em">Sketchfab models by the named artists are used under CC BY 4.0 (creativecommons.org/licenses/by/4.0), resized and retextured for the game.</p>';
 $('pz').onclick = () => { if (G.state === 'play' && !G.paused) pause() };
-if (TOUCH) { $('bCont').textContent = 'Tap To Continue'; $('hAim').textContent = 'Tap to shoot.'; $('hRel').textContent = 'Tap the edge of the screen. On Easy, an empty gun reloads itself.'; $('rlH').textContent = 'Tap The Edge Of The Screen' }
+if (TOUCH) { $('bCont').textContent = 'Tap To Continue'; $('hAim').textContent = 'Tap to shoot.'; $('hRel').textContent = 'Tap the edge of the screen. On Easy, an empty gun reloads itself.' }
 $('ver').textContent = 'v' + VERSION; applySet();
 
 // ---------- steady materials ----------
@@ -831,21 +849,24 @@ for (const id of ['sc', 'st']) { $(id).style.filter = 'none'; $(id).style.textSh
    So every kind is shown once while the game is still loading, too faint to see: numbers, pop-ups in each colour, banner, boss bar, reload sign, powered rounds, rings at three sizes, cracked glass */
 async function warmHud() { const zz = ms => new Promise(r => setTimeout(r, ms)), faint = [$('hud'), $('hurt'), $('low'), $('fork'), $('capl'), $('xh')].filter(Boolean), was = faint.map(e => e.style.opacity);
   for (const e of faint) e.style.opacity = '0.004'; hud(true); for (const id of ['hud', 'boss', 'fork', 'hurt', 'cb', 'rl']) $(id).classList.add('on'); $('rxw').classList.add('rdy'); $('rxi').style.width = '60%'; $('cbar').firstChild.style.width = '60%';
-  if ($('capl')) $('capl').style.display = 'block'; $('sc').textContent = '1,234,567,890'; banner('Boss Down Badge', 'Episode 1');
+  if ($('capl')) $('capl').style.display = 'block'; $('sc').textContent = '1,234,567,890'; banner('Boss Down Badge', 'Episode 1', true);
   const rings = [[0.18, 190], [0.3, 60], [0.4, 0]].map(([s, h], i) => { const el = lockEl(i), S = Math.min(innerWidth, innerHeight) * s; el.style.opacity = '0.004'; el.style.display = 'block'; el.style.width = el.style.height = S + 'px'; el.style.borderColor = el.style.color = `hsl(${h},95%,54%)`; el.style.transform = `translate(${innerWidth * 0.3 + i * 90}px,${innerHeight * 0.3}px)`; el.classList.toggle('hot', i > 1);
     for (let q = 0; q < 4; q++) { const a = Math.PI / 4 + q * Math.PI / 2; el.children[q + 1].style.transform = `translate(${Math.cos(a) * S * 0.6}px,${Math.sin(a) * S * 0.6}px) rotate(${a}rad)` } return el });
   pop('+1,234 Headshot'); pop('+5,678 High-Ex \u00d72', 'big'); pop('Reflex Ready', 'rx'); pop('+90 Juggle \u00d73', 'jg'); await zz(140);
   xh('hit'); $('hpw').classList.add('lowhp'); for (const i of $('hpb').children) i.style.setProperty('--f', '40%'); $('hpb').lastChild.classList.add('x'); const amw = $('amw'); amw.style.setProperty('--rc', '#ff7a1a'); amw.classList.add('sp'); $('amb').firstChild.classList.add('x'); await zz(140);
   xh('kill'); document.body.classList.add('cine'); await zz(60); document.body.classList.remove('cine'); await zz(100);
-  for (const id of ['hud', 'boss', 'fork', 'hurt', 'cb', 'rl', 'msg']) $(id).classList.remove('on'); $('hpw').classList.remove('lowhp'); $('rxw').classList.remove('rdy'); amw.classList.remove('sp'); $('xh').classList.remove('hit', 'kill'); $('pops').textContent = ''; $('msgT').textContent = $('msgS').textContent = '';
+  for (const id of ['hud', 'boss', 'fork', 'hurt', 'cb', 'rl', 'msg']) $(id).classList.remove('on'); $('hpw').classList.remove('lowhp'); $('rxw').classList.remove('rdy'); amw.classList.remove('sp'); $('xh').classList.remove('hit', 'kill'); $('pops').textContent = ''; $('msgT').textContent = $('msgS').textContent = ''; $('msg').classList.remove('warn');
   if ($('capl')) $('capl').style.display = 'none'; for (const el of rings) { el.style.display = 'none'; el.style.opacity = ''; el.classList.remove('hot') } faint.forEach((e, i) => e.style.opacity = was[i]); hud(true) }
 
 // ---------- boot ----------
+/* a tip under the loading bar, a new one every four seconds */
+let tipT = 0; const TIPS = ['Shoot a crook before his ring turns red.', 'Shoot the gun out of his hand for a big bonus.', 'Clear a stop without a hit to win a badge back.', 'Shoot the ammunition box a crook drops.', 'Fuel drums take the crooks beside them.'];
+function tips() { let i = Math.random() * TIPS.length | 0; const f = () => $('ldT').textContent = TIPS[i++ % TIPS.length]; f(); tipT = setInterval(f, 4000) }
 (async () => {
-  W.R = R; LOAD.onProg = k => $('ld').textContent = 'Loading ' + Math.round(k * 100) + '%';
+  W.R = R; LOAD.onProg = k => { if (!window.__ready || G.state === 'load') bar(k * 0.75) }; tips();
   S.fog = new THREE.Fog(S.fog.color.getHex(), 34, 120);
-  initFX(); lights();
-  await Promise.all([loadShared(), lvLoad(0), loadCrooks(), loadSfx(), loadFP()]); await loadCop(FPG.hands && FPG.hands.scene);
+  loadBegin(LEVELS[0].id); initFX(); lights();
+  await Promise.all([loadShared(), lvLoad(0), loadCrooks(), loadSfx(), loadFP()]); await loadCop(FPG.hands && FPG.hands.scene); loadEnd(); bar(0.75, 'Getting Ready'); await paint();
   useLevel(LEVELS[0].id); dayLook();
   R.shadowMap.autoUpdate = false;  /* the sun's shadows redraw every other frame */
   W.P = P; W.EN = []; buildVM();
@@ -861,19 +882,19 @@ async function warmHud() { const zz = ms => new Promise(r => setTimeout(r, ms)),
   if (VMG.pistol) VMG.pistol.g.visible = true; vmFlash.visible = true; const vmOn = VM.visible; if (VM2.on) { VM.visible = true; VM2.flash.visible = true }   /* 0.8.0: the muzzle flash is drawn once here, so the first shot no longer stalls */
   sparks(0, 1, 30, 4); burst(0, 1.4, 30, 0.5); armourHit(null, 0, 1.4, 30, 8); for (const id in DOORS) openDoor(id); stepDoors(0.5); warmCop(true); CAM.rx = 0; { const k = medKit(); if (k) dropKit(k, 1, 1.4, 30) } SP.src = ammoBox(); dropCap(-1, 1.4, 30, 'hex');
   cam.position.set(3, EYE, 44); cam.lookAt(0, 1.4, 18); cam.updateMatrixWorld();
-  warmFX(0, 1.4, 30);
+  bar(0.78, 'Getting Ready'); await paint(); warmFX(0, 1.4, 30);
   { const culled = []; S.traverse(o => { if ((o.isMesh || o.isSprite || o.isLine || o.isPoints) && o.frustumCulled) { o.frustumCulled = false; culled.push(o) } });
-    readyShaders(); R.shadowMap.needsUpdate = true; draw(); for (const o of culled) o.frustumCulled = true }
+    await drawSlices(culled, 0.78, 0.96); R.shadowMap.needsUpdate = true; draw(); for (const o of culled) o.frustumCulled = true }
   clearCrooks(); clearFX(); FX.rings.clear(); resetDoors(); resetStage(); resetRounds(true); warmCop(false); soot.forEach(o => S.remove(o)); vmFlash.visible = false; if (VM2.on) { VM.visible = vmOn; VM2.flash.visible = false }
   R.shadowMap.needsUpdate = true; draw();   /* the first real shadow pass, now that everything is placed */
-  await warmHud();
-  $('ld').style.display = 'none'; $('bPlay').style.display = 'inline-block'; $('lvRow').style.display = 'flex'; $('title').classList.add('in');
+  bar(0.97, 'Getting Ready'); await warmHud(); bar(1, 'Ready'); await paint(260);
+  clearInterval(tipT); $('ld').style.display = 'none'; $('title').classList.add('in'); $('boot').classList.add('off'); setTimeout(() => $('boot').remove(), 700);
   G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
   if (SHOWCASE) start();
-})().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup \u00b7 Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
+})().catch(e => { console.error('boot', e); loadFailed(() => location.reload()) });
 
 // ---------- test hook ----------
-window.__da = { SHARE, FX, burstAt: { explosion, carBlast, bang }, endScreen, SP, KINDS, resetRounds, loadRound, dropCap, takeCap, fireRound, RX, COP, startReflex, resetReflex, dive, earn, heal, loseLife, startBeat, HELI, LIFTS, stepTower, stepHeli, ST, pickStage, hitStage, sendMover, throwBottle, resetStage, G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, VMR, get ROUTE() { return ROUTE }, get STOPS() { return STOPS }, LEVELS, LV, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, startReload, spawnCrook, crookRay, hitCrook, startStop, seen, THREE, rayCover3, routeAt, stepCrooks, clearCrooks, stepStage,
+window.__da = { SHARE, FX, burstAt: { explosion, carBlast, bang }, endScreen, SP, KINDS, resetRounds, loadRound, dropCap, takeCap, fireRound, RX, COP, startReflex, resetReflex, dive, earn, heal, loseLife, startBeat, HELI, LIFTS, stepTower, stepHeli, ST, pickStage, hitStage, sendMover, throwBottle, resetStage, G, P, CR, W, R, S, cam, VIEW, AIM, GS, GUN, VM, VMH, VMG, VMP, VMR, get ROUTE() { return ROUTE }, get STOPS() { return STOPS }, LEVELS, LV, start, nextLevel, ui: { tally, endScreen, contScreen, fadeTo, pause, banner, hud, pop }, tick: (dt, d = true) => tick(dt, d), draw, fire, setGun, startReload, spawnCrook, crookRay, hitCrook, startStop, seen, THREE, rayCover3, routeAt, stepCrooks, clearCrooks, stepStage,
   manual(on) { G.manual = on },
   /* QA: one 1/60 s step and draw, timed through a 1-pixel read so the GPU's share counts too (ms) */
   timedTick(dt = 1 / 60) { const g = R.getContext(), px = new Uint8Array(4), t0 = performance.now(); tick(dt, true); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t0 }, bot(on) { G.bot = on }, aimAt(x, y, z) { _sp.set(x, y, z).project(cam); AIM.x = (_sp.x + 1) / 2 * innerWidth; AIM.y = (1 - _sp.y) / 2 * innerHeight },
