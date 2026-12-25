@@ -4,7 +4,7 @@
 // one fires, hits land where they strike (crooks.js). This file is the rail, the cop's pistol and the arcade layer.
 // Built on the studio's light-gun engine (core, world, fx, audio, cast); the level is harbor.js, the episode levels.js.
 import { TOUCH, THREE, $, S, R, cam, glowTex, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, loadBegin, loadEnd, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, fullRes, POST } from './core.js';
-import { loadSfx, setMusicOn, setMusicVol, setSfxVol, snd, strike as bulletHit, music, musicSpeed, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
+import { loadSfx, setMusicOn, setMusicVol, setSfxVol, snd, uiSnd, strike as bulletHit, music, musicSpeed, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
 import { initFX, explosion, carBlast, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight, burst, armourHit, warmFX, loadShared, SHARE } from './fx.js';
 import { LEVELS } from './levels.js';
 import { openDoor, resetDoors, stepDoors, DOORS, medKit, ammoBox } from './harbor.js';
@@ -19,8 +19,9 @@ import { H as HELI, heliHooks, heliPart, startHeli, resetHeli, calmHeli, stepHel
 import { RX, COP, loadCop, warmCop, startReflex, stepReflex, stepCine, skipCine, resetReflex, reflexOn, charge, slowRound, wake } from './reflex.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.14.1';
+export const VERSION = '0.15.0';
 export const CHANGES = [
+  ['0.15.0', 'New recorded sounds: eight different shots for your gun, separate gunfire for the crooks, bigger explosions, and a different hit for heads, bodies and armor.', 'Your gun turns and moves with the crosshair.', 'Crooks on ropes swing when hit, and fall properly when shot off.'],
   ['0.14.1', 'Small text in a wider typeface that is easier to read from a distance, and a shorter How To Play.'],
   ['0.14.0', 'A loading bar that tracks the real progress, and a Try Again screen when a download fails.', 'Heavy waves and bosses arrive on a striped warning plate with an alarm.', 'Music and Sound Effects each have their own volume in Settings.', 'Bigger recorded explosions, fire and smoke.', 'Sharper picture, with worn surfaces and deeper contact shadows.', 'Smoother: effects no longer stall the picture the first time they appear.'],
   ['0.13.0', 'Pick Your Route: each episode splits once, and a shot chooses the way.', 'Four new stops: The Deck, The Far Pier, Stair Head and Pump House.', 'Two new mid-bosses, and beating one gives a badge back.', 'Hard mode, and a Top 10 with your initials.'],
@@ -219,11 +220,12 @@ const FLASHT = new THREE.TextureLoader().load('assets/fx3/muzzle_star.webp'); FL
 const FPG = {}; const loadFP = () => opt('assets/fp/lfg.glb', true).then(h => { if (h) { FPG.hands = h; return } return opt('assets/fp/fp_pistol.glb').then(g => { if (g) FPG.pistol = g.scene }) });
 /* 0.4.1 viewmodel: "FPS pistol animations" by Cransh (CC BY 4.0): gloved hands and a pistol with idle, fire and reload clips.
    Drawn in its own pass with its own 50 degree camera (the game camera is about 30 degrees, far too narrow for hands); the old arms are retired */
-const VM2 = { on: false, S: null, cam: null, hold: null, mx: null, act: {}, flash: null, ft: 0, yaw: 0, pit: 0 };
+const VM2 = { on: false, S: null, cam: null, hold: null, mx: null, act: {}, flash: null, ft: 0, gx: 0, gy: 0, tx: 0, ty: 0, bore: 0 };
 /* 0.8.1 (Jacob: "i dont want to see the hand. make the gun look like the lightgun model/judge dredd/big futuristic pistol"): one big sci-fi sidearm and
    nothing holding it, "Cyberpunk pistol" by asdasd1211 (CC BY 4.0). Still its own scene, camera and pass; recoil and reload are moved in code.
    GP (?gun=x,y,z,yaw,length): where it's held in front of the eye, how far it turns to show its side, how long it is */
-const GP = (new URLSearchParams(location.search).get('gun') || '0.13,-0.192,-0.35,0.17,0.31').split(',').map(Number);
+const GD = 1.5;   /* how far out the barrel's line meets the cursor's, in the gun's own picture */
+const GP = (new URLSearchParams(location.search).get('gun') || '0.13,-0.192,-0.35,0.03,0.31').split(',').map(Number);
 function buildVM2(g) {
   const V = VM2; V.S = new THREE.Scene(); V.cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.01, 10);
   V.S.add(new THREE.HemisphereLight(0xdfe8ff, 0x5a5048, 1.1)); const k = new THREE.DirectionalLight(0xfff0dd, 3.0); k.position.set(-1.2, 2, 1.2); V.S.add(k); const k2 = new THREE.DirectionalLight(0x9fc4ff, 1.1); k2.position.set(1.5, 0.6, -1); V.S.add(k2); if (W.skyEnv) { V.S.environment = W.skyEnv; V.S.environmentIntensity = 0.7 }
@@ -237,7 +239,7 @@ function buildVM2(g) {
   /* 0.7.0: the bore from the gun's own vertices (the box guess sat halfway down the slide): the front-most 12 mm of the gun, the top half of it */
   { const P = [], v = new THREE.Vector3(); m.traverse(o => { if (!o.isMesh || !o.material || o.material.name === 'arms') return; const n = o.geometry.attributes.position.count; for (let i = 0; i < n; i++) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld); if (v.z < b.min.z + 0.012) P.push(v.clone()) } });
     if (P.length > 3) { let y0 = 1e9, y1 = -1e9, x = 0; for (const p of P) { y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); x += p.x } const top = P.filter(p => p.y > (y0 + y1) / 2); let tx = 0, ty = 0; for (const p of top) { tx += p.x; ty += p.y } mz = new THREE.Vector3(tx / top.length, ty / top.length, b.min.z - 0.004) } }
-  m.worldToLocal(mz); V.mz = mz.clone();
+  m.worldToLocal(mz); V.mz = mz.clone(); V.bore = mz.y;
   /* 0.7.0 muzzle flash (Jacob: "fix the muzzle flash, make it better"). The old one was one flat star drawn over everything, so from behind
      the gun it sat on the slide like a sticker. Now it is a group at the muzzle: a small star drawn just ahead of the muzzle, a forward flame cone, a white-hot core, a soft warm glow, and a real light on the gloves and gun */
   const F = V.flash = new THREE.Group(); F.position.copy(mz).add(new THREE.Vector3(0, 0, -0.03));   /* just in front of the muzzle */ F.visible = false; m.add(F);
@@ -260,9 +262,12 @@ function poseGun(rdt) { const V = VM2, m = V.gun; for (let t = rdt; t > 0; t -= 
   const sl = q > 0.55 && q < 0.8 ? Math.sin((q - 0.55) / 0.25 * Math.PI) : 0;   /* the slap as the fresh magazine goes home */
   m.position.set(GP[0] - d * 0.02, GP[1] - d * 0.03 + r * 0.012 + sl * 0.012, GP[2] + r * 0.05 + d * 0.03); m.rotation.set(r * 0.3 + d * 0.42, GP[3] + d * 0.4, -r * 0.05 + d * 0.22); for (const e of V.em) e.emissiveIntensity = 1.6 + Math.max(0, r) * 3 }
 function stepVM2(rdt) { const V = VM2; if (!V.on) return; poseGun(rdt);
-  const nx = clamp(AIM.x / innerWidth * 2 - 1, -1, 1), ny = clamp(1 - AIM.y / innerHeight * 2, -1, 1), k = 1 - Math.exp(-rdt * 26);   /* 0.8.1: was 10, which trailed the crosshair by a tenth of a second */
-  V.yaw += (0.01 - nx * 0.15 - V.yaw) * k; V.pit += ((ny > 0 ? ny * 0.035 : ny * 0.05) - V.pit) * k;   /* held low right, angled in, turning a little toward the cursor (the centre stays clear) */
-  V.hold.rotation.set(V.pit, V.yaw, 0, 'YXZ'); V.hold.position.set(nx * 0.022, ny * 0.004 + Math.sin(VIEW.bob * 2) * 0.003 * G.speedK, 0);
+  /* 0.15.0 (Jacob: "make the gun follow the mouse cursor"): the barrel points along the line that ends under the crosshair, wherever that is, and the grip slides across with it.
+     It is low and to the right in the middle, so the target stays clear, and the grip stays below the picture */
+  const nx = clamp(AIM.x / innerWidth * 2 - 1, -1, 1), ny = clamp(1 - AIM.y / innerHeight * 2, -1, 1), k = 1 - Math.exp(-rdt * 34), m = V.gun, th = Math.tan(V.cam.fov * Math.PI / 360), tw = th * V.cam.aspect;
+  V.gx += (nx * Math.min(0.13, tw * 0.17) - V.gx) * k; V.gy += ((ny > 0 ? ny * 0.012 : ny * 0.03) - V.gy) * k; V.tx += (nx - V.tx) * k; V.ty += (ny - V.ty) * k;
+  V.hold.position.set(V.gx, V.gy + Math.sin(VIEW.bob * 2) * 0.003 * G.speedK, 0);
+  { const dx = V.tx * tw * GD - GP[0] - V.gx, dy = V.ty * th * GD - GP[1] - V.gy - V.bore, dz = GD + GP[2]; m.rotation.y += clamp(Math.atan2(-dx, dz), -0.75, 0.75); m.rotation.x += clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.3, 0.52) }
   stepFlash(rdt) }
 /* 0.8.5: also run as the shot is fired: a first shot fired after the gun's step was drawn one frame at the sprites' own size, a metre wide */
 function stepFlash(rdt) { const V = VM2;
@@ -376,9 +381,9 @@ function fire() {
   muzzleWorld(_mz);
   aimDir(AIM.x, AIM.y, _dir); _o.copy(cam.position);
   if (g.spread) { _dir.x += rnd(-g.spread, g.spread); _dir.y += rnd(-g.spread, g.spread); _dir.z += rnd(-g.spread, g.spread); _dir.normalize() }
-  if (G.phase === 'fork') { if (G.forkT > 0.4) { snd('pistol', { vol: 0.7, det: 0.05 }); if (VM2.on) vm2Fire(); VIEW.kick += g.kick * 0.16; xh('hit'); G.hits++; pickWay(AIM.x < innerWidth / 2 ? 0 : 1) } else G.shots--; return }
+  if (G.phase === 'fork') { if (G.forkT > 0.4) { snd('gun', { vol: 0.7, det: 0.05 }); if (VM2.on) vm2Fire(); VIEW.kick += g.kick * 0.16; xh('hit'); G.hits++; pickWay(AIM.x < innerWidth / 2 ? 0 : 1) } else G.shots--; return }
   /* 0.12.0: a box in the air is always hit first; with a powered round loaded the shot is rounds.js's */
-  if (pickCap(_o, aimDir(AIM.x, AIM.y, _p))) { G.hits++; takeCap(); snd('pistol', { vol: 0.7, det: 0.05 }); if (VM2.on) vm2Fire(); VIEW.kick += g.kick * 0.16; xh('hit'); return }
+  if (pickCap(_o, aimDir(AIM.x, AIM.y, _p))) { G.hits++; takeCap(); snd('gun', { vol: 0.7, det: 0.05 }); if (VM2.on) vm2Fire(); VIEW.kick += g.kick * 0.16; xh('hit'); return }
   if (SP.k) { const K = KINDS[SP.k]; let r = scanDry(_o, _dir); if (!r) { const a = assist(AIM.x, AIM.y); if (a) _dir.copy(a).sub(cam.position).normalize() }
     if (VM2.on) { vm2Fire(); VM2.rv += 14 * K.kick; VM2.fs *= 1.5 } if (fireRound(_o, _dir, _mz)) { G.hits++; G.chain++; G.chainT = 2.6; xh('hit') }
     if (RX.k > 0.3) wake(_mz, _wk.copy(cam.position).addScaledVector(_dir, 12)); muzzleLight(_mz.x, _mz.y - 1.6, _mz.z); VIEW.kick += g.kick * 0.16 * K.kick; VMR.slideT = 0.06; ejectShell(); hudAmmo(); return }
@@ -388,7 +393,7 @@ function fire() {
   if (h && !h.e.D.civ) { G.hits++; G.chain++; G.chainT = 2.6; xh('hit') }
   if (RX.k > 0.3) wake(_mz, _wk.copy(cam.position).addScaledVector(_dir, 12));
   /* feel: the recorded shot, flash, light, kick */
-  snd('pistol', { vol: 0.85, det: 0.05, gap: 0.02 }); snd('tail', { vol: 0.28, delay: 0.02, gap: 0.05, rate: 1.15 });
+  snd('gun', { vol: 0.85, det: 0.05, gap: 0.02 }); snd('tail', { vol: 0.28, delay: 0.02, gap: 0.05, rate: 1.15 });
   if (VM2.on) vm2Fire();
   if (VM.visible && vmFlash && !VM2.on) { vmFlash.visible = true; vmFlash.userData.t = 0.045; vmFlash.material.rotation = rnd(0, 6.28); { const f = (Math.random() * 16) | 0; FLASHT.offset.set((f % 4) * 0.25, 0.75 - ((f / 4) | 0) * 0.25) } vmFlash.scale.setScalar(0.11);
     const v = VMG[GS.w]; if (v) { v.tip.updateMatrixWorld(true); vmFlash.position.copy(VM.worldToLocal(v.tip.getWorldPosition(_p))) } }
@@ -418,7 +423,7 @@ function scan(o, d, tracerOn, strike, surfaceOnly = false) {
   return null;
 }
 function tracer(o, d, t) { t = Math.min(t, 60); FX.lines.add({ A: [_mz.x, _mz.y, _mz.z], B: [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t], life: 0.05, w: 0.018, c: [1, 0.88, 0.6], slide: true }) }
-function startReload() { if (SP.k || GS.rel > 0 || GS.mag === GUN[GS.w].mag || P.dead) return; GS.rel = GUN[GS.w].reload; vm2Reload(GS.rel); snd('reload', { vol: 0.8 }); hudAmmo() }
+function startReload() { if (SP.k || GS.rel > 0 || GS.mag === GUN[GS.w].mag || P.dead) return; GS.rel = GUN[GS.w].reload; vm2Reload(GS.rel); snd('magout', { vol: 0.7 }); snd('magin', { vol: 0.8, delay: GS.rel * 0.55 }); hudAmmo() }
 function stepGun(dt) {
   if (RX.st === 'cine') { if (AIM.fresh) skipCine(); AIM.fresh = G.botShot = false; return }   /* the trigger cuts the dive short */
   GS.cd -= dt;
@@ -430,7 +435,7 @@ function stepGun(dt) {
   AIM.fresh = false;
   if (pull && !P.dead && GS.cd <= 0 && GS.rel <= 0) {
     if (SP.k) { const k = SP.k; fire(); GS.cd = KINDS[k].cd }
-    else if (GS.mag <= 0) { snd('click', { vol: 0.6, gap: 0.2 }); startReload() }
+    else if (GS.mag <= 0) { snd('dryfire', { vol: 0.8, gap: 0.2 }); startReload() }
     else { fire(); GS.cd = GUN[GS.w].cd; GS.mag--; hudAmmo(); if (SET.easy && GS.mag === 0) startReload() }
   }
 }
@@ -631,7 +636,7 @@ function endScreen(won) {
   const grade = rankOf(acc, G.kills + G.disarms ? (G.hs + G.disarms) / (G.kills + G.disarms) : 0, G.lost, G.conts, won);
   $('eH').textContent = won ? LVL.clear : 'Game Over'; $('eT').textContent = 'Final Score ' + G.score.toLocaleString(); $('eR').innerHTML = '<small>Rank</small>' + grade;
   $('eS').innerHTML = [['Takedowns', G.kills], ['Headshots', G.hs], ['Disarms', G.disarms], ['Accuracy', acc + '%'], ['Badges Lost', G.lost], ['Time', tm(secs)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
-  $('end').classList.add('on'); post(won ? LVL.clear : 'Game Over'); if (G.bot && SHOWCASE) later(5, start);
+  $('end').classList.add('on'); post(won ? LVL.clear : 'Game Over'); snd('stamp', { vol: 0.9, delay: 0.38 }); if (G.bot && SHOWCASE) later(5, start);
   if (!G.bot && !G.manual) later(won ? 1.6 : 1.1, () => { if (G.state === 'end') enterRun(G.score, SET.easy ? 'e' : SET.hard ? 'h' : 'n', G.lv + 1) });
   try { const b = +localStorage.getItem('sb_best') || 0; if (G.score > b) localStorage.setItem('sb_best', G.score) } catch (e) {}
 }
@@ -651,7 +656,7 @@ function tally() {
   $('tS').innerHTML = [['Takedowns', kills], ['Headshots', hs], ['Disarms', dis], ['Accuracy', acc + '%'], ['Badges Lost', lost], ['Time', tm(secs)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   const N = LEVELS[G.lv + 1]; $('tN').textContent = 'Next \u00b7 Episode ' + (G.lv + 2) + ' \u00b7 ' + N.name;
   setTimeout(() => lvLoad(G.lv + 1).catch(() => {}), 700);   /* the next episode loads while the score is up */
-  $('tally').classList.add('on'); post(LVL.clear); G.tallyT = G.bot ? 2.5 : 15; snd('radio', { vol: 0.5 });
+  $('tally').classList.add('on'); post(LVL.clear); G.tallyT = G.bot ? 2.5 : 15; snd('radio', { vol: 0.5, delay: 0.6 }); snd('stamp', { vol: 0.9, delay: 0.38 });
 }
 function nextLevel() { if (G.state !== 'tally') return; G.state = 'ride'; $('tally').classList.remove('on'); const n = G.lv + 1, N = LEVELS[n];
   fadeTo(1, 'Episode ' + (n + 1) + ' \u00b7 ' + (N.full || N.name)); setTimeout(() => startLevel(n, false), 900) }
@@ -802,7 +807,7 @@ const STAT = /\/next\/|[?&]stats/.test(location.href) && (() => { let t = 0, n =
 function applySet() { document.documentElement.classList.toggle('lg', SET.lg); document.documentElement.classList.toggle('noxh', !SET.xh);
   $('bLG').textContent = SET.lg ? 'On' : 'Off'; $('bXH').textContent = SET.xh ? 'On' : 'Off';
   for (const [k, b] of [['mus', 'bMus'], ['sfx', 'bSfx']]) { $(b).textContent = SET[k] ? SET[k] * 25 + '%' : 'Off'; try { localStorage.setItem('sb_' + k, SET[k]) } catch (e) {} }
-  setMusicOn(SET.mus > 0); setMusicVol(0.05 * SET.mus); setSfxVol(SET.sfx / 4); if (window.JSS_CFG) JSS_CFG.uiVol = 0.55 * SET.sfx / 4;
+  setMusicOn(SET.mus > 0); setMusicVol(0.05 * SET.mus); setSfxVol(SET.sfx / 4); if (window.JSS_CFG) JSS_CFG.uiVol = 0;   /* 0.15.0: the game plays its own menu sounds (uiSnd) */
   /* 0.4.1 Easy mode (from Dead Man's Hand, for Jakey): lock-on rings take two thirds longer, one crook aims at a time, hit areas 30% bigger,
      2 s safe after a hit, and the gun reloads itself when empty. Normal is unchanged */
   if (/[?&]easy\b/.test(location.search)) { SET.easy = true; SET.hard = false } else if (/[?&]normal\b/.test(location.search)) SET.easy = SET.hard = false; else if (/[?&]hard\b/.test(location.search)) { SET.hard = true; SET.easy = false }
@@ -823,12 +828,16 @@ $('bNext').onclick = nextLevel; $('bMenu').onclick = toTitle; $('bCont').onclick
 $('pResume').onclick = resume; $('pRestart').onclick = () => { resume(); start(G.lv || 0) }; $('pQuit').onclick = toTitle;
 /* 0.8.0: the artists whose CC BY work is in play (full list with links: CREDITS.md) */
 const CREDITS = [['Characters', 'Adobe Mixamo; DJMaesen; entropy9ine; syedabbas0815'], ['First-Person Gun', '"Cyberpunk Pistol" by asdasd1211'], ['Gunship', '"AH-1W Supercobra Attack Helicopter" by MirzaArrafiERV_45'], ['Vehicles', '"Mercedes Benz Sprinter 2006" by Max; "Range Rover Evoque" by minghauLoh; "Generic Civil Service Vehicles Pack" by Comrade1280'],
-  ['Effects', '"Machine Gun Muzzle Flash Test Effect" by maxi.ariani; Unity Labs flipbooks (CC0); Kenney'], ['Props, Sky And Surfaces', 'Poly Haven; ambientCG; Quaternius (CC0)'], ['Sound', 'Sonniss GDC Bundles; audible-edge (CC0)'], ['Music', 'Holst, "Mars", United States Air Force Heritage of America Band'], ['Lettering', 'Sofia Sans; IBM Plex Sans Condensed (SIL Open Font License)']];
+  ['Effects', '"Machine Gun Muzzle Flash Test Effect" by maxi.ariani; Unity Labs flipbooks (CC0); Kenney'], ['Props, Sky And Surfaces', 'Poly Haven; ambientCG; Quaternius (CC0)'], ['Sound', 'Sonniss GDC Bundles; audible-edge, Thimras (CC0)'], ['Music', 'Holst, "Mars", United States Air Force Heritage of America Band'], ['Lettering', 'Sofia Sans; IBM Plex Sans Condensed (SIL Open Font License)']];
 /* 0.9.0 sheets (Settings, How To Play, What's New, Credits) open over the title or the pause screen; Back, B or Esc closes the one on top */
 const SHEETS = ['ini', 'top', 'set', 'how', 'changes', 'cred'], lst = (h, l) => `<h4>${h}</h4><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
 function sheet() { const id = SHEETS.find(i => $(i).classList.contains('on')); if (!id) return false; $(id).classList.remove('on'); return true }
 /* 0.14.0: a long list gets a More button, so a trigger can page through it; after the last page it starts over */
 function moreFor(s) { const back = s.parentElement.querySelector('[data-back]'); let m = s.parentElement.querySelector('.more'); if (!m) { m = document.createElement('button'); m.className = 'btn more'; m.textContent = 'More'; const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:calc(1.2*var(--u))'; back.replaceWith(row); row.append(back, m); m.addEventListener('click', () => { const end = s.scrollTop + s.clientHeight >= s.scrollHeight - 4; s.scrollTo({ top: end ? 0 : s.scrollTop + s.clientHeight * 0.85, behavior: 'smooth' }) }) } m.style.display = s.scrollHeight > s.clientHeight + 4 ? '' : 'none' }
+/* 0.15.0: menu sounds: a tick when the pointer or the pad moves to a button, a confirm, and a softer one for going back */
+const btnOf = e => { const b = e.target.closest && e.target.closest('button,.btn,[role=button]'); return b && !b.disabled && b.closest('.scr') ? b : null }; let lastBtn = null;
+for (const k of ['pointerover', 'focusin']) document.addEventListener(k, e => { const b = btnOf(e); if (b && b !== lastBtn && navigator.userActivation?.hasBeenActive !== false && e.pointerType !== 'touch') uiSnd('uimove'); lastBtn = b });
+document.addEventListener('click', e => { const b = btnOf(e); if (b) uiSnd(b.matches('[data-back],#pQuit') ? 'uiback' : 'uiok') }, true);
 document.addEventListener('click', e => { const o = e.target.closest && e.target.closest('[data-open]'); if (o) { sheet(); if (o.dataset.open === 'top') drawTop(); $(o.dataset.open).classList.add('on'); const s = $(o.dataset.open).querySelector('.scroll'); if (s) { s.scrollTop = 0; moreFor(s) } } else if (e.target.closest && e.target.closest('[data-back]')) sheet() });
 $('chgB').innerHTML = CHANGES.map(c => lst(c[0], c.slice(1))).join('');
 $('credB').innerHTML = CREDITS.map(c => lst(c[0], [c[1]])).join('') + '<p style="margin-top:1.4em">Sketchfab models by the named artists are used under CC BY 4.0 (creativecommons.org/licenses/by/4.0), resized and retextured for the game.</p>';

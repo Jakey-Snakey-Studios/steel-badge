@@ -62,7 +62,7 @@ export function fireRound(o, d, mz) { const k = SP.k, K = KINDS[k], r = probe(o,
   if (k === 'hex') { streak(mz, r.p, c, 0.05); snd('rhex', { vol: 0.95, det: 0.04 }); if (r.none) return false;
     if (r.g) heli(r.g, o, d, 4); if (r.q) hitStage(r.q, o, d);
     const { x, y, z } = r.p, py = Math.max(0.5, y); bang(x, py, z); shockwave(x, z, 3.6); snd('drumboom', { vol: 0.8, x, z, gap: 0.05 }); shake(0.2); hitStop(0.05); const n = blastCrooks(x, py, z, 2.7, 4); if (n > 1) SP.hook.onMulti && SP.hook.onMulti(k, n); return hit || n > 0 }
-  if (k === 'inc') { streak(mz, r.p, c, 0.045); snd('pistol', { vol: 0.7, rate: 0.85 }); snd('rinc', { vol: 0.8 }); if (r.none) return false;
+  if (k === 'inc') { streak(mz, r.p, c, 0.045); snd('gun', { vol: 0.7, rate: 0.85 }); snd('rinc', { vol: 0.8 }); if (r.none) return false;
     if (r.g) { heli(r.g, o, d, 2); return true } if (r.q) { hitStage(r.q, o, d); return true }
     if (r.h) { hitCrook(r.h, d, 0.5, 0.8); ignite(r.h.e, 0) }
     fires.push({ p: r.p.clone().setY(Math.max(0.05, r.h ? r.h.e.y : r.p.y)), t: 0, acc: 0 }); if (fires.length > 6) fires.shift(); return hit }
@@ -79,7 +79,7 @@ export function fireRound(o, d, mz) { const k = SP.k, K = KINDS[k], r = probe(o,
     let p = r.p.clone(); for (const m of near(p, r.h ? 4.5 : 3, 3, not)) { const a = p.clone(); n++; after(0.06 * n, () => { if (!alive(m.e)) return; chest(m.e, _a); bolt(a, _a, 0.2); snd('zap', { vol: 0.6, x: _a.x, z: _a.z, gap: 0.02 }); stunCrook(m.e, _b.subVectors(_a, a).setY(0).normalize().clone()) }) }
     if (n > 1) SP.hook.onMulti && SP.hook.onMulti(k, n); return n > 0 || !!r.q }
   /* triple (all three at a boss are worth under two plain rounds): the first follows the aim, the others go to the men nearest the crosshair (or join it) */
-  snd('shotgun', { vol: 0.75, det: 0.05 }); snd('pistol', { vol: 0.5 }); const men = []; _s.copy(r.p).project(cam); const ax = _s.x, ay = _s.y, asp = cam.aspect;
+  snd('shotgun', { vol: 0.75, det: 0.05 }); snd('gun', { vol: 0.5 }); const men = []; _s.copy(r.p).project(cam); const ax = _s.x, ay = _s.y, asp = cam.aspect;
   for (const e of CR) { if (!alive(e) || (r.h && r.h.e === e)) continue; const q = chest(e, new V3()); _s.copy(q).project(cam); if (_s.z > 1 || Math.abs(_s.x) > 1) continue; const s = Math.hypot((_s.x - ax) * asp, _s.y - ay); if (s < 0.75) men.push({ q, s }) } men.sort((a, b) => a.s - b.s);
   const shot = (dd, R, x) => { streak(mz, R.p, c, 0.035); if (R.h && !R.h.e.D.civ) hitCrook(R.h, dd, R.h.e.D.boss ? (x ? 0.35 : 1) : 1.5, 1); else if (R.q) hitStage(R.q, o, dd); else if (R.g) heli(R.g, o, dd, 1); else if (!R.none) sparks(R.p.x, R.p.y, R.p.z, 5, [1, 0.85, 0.55], 6); return !!((R.h && !R.h.e.D.civ) || R.q || R.g) };
   hit = shot(d, r); for (let i = 0; i < 2; i++) { const m = men[i], dd = new V3(); if (m) dd.subVectors(m.q, o).normalize(); else dd.copy(d).addScaledVector(_a.set(1, 0, 0).applyQuaternion(cam.quaternion), (i ? 1 : -1) * 0.012).normalize(); hit = shot(dd, probe(o, dd), true) || hit } return hit }
