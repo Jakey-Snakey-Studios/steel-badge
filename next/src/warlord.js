@@ -18,7 +18,7 @@ export function hitBoss(B, part, dmg = 1, stall = 0) { if (B.st === 'down' || B.
   if (B.hp <= floorHp(B) + 1e-6) { if (B.sh === 2) { B.hp = 0; go(B, 'down'); B.on('down') } else { B.sh++; B.lamp = B.easy ? 4 : 6; B.wait = 2.8; go(B, 'shield'); B.on('next', B.sh) } }
   return part }
 export function stepBoss(B, dt, seen = true) { B.t += dt; const E = B.easy;
-  if (B.st === 'enter') { if (B.t > 2.6) { go(B, 'shield'); B.on('next', 0) } }
+  if (B.st === 'enter') { if (B.t > 2.6 && !B.hold) { go(B, 'shield'); B.on('next', 0) } }
   else if (B.st === 'shield') { if (seen) B.wait -= dt; if (B.wait <= 0 && seen) { go(B, 'orb'); B.aim = 'orb'; B.need = E ? 2 : 3; B.side = B.n++ % 2 ? 1 : -1; B.on('orb', B.side) } }
   else if (B.st === 'orb') { const W = (E ? 3.3 : 3.0) - B.sh * 0.15; B.ring = clamp(B.t / W, 0, 1); if (B.t >= W) { B.wait = 3.4; go(B, 'shield'); B.on('hit') } }
   else if (B.st === 'open') { if (B.t > (E ? 8 : 7)) { B.lamp = E ? 2 : 3; B.wait = 1.6; go(B, 'shield'); B.on('again', B.sh) } }

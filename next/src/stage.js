@@ -34,7 +34,7 @@ export function hitStage(q, o, d) { const x = o.x + d.x * q.t, y = o.y + d.y * q
   if (--it.hp <= 0) boom(it) }
 function boom(it) { if (!it.on) return; it.on = false; it.hp = 0; const { x, z } = it.c;
   if (it.kind === 'car') { carBlast(x, z, 1.5); snd('carboom', { vol: 1, x, z }); char(it, true); it.fire = { x, z, y: 1.1, t: 0, acc: 0, s: 1.5, emb: 1, cool: 0 }; W.fires.push(it.fire); shake(0.35); wave(it, 5.0) }
-  else { explosion(x, z, it.kind === 'drum' ? 1.15 : 0.85, { loud: false }); snd('drumboom', { vol: 1, x, z, gap: 0.05 }); snd('sub', { vol: 0.6, x, z, gap: 0.1 }); shockwave(x, z, 4.5); it.o.visible = false; if (it.box) { it.box.on = false; W.dirty = true } wave(it, it.kind === 'drum' ? 3.7 : 2.9) } }
+  else { const y = it.c.y; if (y > 2) { fireball(x, y, z, 1.3); sparks(x, y, z, 26, [1, 0.7, 0.3], 12); flash(x, y + 1, z, 8, 0.35, 0xff8a3a, 14); shake(0.4); hitStop(0.06) } else explosion(x, z, it.kind === 'drum' ? 1.15 : 0.85, { loud: false }); snd('drumboom', { vol: 1, x, z, gap: 0.05 }); snd('sub', { vol: 0.6, x, z, gap: 0.1 }); if (y <= 2) shockwave(x, z, 4.5); it.o.visible = false; if (it.box) { it.box.on = false; W.dirty = true } wave(it, it.kind === 'drum' ? 3.7 : 2.9) } }
 function wave(it, r) { ST.stats.blasts++; const n = blastCrooks(it.c.x, it.c.y, it.c.z, r); ST.hook.onBlast && ST.hook.onBlast(it, n);
   for (const o of ST.items) if (o.on && o.lv === ST.lv && o !== it && o.kind !== 'med' && o.kind !== 'load' && o.kind !== 'pin' && o.kind !== 'lamp' && o.c.distanceTo(it.c) < r + 0.4) { if (o.kind === 'car') { o.hp -= 4; if (o.hp <= 0) o.chain = 0.3 } else o.chain = rnd(0.12, 0.28) } }
 /* burnt out: every painted surface goes to soot, and comes back on a restart */

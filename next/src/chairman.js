@@ -20,7 +20,7 @@ export function hitChair(B, part, dmg = 1, stall = 0) { if (B.st === 'enter' || 
   if (B.left <= 1e-6) { if (B.part === 2) { B.hp = 0; go(B, 'down'); B.on('down') } else { B.on(name(B) === 'glass' ? 'shatter' : 'shipdown'); B.part++; B.left = PART4[B.part][1] * B.k; B.wait = 2.2; go(B, 'turn') } }
   return 'hurt' }
 export function stepChair(B, dt, seen = true) { B.t += dt; const E = B.easy, p = name(B);
-  if (B.st === 'enter') { if (B.t > 2.2) { go(B, 'fight'); B.on('guards', 2) } }
+  if (B.st === 'enter') { if (B.t > 2.2 && !B.hold) { go(B, 'fight'); B.on('guards', 2) } }
   else if (B.st === 'turn') { if (B.t > 3.0) { go(B, 'fight'); B.on('part', B.part) } }   /* the walk between parts: nobody shoots */
   else if (B.st === 'fight') { if (seen) B.wait -= dt; if (B.wait <= 0 && seen) { go(B, 'attack'); B.n++; B.aim = SAFE[p]; B.need = E ? 2 : 3; B.on('attack', p) } }
   else if (B.st === 'attack') { const W = (E ? 3.5 : 3.3) - B.part * 0.1; B.ring = clamp(B.t / W, 0, 1); if (B.t >= W) { B.wait = 3.8 - B.part * 0.2; go(B, 'fight'); B.on('hit', p) } }

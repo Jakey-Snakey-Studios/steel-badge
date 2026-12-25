@@ -3,6 +3,7 @@
 // so the rings, the powered rounds, the reflex dive and the health bar work on both.
 import { THREE, S, cam, rnd, clamp, hitStop, shake, CLOCK } from './core.js';
 import { FX, airBlast, explosion, carBlast, sparks, flash, shockwave } from './fx.js';
+import { entering, weakShown } from './scenes.js';
 import { snd, strike, loopSnd, duck } from './audio.js';
 import { H, ALT } from './heli.js';
 import { newTruck, stepTruck, hitTruck, PARTS3 } from './truck.js';
@@ -41,7 +42,7 @@ const BOSS = {
   hit(q, o, d) { const x = o.x + d.x * q.t, y = o.y + d.y * q.t, z = o.z + d.z * q.t, n = q.part[0], eng = n === 'engine'; sparks(x, y, z, eng ? 16 : 9, eng ? [1, 0.6, 0.25] : [1, 0.85, 0.5], 9); strike('metal', x, z); if (eng) snd('hitcar', { vol: 0.5, x, z, gap: 0.05 }); rv += rnd(-0.03, 0.03); hitTruck(T, n, 1, q.stall || 0); H.e.hp = T.hp; H.hook.onHit && H.hook.onHit(H.e) },
   calm() { if (H.on && T.st !== 'down' && T.st !== 'enter' && T.st !== 'crew') { T.st = 'idle'; T.t = -1; T.fx = T.x; T.fz = T.z; T.fy = T.yaw; T.ring = 0; T.aim = null; H.ring = 0 } },
   reset() { ALT.b = null; T = null; if (O) { restore(); O.visible = false } if (loop) { loop.stop(); loop = null } },
-  step(dt) { if (!T) return; H.t = T.t; if (T.done) { smoke(dt); return } at('side', _b).project(cam); const seen = _b.z < 1 && Math.abs(_b.x) < 0.9; stepTruck(T, dt, seen, crooksLeft()); H.n = T.n; H.e.hp = T.hp; H.ring = T.aim ? T.ring : 0; H.st = T.st === 'down' ? 'down' : T.st === 'enter' ? 'enter' : T.aim ? 'gun' : 'hover';
+  step(dt) { if (!T) return; H.t = T.t; if (T.done) { smoke(dt); return } at('side', _b).project(cam); const seen = _b.z < 1 && Math.abs(_b.x) < 0.9; T.hold = entering(); if (weakShown()) { at('engine', _a); FX.glow.add({ x: _a.x, y: _a.y, z: _a.z + 0.15, life: CLOCK.h, s0: 1.1 + 0.35 * Math.sin(CLOCK.t * 9), c: [1, 0.8, 0.35], a0: 0.9, a1: 0.5 }) } stepTruck(T, dt, seen, crooksLeft()); H.n = T.n; H.e.hp = T.hp; H.ring = T.aim ? T.ring : 0; H.st = T.st === 'down' ? 'down' : T.st === 'enter' ? 'enter' : T.aim ? 'gun' : 'hover';
     /* weight: it leans back as it pulls away and dips its nose as it brakes, and rocks on its springs when something heavy lands */
     const v = Math.hypot(T.x - lx, T.z - lz) / Math.max(dt, 1e-3); lx = T.x; lz = T.z; const acc = clamp((v - (BOSS.v || 0)) / Math.max(dt, 1e-3), -14, 14); BOSS.v = v; BOSS.p = (BOSS.p || 0) + (-acc * 0.0035 - (BOSS.p || 0)) * Math.min(1, dt * 6); rv += (-rock * 60 - rv * 5) * dt; rock += rv * dt;
     O.position.set(OX3 + T.x, 0, T.z); O.rotation.set(0, T.yaw, 0); O.rotateX(BOSS.p + (v > 0.5 ? Math.sin(CLOCK.t * 23) * 0.002 : Math.sin(CLOCK.t * 31) * 0.0008)); O.rotateZ(clamp(rock, -0.05, 0.05)); H.p.set(OX3 + T.x, 1.4, T.z); H.e.x = H.p.x; H.e.z = H.p.z;

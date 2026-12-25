@@ -312,7 +312,7 @@ export function brass(x, y, z, dx, dz) {
 }
 const BRASS = new THREE.Color(0xc89a3a), ROCK = new THREE.Color(0x3e3b38);
 // a big explosion: flipbook fireball, flame burst, sparks, lingering smoke, debris, scorch, light, shake and hit-stop
-export function explosion(x, z, size = 1, { loud = true, debris = true } = {}) {
+export function explosion(x, z, size = 1, { loud = true, debris = true, scorch = true } = {}) {
   const shared = sharedBlast(x, 0.9, z, size, { smoke: 0.5, skirt: true });
   if (!shared) FX.boom.add({ x, y: 1.4 * size, z, life: 1.15, s0: 5.5 * size, s1: 6.5 * size, r: rnd(-0.3, 0.3), f0: 0, f1: 27, a0: 1, a1: 0, fade: 0.45 });   /* 0.8.0: fades out while it still burns: its last frames are a solid black ball in daylight; the grey smoke below carries on */
   if (!shared) for (let i = 0; i < (TOUCH ? 14 : 24) * size; i++) { const a = rnd(0, 6.28), u = rnd(0.3, 1);
@@ -322,7 +322,7 @@ export function explosion(x, z, size = 1, { loud = true, debris = true } = {}) {
   sparks(x, 0.8, z, TOUCH ? 14 : 26, [1, 0.7, 0.3], 14 * size);
   if (debris) for (let i = 0; i < (TOUCH ? 2 : 4); i++) { const a = rnd(0, 6.28), sp = rnd(4, 11) * size;
     FX.chunks.add({ x, y: 0.5, z, vx: Math.cos(a) * sp, vy: rnd(5, 11), vz: Math.sin(a) * sp, s: [rnd(0.05, 0.12), rnd(0.04, 0.09), rnd(0.05, 0.11)], col: ROCK, life: rnd(3, 4.5) }) }
-  FX.scorch.add(x, z, 4.5 * size);
+  if (scorch) FX.scorch.add(x, z, 4.5 * size);
   flash(x, 3.5, z, 9 * size, 0.35, 0xff8a3a, 16 * size);
   shake(0.55 * size); hitStop(0.07);
   if (loud) blastSound(x, z, Math.min(1.2, 0.75 + size * 0.4))

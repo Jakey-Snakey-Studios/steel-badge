@@ -19,9 +19,9 @@ export const DEF = {
   /* 0.13.0: a mid-boss: a big armoured man with his own health bar; the fight goes on when he falls */
   heavy: { tpl: ['guard_swat'], ownArmour: true, hp: 20, tell: 1.2, score: 5000, gun: 'pistol', armour: true, boss: true, mid: true, h: 2.15 },
   /* 0.17.0: the visitors: no gun, a neon beam from the hand. They cross open ground in short blinks of light */
-  grey:  { tpl: ['grey'], hp: 3, tell: 1.5, score: 400, alien: true, h: 1.72, neon: [0.25, 1, 0.55] },
-  greyv: { tpl: ['grey'], hp: 5, tell: 1.3, score: 900, alien: true, h: 1.98, neon: [0.75, 0.35, 1] },
-  warden: { tpl: ['grey'], hp: 24, tell: 1.15, score: 6000, alien: true, boss: true, mid: true, h: 2.5, neon: [1, 0.3, 0.75] },
+  grey:  { tpl: ['grey'], hp: 3, tell: 1.5, score: 400, alien: true, h: 1.95, neon: [0.25, 1, 0.55] },
+  greyv: { tpl: ['grey'], hp: 5, tell: 1.3, score: 900, alien: true, h: 2.2, neon: [0.75, 0.35, 1] },
+  warden: { tpl: ['grey'], hp: 24, tell: 1.15, score: 6000, alien: true, boss: true, mid: true, h: 2.75, neon: [1, 0.3, 0.75] },
   boss:  { tpl: ['boss_pete'], ownArmour: true, hp: 40, tell: 1.2, score: 20000, gun: 'revolver', armour: true, boss: true, h: 2.25 }
 };
 /* 0.4.0: the arcade cast: Adobe Mixamo characters cut to ~2,600 tris and 256 px textures by tools/cast/build.py --arcade */
@@ -63,8 +63,8 @@ export async function loadCrooks() {
 let GREYS = null; export const loadGreys = () => GREYS = GREYS || template('grey', 'assets/visit/grey.glb', 1.8, { rim: [0.12, 0.34, 0.22] });
 /* the Overseer wears the same body, many times the size */
 /* the Chairman: one of the suits' bodies in his own dark cloth, with a gun in his hand */
-export function bossRig(key, t, gun) { const c = rig(TPL[key]); c.bn = {}; c.m.traverse(o => { if (o.isBone) c.bn[o.name] = o; if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; if (!Array.isArray(o.material)) { o.material = o.material.clone(); if (!/head|face|skin|hair|eye|body/i.test(o.material.name)) o.material.color.multiply(new THREE.Color(...t)) } } }); c.hands = handsOf(key, c); if (c.hands && c.hands.gs && c.bn.Gun) { const o = new THREE.Object3D(); o.position.copy(c.hands.gs); c.bn.Gun.add(o); c.bn.Gun = o } c.gun = gun ? arm(c, gun) : null; c.root.scale.setScalar(1.06); return c }
-export function greyRig(k, t) { const c = rig(TPL.grey); c.bn = {}; c.m.traverse(o => { if (o.isBone) c.bn[o.name] = o; if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.material = [].concat(o.material)[0].clone(); o.material.color.multiply(new THREE.Color(...t)); o.material.envMapIntensity = 1.6 } }); c.root.scale.setScalar(k); return c }
+export function bossRig(key, t, gun) { const c = rig(TPL[key]); c.bn = {}; c.m.traverse(o => { if (o.isBone) c.bn[o.name] = o; if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; if (!Array.isArray(o.material)) { const m = o.material; o.material = m.clone(); o.material.onBeforeCompile = m.onBeforeCompile; o.material.customProgramCacheKey = m.customProgramCacheKey; if (!/head|face|skin|hair|eye|body/i.test(o.material.name)) o.material.color.multiply(new THREE.Color(...t)) } } }); c.hands = handsOf(key, c); if (c.hands && c.hands.gs && c.bn.Gun) { const o = new THREE.Object3D(); o.position.copy(c.hands.gs); c.bn.Gun.add(o); c.bn.Gun = o } c.gun = gun ? arm(c, gun) : null; c.root.scale.setScalar(1.06); return c }
+export function greyRig(k, t) { const c = rig(TPL.grey); c.bn = {}; c.m.traverse(o => { if (o.isBone) c.bn[o.name] = o; if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; const m = [].concat(o.material)[0]; o.material = m.clone(); o.material.onBeforeCompile = m.onBeforeCompile; o.material.customProgramCacheKey = m.customProgramCacheKey; o.material.color.multiply(new THREE.Color(...t)); o.material.envMapIntensity = 1.6 } }); c.root.scale.setScalar(k); return c }
 /* the beam leaves between his hands; it warns first, ends just beside the camera, and never crosses the middle of the view */
 const _ba = new V3(), _bb = new V3(), _br = new V3();
 function beamEnds(e, out = 0.32) { const b = e.c.bn; b.RightHand.getWorldPosition(_ba); if (b.LeftHand) _ba.lerp(b.LeftHand.getWorldPosition(_bb), 0.5); _br.set(1, 0, 0).applyQuaternion(cam.quaternion); const s = e.x < cam.position.x ? -1 : 1; _bb.copy(cam.position).addScaledVector(_br, s * out); _bb.y -= 0.3; return [_ba.toArray(), _bb.toArray()] }
@@ -155,7 +155,7 @@ export function spawnCrook(a) {
   const dr = a.door && HOOK.onDoor ? HOOK.onDoor(a.door) : null, path = (a.via || []).concat([a.to]); let from = a.from || a.to;
   if (dr) { const dx = Math.sin(dr.ry), dz = Math.cos(dr.ry); const u = (dr.deep || 0) + (a.k === 'boss' ? 0.8 : 0.6); from = [dr.x - dx * u, dr.z - dz * u]; path.unshift([dr.x + dx * 1.15, dr.z + dz * 1.15]) }
   const e = { a, D, c, k: a.k, tpl: key, x: from[0], z: from[1], y: a.y || 0, hp: D.hp, max: D.hp, alive: true, state: a.pop ? 'pop' : a.hatch ? 'hatch' : a.climb ? 'climb' : a.rope ? 'rope' : 'enter', path, pi: 0, lv: 0, t: 0,
-    aimT: 0, aw: 0, flashU, flashF: 0, cool: rnd(0.2, 0.7), shots: 0, gun: null, kicks: [], kb: new V3(), fall: null, juggle: 0, face: 0, lift: a.pop ? -0.95 : a.hatch ? HATCH0 : a.climb ? CL.y0 : a.rope || 0, cp: 0, dead: 0 };
+    aimT: 0, aw: 0, flashU, flashF: 0, cool: rnd(0.2, 0.7), shots: 0, gun: null, kicks: [], kb: new V3(), fall: null, juggle: 0, face: 0, lift: a.pop ? -0.95 * Math.max(1, (D.h || 1.8) / 1.8) : a.hatch ? HATCH0 : a.climb ? CL.y0 : a.rope || 0, cp: 0, dead: 0 };
   if (path[0]) e.face = Math.atan2(path[0][0] - e.x, path[0][1] - e.z);
   c.hands = handsOf(key, c); if (c.hands && c.hands.gs) { const o = new THREE.Object3D(); o.name = 'GunPalm'; o.position.copy(c.hands.gs); c.bn.Gun.add(o); c.bn.Gun = o }
   if (!D.civ && D.gun) e.gun = a.bomb ? null : arm(c, D.gun);
@@ -472,7 +472,7 @@ export function stepCrooks(dt, view) {
     else if (e.state === 'cower') { e.face = turn(e.face, toCam, dt * 6); if (c.cur !== c.acts.cower) play(c, 'cower', { fade: 0.25 }); if (e.t > (a.hold || 3.5) && a.away) { e.state = 'flee'; e.t = 0 } }
     else if (e.state === 'flee') { const to = a.away, dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz);
       if (L < 0.1) { e.state = 'gone'; e.alive = false; HOOK.onSaved && HOOK.onSaved(e) } else { const s = Math.min(L, 4.6 * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); play(c, 'run_civ', { ts: strideTs(c, 'run_civ', 4.6) }) } }
-    else if (e.state === 'surrender') { if (e.t > 2.0) vanish(e, e.t - 2.0) }   /* hands up 2 s, then he melts away where he stands */
+    else if (e.state === 'surrender') { if (e.D.alien) { if (e.t > 0.9) { blinkFX(e); e.c.root.visible = false; e.state = 'gone' } } else if (e.t > 2.0) vanish(e, e.t - 2.0) }   /* a grey who has given up is taken back in a flash */   /* hands up 2 s, then he melts away where he stands */
     else if (e.state === 'fall') stepFall(e, dt);
     // the shove from hits, sliding off over a quarter second
     if (e.state !== 'fall') { const kx = e.x + e.kb.x * dt * 4, kz = e.z + e.kb.z * dt * 4;

@@ -9,6 +9,8 @@ export { THREE };
 export const $ = id => document.getElementById(id);
 // ?tier=touch|phone|desktop forces a device tier (testing the iPad budget on a laptop); ?pr= forces the pixel ratio
 const Q = new URLSearchParams(location.search);
+/* speed tests: ?off=gun,neon,feet,plain draws without one of the things added since 0.14.1, so each can be timed on its own */
+export const OFF = new Set((Q.get('off') || '').split(','));
 export const TOUCH = HANDHELD;   /* 0.8.1: a touchscreen PC is a PC */
 export { PHONE };
 export const SHOWCASE = /showcase/.test(location.hash);

@@ -3,15 +3,16 @@
 // the reflex dive and the health bar all work on him.
 import { THREE, S, cam, rnd, clamp, hitStop, shake, CLOCK } from './core.js';
 import { FX, airBlast, explosion, sparks, flash, shockwave } from './fx.js';
+import { entering, weakShown } from './scenes.js';
 import { snd, strike, loopSnd, duck } from './audio.js';
 import { H, ALT } from './heli.js';
 import { newChair, stepChair, hitChair, open4, PART4 } from './chairman.js';
-import { OX4, GLASSW, glassUp, openBeacon } from './point.js';
-import { KIT } from './harbor.js';
+import { OX4, GLASSW, glassUp, openBeacon, beaconAt } from './point.js';
+import { KIT, sealedCase } from './harbor.js';
 import { CR, spawnCrook, bossRig } from './crooks.js';
 import { play } from './cast.js';
 
-const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), SHIPK = 0.8, BACK = -95.2, PADZ = -100.6;
+const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), SHIPK = 0.8, BACK = -95.2, PADZ = -96.6;
 let B = null, C = null, O = null, CASE = null, SHIP = null, RING = null, act = '', loop = null, burst = 0, muz = 0, fall = 0, melt = 0, open = 0; const P = { x: 0, z: BACK }, F = { x: 0, y: -14, z: -128, r: 0, p: 0, vy: 0 };
 const anim = (n, o) => { if (act !== n || (o && o.once)) { act = n; play(C, C.acts[n] ? n : 'idle', o) } }, part = () => PART4[B.part][0];
 /* the gunship's own metres, nose toward the cop: its two lift engines and the gun under its chin */
@@ -19,12 +20,16 @@ const LOC = { eng0: [-5.3, 3.2, 1.2], eng1: [5.3, 3.2, 1.2], gun: [0, 1.0, 6.6],
 function place(k, out) { if (k.startsWith('spot')) return out.copy(GLASSW.spots[+k[4]]); if (k === 'slot') return out.copy(GLASSW.slot); if (k === 'case') return CASE.getWorldPosition(out); const l = LOC[k]; SHIP.updateMatrixWorld(); return out.set(...l).applyMatrix4(SHIP.matrixWorld) }
 const now = () => B.aim || open4(B);
 
-function build() { C = bossRig('suit_joe', [0.5, 0.5, 0.56], 'revolver'); O = C.root;
-  CASE = new THREE.Group(); const w = KIT.norm('toolcrate', true); if (w) { const s = w.userData.size; w.scale.setScalar(0.62 / s.x); w.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set(0x4a4f56); o.material.metalness = 0.6; o.material.roughness = 0.35; o.castShadow = true } }); CASE.add(w) }
-  SHIP = new THREE.Group(); const v = KIT.norm('p_vtol', true); if (v) { v.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); o.material.envMapIntensity = 1.5 } }); v.children[0].position.x = 0; v.children[0].position.z = 0; SHIP.add(v) } SHIP.scale.setScalar(SHIPK);
+function build() { C = bossRig('suit_joe', [0.95, 0.95, 1.0], 'revolver'); O = C.root;
+  CASE = sealedCase();
+  SHIP = new THREE.Group(); const v = KIT.norm('p_vtol', true); if (v) { v.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); o.material.envMapIntensity = 2.2; o.material.color.multiplyScalar(1.7) } }); v.children[0].position.x = 0; v.children[0].position.z = 0; SHIP.add(v) } SHIP.scale.setScalar(SHIPK);
   RING = new THREE.Group(); for (const [a, b] of [[0.34, 0.4], [0.16, 0.2], [0, 0.05]]) RING.add(new THREE.Mesh(new THREE.RingGeometry(a, b, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.35, 0.15), transparent: true, depthWrite: false, side: THREE.DoubleSide }))); RING.renderOrder = 6 }
 
-export function startChairman(easy) { ALT.b = BOSS; if (!C) build(); B = newChair(easy, on); act = ''; burst = fall = melt = open = 0; P.x = 0; P.z = BACK; Object.assign(F, { x: 0, y: -14, z: -128, r: 0, p: 0, vy: 0 }); S.add(O, CASE, SHIP, RING); O.visible = CASE.visible = true; SHIP.visible = false; O.position.set(OX4, 0, BACK); O.rotation.set(0, 0, 0); if (C.gun) C.gun.visible = true; anim('idle_civ', { fade: 0 }); glassUp(true);
+/* the closing shot goes in to a few steps from the case, wherever he stood with it, then looks up along the beam. It is still rising: 0.3 m a second */
+export function caseShot(C) { if (!B) return C; const x = P.x, z = P.z, y = t => 2.5 + Math.min(2, Math.max(0, B.t - 2.4 + t) * 0.3); return { ...C, keys: [C.keys[0], { t: 2.6, p: [x - 1.1, 2.3, z + 3.5], l: [x, y(2.6), z] }, { t: 3.8, p: [x - 1.3, 2.2, z + 3.4], l: [x, y(3.8), z] }, { t: 7.4, p: [x - 2.6, 1.5, z + 7], l: [x, 7.5, z] }] } }
+/* drawn once behind the loading screen: the gunship alone brings 34 pictures, which would stall the fight the moment it rises */
+export function warmChairman() { if (!C) build(); return [O, CASE, SHIP, RING] }
+export function startChairman(easy) { ALT.b = BOSS; if (!C) build(); B = newChair(easy, on); act = ''; burst = fall = melt = open = 0; P.x = -0.7; P.z = BACK; Object.assign(F, { x: 0, y: -14, z: -128, r: 0, p: 0, vy: 0 }); S.add(O, CASE, SHIP, RING); O.visible = CASE.visible = true; SHIP.visible = false; O.position.set(OX4 + P.x, 0, BACK); O.rotation.set(0, 0, 0); if (C.gun) C.gun.visible = true; anim('idle_civ', { fade: 0 }); glassUp(true);
   Object.assign(H, { on: true, easy, st: 'enter', t: 0, n: 0, rage: false, ring: 0 }); H.rk.length = 0; H.p.set(OX4, 1.5, BACK); H.e = { D: { boss: true, score: 30000, heli: true, label: 'Chairman' }, hp: B.hp, max: B.max, x: OX4, y: 0, z: BACK, alive: true, c: { zb: {} }, heli: true }; snd('radio', { vol: 0.6 }); return H.e }
 /* his men rise behind the blast barriers either side of the glass */
 function guards(n) { const k = B.spot ? ['guard', 'guard'] : ['suit', 'guard']; [-6.4, 6.4].slice(0, n).forEach((x, i) => { if (!CR.some(e => e.alive && Math.abs(e.x - OX4 - x) < 1 && Math.abs(e.z + 95) < 1)) spawnCrook({ k: k[i], to: [OX4 + x, -95], pop: true }) }) }
@@ -36,14 +41,17 @@ function on(name, d) { const h = H.hook;
   else if (name === 'attack') snd('dcharge', { vol: 0.45, rate: d === 'pad' ? 0.8 : 1.4 });
   else if (name === 'stopped') { place(d === 'glass' ? 'slot' : d === 'ship' ? 'gun' : 'case', _a); snd('hitcar', { vol: 0.8 }); hitStop(0.05); flash(_a.x, _a.y, _a.z, 6, 0.2, 0xffb060, 10); sparks(_a.x, _a.y, _a.z, 24, [1, 0.8, 0.4], 11); h.onBreak && h.onBreak(d === 'glass' ? 'shut' : d === 'ship' ? 'gun' : 'case') }
   else if (name === 'hit') { place(d === 'glass' ? 'slot' : d === 'ship' ? 'gun' : 'case', _a); if (d === 'pad') { shockwave(_a.x, _a.z, 16); flash(_a.x, _a.y, _a.z, 10, 0.3, 0x7dffc0, 20); snd('vortex', { vol: 0.8, rate: 1.3 }); snd('sub', { vol: 1 }); shake(0.6) } else if (d === 'ship') { burst = 0.6; muz = 0 } else { snd('cgun', { vol: 0.9, rate: 0.7, x: _a.x, z: _a.z }); flash(_a.x, _a.y, _a.z + 0.4, 6, 0.08, 0xffc070, 10); FX.glow.add({ x: _a.x, y: _a.y, z: _a.z + 0.3, life: 0.07, s0: 1.3, s1: 0.6, c: [1, 0.75, 0.35], a0: 1, a1: 0.4 }); FX.lines.add({ A: _a.toArray(), B: [cam.position.x + 0.3, cam.position.y - 0.2, cam.position.z + 0.4], life: 0.08, w: 0.05, c: [1, 0.85, 0.5], slide: true }) } h.onShot && h.onShot(d) }
-  else if (name === 'crack') { const p = shards(d - 1, 26); p.userData.m0 ||= p.material; p.material = p.userData.m1 ||= Object.assign(p.material.clone(), { opacity: 0.62, roughness: 0.75 }); snd('hitglass', { vol: 1 }); snd('crumble', { vol: 0.4 }); shake(0.2); h.onBare && h.onBare(d, 'Glass Cracked', 'Next Mark') }
-  else if (name === 'shatter') { for (let i = 0; i < 3; i++) shards(i, 34); glassUp(false); snd('hitglass', { vol: 1 }); snd('skylight', { vol: 0.9 }); shake(0.45); hitStop(0.08); anim('run', { fade: 0.15 }); SHIP.visible = true; F.y = -14; if (!loop) loop = loopSnd('rotor', 0); h.onPart && h.onPart('The Gunship', 'Shoot Its Engines') }
+  else if (name === 'crack') { const p = shards(d - 1, 26); p.userData.m0 ||= p.material; p.material = p.userData.m1 ||= Object.assign(p.material.clone(), { opacity: 0.26, roughness: 0.4 }); snd('hitglass', { vol: 1 }); snd('crumble', { vol: 0.4 }); shake(0.2); h.onBare && h.onBare(d, 'Glass Cracked', 'Next Mark') }
+  else if (name === 'shatter') { for (let i = 0; i < 3; i++) shards(i, 34);
+    /* the gunship comes up firing and the whole office goes: blasts across the front hide the moment it is gone, and pieces of it fall on the pad */
+    for (const [x, y, z, k] of [[-3, 1.6, -93.2, 1.5], [0.2, 2.2, -93.0, 1.9], [3.1, 1.5, -93.2, 1.5], [-1.6, 3.2, -95, 1.7], [2, 3.0, -95.4, 1.7]]) { _b.set(OX4 + x, y, z); blast(_b, k) } for (let i = 0; i < 26; i++) { const x = rnd(-4.4, 4.4); FX.chunks.add({ x: OX4 + x, y: rnd(0.6, 3.2), z: rnd(-97, -93.4), vx: x * rnd(0.6, 1.6), vy: rnd(3, 8), vz: rnd(-7, 1), s: [rnd(0.2, 0.7), rnd(0.03, 0.08), rnd(0.3, 1.1)], col: WALLC, life: rnd(2, 3.5) }) } for (let i = 0; i < 14; i++) FX.smoke.add({ x: OX4 + rnd(-4, 4), y: rnd(0.4, 2.4), z: rnd(-96, -93), vx: rnd(-1.5, 1.5), vy: rnd(0.6, 2), vz: rnd(-2, 1), life: rnd(0.9, 1.8), s0: 1.4, s1: 4.2, c: [0.42, 0.4, 0.37], a0: 0.55, a1: 0, vr: rnd(-.4, .4) }); snd('carboom', { vol: 1 }); snd('crumble', { vol: 0.8, delay: 0.1 }); glassUp(false); snd('hitglass', { vol: 1 }); snd('skylight', { vol: 0.9 }); shake(0.45); hitStop(0.08); anim('run', { fade: 0.15 }); SHIP.visible = true; F.y = -14; if (!loop) loop = loopSnd('rotor', 0); h.onPart && h.onPart('The Gunship', 'Shoot Its Engines') }
   else if (name === 'smoke') { place('eng0', _a); blast(_a, 1.1); snd('carboom', { vol: 0.8 }); shake(0.35); F.r += 0.16; H.rage = true; h.onBare && h.onBare(d, 'Engine Out', 'One More') }
   else if (name === 'shipdown') { place('eng1', _a); blast(_a, 1.5); snd('carboom', { vol: 1 }); shake(0.5); hitStop(0.08); fall = 0.001; F.vy = 1.4; h.onPart && h.onPart('The Case', 'Shoot It As It Gathers') }
   else if (name === 'part' && d === 2) { open = 0.001; anim('hands', { fade: 0.25 }); snd('beamup', { vol: 0.9, rate: 0.8 }) }
   else if (name === 'down') { H.e.alive = false; H.st = 'down'; H.ring = 0; hitStop(0.12); shake(0.5); anim('die_f', { once: true, fade: 0.1 }); place('case', _a); flash(_a.x, _a.y, _a.z, 12, 0.4, 0x7dffc0, 22); snd('vortex', { vol: 0.9 }); duck(0.3, 1.6); h.onDown && h.onDown(H.e) }
   else if (name === 'crash') { place('case', _a); openBeacon(_a.x, _a.y, _a.z); melt = 0.001; snd('sub', { vol: 1, gap: 0 }); snd('thunder', { vol: 0.9 }); shake(0.6); h.onCrash && h.onCrash() } }
 
+const WALLC = new THREE.Color(0x8f8672);
 const RAD = { spot: 0.75, slot: 0.6, eng: 1.35, gun: 0.95, case: 0.75, hull: 2.0 };
 const BOSS = {
   part(k, out) { return place(now() || (part() === 'pad' ? 'case' : 'spot0'), out) },
@@ -56,13 +64,14 @@ const BOSS = {
     H.e.hp = B.hp; H.hook.onHit && H.hook.onHit(H.e) },
   calm() { if (H.on && B.st === 'attack') { B.st = 'fight'; B.t = 0; B.ring = 0; B.aim = null; B.wait = 3; H.ring = 0 } },
   reset() { ALT.b = null; B = null; if (loop) { loop.stop(); loop = null } if (O) S.remove(O, CASE, SHIP, RING) },
-  step(dt) { if (!B) return; H.t = B.t; const n0 = now(); if (n0) place(n0, _a).project(cam); const seen = !n0 || (_a.z < 1 && Math.abs(_a.x) < 0.92 && Math.abs(_a.y) < 0.92); if (!B.done) stepChair(B, dt, seen); if (!B) return; const p = part(); H.n = B.n; H.e.hp = B.hp; H.ring = B.aim ? B.ring : 0; H.st = B.st === 'down' ? 'down' : B.st === 'enter' ? 'enter' : B.aim ? 'gun' : 'hover';
+  step(dt) { if (!B) return; H.t = B.t; const n0 = now(); if (n0) place(n0, _a).project(cam); const seen = !n0 || (_a.z < 1 && Math.abs(_a.x) < 0.92 && Math.abs(_a.y) < 0.92); B.hold = entering(); if (weakShown()) { place('spot0', _a); FX.glow.add({ x: _a.x, y: _a.y, z: _a.z + 0.15, life: CLOCK.h, s0: 1.1 + 0.35 * Math.sin(CLOCK.t * 9), c: [1, 0.8, 0.35], a0: 0.9, a1: 0.5 }) } if (!B.done) stepChair(B, dt, seen); else B.t += dt; if (!B) return; const p = part(); H.n = B.n; H.e.hp = B.hp; H.ring = B.aim ? B.ring : 0; H.st = B.st === 'down' ? 'down' : B.st === 'enter' ? 'enter' : B.aim ? 'gun' : 'hover';
     /* the man: he keeps behind his glass, by the slot when he shoots; out on the pad he kneels over the case, then stands with it open above him */
     let gx = p === 'glass' ? (B.aim ? 3.3 : [-1.6, 0.2, 1.8][B.spot]) : 0, gz = p === 'glass' ? BACK : PADZ, sp = p === 'glass' ? 2.2 : 4.6; const dx = gx - P.x, dz = gz - P.z, L = Math.hypot(dx, dz), go = L > 0.06 && B.st !== 'down' && B.st !== 'enter'; if (go) { const s = Math.min(L, sp * dt); P.x += dx / L * s; P.z += dz / L * s }
     O.position.set(OX4 + P.x, melt ? -((Math.min(1, melt / 2.6)) ** 1.4) * 0.6 : 0, P.z); O.rotation.y = go && sp > 3 ? Math.atan2(dx, dz) : Math.atan2(cam.position.x - O.position.x, cam.position.z - O.position.z); if (melt) { melt += dt; O.visible = melt < 2.8 }
     if (B.st !== 'down') { if (go) anim(sp > 3 ? 'run' : 'walk', { fade: 0.2 }); else if (p === 'glass') anim('idle', { fade: 0.25 }); else if (p === 'ship') anim('kneel', { fade: 0.3 }) } if (C.gun) C.gun.visible = p === 'glass'; C.mx.update(dt); O.updateMatrixWorld(true);
     /* the case: on the office floor, in his hand as he runs for the pad, then in front of his knee, then up in the air with the light coming out of it */
-    if (open) open += dt; const up = open ? clamp(open / 1.2, 0, 1) : 0, e = up * up * (3 - 2 * up); if (p === 'glass') CASE.position.set(OX4 - 2.4, 0, BACK + 0.1); else if (!open && go && C.gun) { C.gun.getWorldPosition(_a); _a.y -= 0.42; CASE.position.lerp(_a, 1 - Math.exp(-dt * 14)) } else CASE.position.set(OX4 + P.x, e * 2.5 + (up ? Math.sin(CLOCK.t * 1.7) * 0.06 : 0) + (B.done ? Math.min(2, B.t * 0.3) : 0), P.z + 0.55 + e * 0.2); CASE.rotation.y = up ? CLOCK.t * 0.7 : 0.2;
+    if (open) open += dt; const up = open ? clamp(open / 1.2, 0, 1) : 0, e = up * up * (3 - 2 * up); if (p === 'glass') CASE.position.set(OX4 - 2.4, 0, BACK + 0.1); else if (!open && go && C.gun) { C.gun.getWorldPosition(_a); _a.y -= 0.42; CASE.position.lerp(_a, 1 - Math.exp(-dt * 14)) } else CASE.position.set(OX4 + P.x, e * 2.5 + (up ? Math.sin(CLOCK.t * 1.7) * 0.06 : 0) + (B.done ? Math.min(2, Math.max(0, B.t - 2.4) * 0.3) : 0), P.z + 0.55 + e * 0.2); CASE.rotation.y = up ? CLOCK.t * 0.7 : 0.2;
+    if (B.done) beaconAt(CASE.position);
     if (p !== 'glass') { const k = B.aim ? B.ring : 0, g = 0.35 + up * 0.5 + k; FX.glow.add({ x: CASE.position.x, y: CASE.position.y + 0.15, z: CASE.position.z + 0.2, life: CLOCK.h, s0: 0.9 + g * 1.9, c: [0.35, 1, 0.65], a0: Math.min(1, 0.3 + g * 0.5), a1: 0.4 }); if (open) { FX.glow.add({ x: CASE.position.x, y: CASE.position.y + 0.15, z: CASE.position.z + 0.25, life: CLOCK.h, s0: 0.5 + k * 1.1, c: [1, 1, 1], a0: 0.9, a1: 0.9 }); if (B.aim && Math.random() < CLOCK.k * 0.8) { const a = rnd(0, 6.28); FX.glow.add({ x: CASE.position.x + Math.cos(a) * 1.8, y: CASE.position.y + Math.sin(a) * 1.8, z: CASE.position.z, vx: -Math.cos(a) * 4, vy: -Math.sin(a) * 4, life: 0.42, s0: 0.22, s1: 0.05, c: [0.4, 1, 0.7], a0: 0.9, a1: 0.2 }) } } }
     /* the mark on the glass he has to break next */
     RING.visible = p === 'glass' && (B.st === 'fight' || B.st === 'attack'); if (RING.visible) { place('spot' + B.spot, RING.position); RING.position.z += 0.03; RING.scale.setScalar(1.15 + 0.12 * Math.sin(CLOCK.t * 6)) }

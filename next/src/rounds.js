@@ -15,7 +15,7 @@ export const KINDS = {
   inc: { name: 'Incendiary', n: 8, cd: 0.18, c: [1, 0.2, 0.12], kick: 1.2, say: 'Fire Spreads Man To Man' },
   ap: { name: 'Armor Piercing', n: 8, cd: 0.2, c: [0.92, 0.95, 1], kick: 2.0, say: 'Straight Through Cover' },
   ric: { name: 'Ricochet', n: 8, cd: 0.14, c: [0.3, 1, 0.42], kick: 1.1, say: 'One Round, Four Men' },
-  arc: { name: 'Stun Arc', n: 8, cd: 0.2, c: [0.3, 0.68, 1], kick: 1.0, say: 'They Drop Their Guns' },
+  arc: { name: 'Stun Arc', n: 8, cd: 0.2, c: [0.3, 0.68, 1], kick: 1.0, say: 'Stops Them Cold' },
   tri: { name: 'Triple Shot', n: 10, cd: 0.16, c: [1, 0.82, 0.18], kick: 1.5, say: 'Three Rounds Find Three Men' }
 };
 export const css = k => 'rgb(' + KINDS[k].c.map(v => Math.round(v * 255)).join(',') + ')';
@@ -30,7 +30,8 @@ let lab = null;
 function label() { if (!lab) { lab = document.createElement('div'); lab.id = 'capl'; document.body.appendChild(lab) } return lab }
 /* thrown from x, y, z (a man going down) to a spot part of the way to the cop, inside the picture */
 export function dropCap(x, y, z, k = nextKind()) { if (SP.cap || !SP.src) return false; const o = SP.src.clone(true); S.add(o);
-  const b = new V3(x + (cam.position.x - x) * 0.35, Math.max(1.85, cam.position.y + 0.23), z + (cam.position.z - z) * 0.35); SP.cap = { o, k, p: new V3(x, y, z), a: new V3(x, y, z), b, t: 0, T: 6 }; o.position.copy(SP.cap.p);
+  /* it glows in its round's color, so it reads in the dark levels too */ o.traverse(m => { if (m.isMesh) { const q = m.material = m.material.clone(), c = KINDS[k].c; q.color.setRGB(1.6, 1.6, 1.6); q.emissive.setRGB(0.03 + c[0] * 0.3, 0.03 + c[1] * 0.3, 0.03 + c[2] * 0.3) } });
+  const b = new V3(x + (cam.position.x - x) * 0.35, Math.max(2.1, cam.position.y + 0.5), z + (cam.position.z - z) * 0.35); SP.cap = { o, k, p: new V3(x, y, z), a: new V3(x, y, z), b, t: 0, T: 6 }; o.position.copy(SP.cap.p);
   const l = label(); l.textContent = KINDS[k].name; l.style.color = css(k); SP.stats.boxes++; snd('rack', { vol: 0.5, x, z }); return true }
 function endCap() { if (!SP.cap) return; S.remove(SP.cap.o); SP.cap = null; label().style.display = 'none' }
 /* open: there is still something to shoot at this stop */

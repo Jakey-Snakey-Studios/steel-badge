@@ -20,7 +20,11 @@ import { buildPoint } from './point.js';
 import { EP4 } from './ep4.js';
 
 export const LEVELS = [
-  { id: 'harbor', name: 'Harbor Run', full: 'Episode 1 · Harbor Run', place: 'Port Halcyon Docks', time: 'Afternoon', clear: 'Docks Secured', build: buildHarbor,
+  { id: 'harbor', name: 'Harbor Run', full: 'Episode 1 · Harbor Run', outro: 'Dispatch: The shipping papers name one address. Halcyon Trust, downtown.',
+    /* 0.18.0 the camera as he arrives and as he leaves (scenes.js) */
+    open: { keys: [{ t: 0, p: [5, 17, 68], l: [2, 5, -10] }, { t: 1.8, p: [3.4, 11.5, 61], l: [1, 4, 5] }, { t: 4.4, p: [0, 2.4, 49], l: [0, 1.7, 34] }] },
+    close: { wait: 2, keys: [{ t: 0, p: [0.4, 2.2, -60.4], l: [-0.8, 0.7, -66.5] }, { t: 2.4, p: [3.5, 6, -59], l: [-0.5, 1.2, -69] }, { t: 6.2, p: [8, 14, -60], l: [0, 6, -135] }] },
+    place: 'Port Halcyon Docks', time: 'Afternoon', clear: 'Docks Secured', build: buildHarbor,
     boss: { name: 'Brick Halloran', sub: 'Black Meridian Dock Boss' },
     /* 0.8.0: fuller, closer waves. go: metres up the rail the cop pushes on during a beat; ev: a set piece; amb: men who come out while he walks;
        bomb: a firebomber (shoot the bottle in the air or in his hand); run marks inside 7 m are rushers, one at most per beat; rage: the boss's crew at half health */
@@ -218,7 +222,11 @@ export const LEVELS = [
           { t: 6.0, k: 'suit', to: [3.5, -67.8], pop: true }] }] } }
     ] },
   /* Episode 2 (0.9.0): one ride from the plaza to the roof, two lifts between. x from the tower's centre line; shifted to its place in the world below */
-  { id: 'tower', name: 'Tower Siege', pic: 'assets/tower.webp', full: 'Episode 2 \u00b7 Tower Siege', place: 'Halcyon Trust Tower', time: 'Sunset', clear: 'Tower Secured', outro: 'Dispatch: One case is missing from the vault. It is on its way to the last train.', build: buildTower, ox: OX,
+  { id: 'tower', name: 'Tower Siege', pic: 'assets/tower.webp', full: 'Episode 2 \u00b7 Tower Siege', lead: 'The shipping papers from the docks name one address: the Halcyon Trust bank.', place: 'Halcyon Trust Tower', time: 'Sunset', clear: 'Tower Secured', outro: 'Dispatch: One case is missing from the vault. It is on its way to the last train.',
+    /* 0.18.0 the camera as he arrives and as he leaves (scenes.js) */
+    open: { keys: [{ t: 0, p: [12, 6, 78], l: [0, 66, 8] }, { t: 2.2, p: [6, 5, 68], l: [0, 26, 20] }, { t: 4.6, p: [0, 2.4, 56], l: [0, 2.2, 32] }] },
+    close: { wait: 2.2, keys: [{ t: 0, p: [0, 2.4, -92], l: [1.5, 1.4, -110] }, { t: 2.6, p: [6, 7, -95], l: [1.5, 1.6, -110] }, { t: 6.6, p: [10, 14, -96], l: [-10, 9, -160] }] },
+    build: buildTower, ox: OX,
     boss: { name: 'Black Kite', sub: 'Black Meridian Gunship' },
     route: [
       { p: [0, 53] },
@@ -391,6 +399,8 @@ export const LEVELS = [
         { look: [0, -109, 3.4], boss: true, acts: [{ t: 0.4, k: 'heli' }] }] } }
     ] },
   { ...EP3, pic: 'assets/line.webp', build: buildLine },
+  { ...EP4, pic: 'assets/point.webp', build: buildPoint },
+  { ...EP5, pic: 'assets/visit.webp', build: buildVisit }
 ];
 /* an episode built off to one side (ox): move its route and everybody in it there */
 for (const L of LEVELS) if (L.ox) { const all = L.route.flatMap(n => n.fork ? n.fork.flatMap(f => f.nodes) : [n]), mv = p => { if (p) p[0] += L.ox }, act = a => { mv(a.from); mv(a.to); (a.via || []).forEach(mv); (a.marks || []).forEach(mv) };

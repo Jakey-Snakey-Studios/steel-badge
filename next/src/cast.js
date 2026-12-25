@@ -1,6 +1,6 @@
 // Character templates: load once, normalise height, alias clip names, give the cast one look (levelled colour, rim light).
 import { ownBuild } from './ownbuild.js';
-import { THREE, load, opt, TOUCH, clamp } from './core.js';
+import { THREE, load, opt, TOUCH, clamp, OFF } from './core.js';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
 
 export const TPL = {}; window.__TPL = TPL;
@@ -30,7 +30,7 @@ export function unifyWorld(root) { const seen = new Set(); let n = 0;
 // one look for the whole cast: levelled albedo, a little desaturation toward the night grade, a coloured rim so they read on dark ground
 function look(root, rim, boost) {
   /* 0.17.0: Mixamo's files ask for the heavier 'physical' material only for a specular tint this look flattens anyway: the plain one draws the same man for less */
-  const sw = new Map(); root.traverse(o => { if (!o.isMesh || !o.material || !o.material.isMeshPhysicalMaterial) return; let n = sw.get(o.material); if (!n) { n = new THREE.MeshStandardMaterial().copy(o.material); sw.set(o.material, n) } o.material = n });
+  const sw = new Map(); if (!OFF.has('plain')) root.traverse(o => { if (!o.isMesh || !o.material || !o.material.isMeshPhysicalMaterial) return; let n = sw.get(o.material); if (!n) { n = new THREE.MeshStandardMaterial().copy(o.material); sw.set(o.material, n) } o.material = n });
   const rc = new THREE.Color(...rim), seen = new Set(); // 0.25.0: neutral and faint (see RIM in actors.js)
   root.traverse(o => { if (!o.isMesh || !o.material || seen.has(o.material)) return; const m = o.material; seen.add(m);
     if (m.emissive) { m.emissive.setRGB(0, 0, 0); m.emissiveMap = null }
@@ -45,8 +45,8 @@ function look(root, rim, boost) {
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 uNeon;uniform vec3 gradeC;uniform float uFlash;uniform vec4 uHit;\nfloat mh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat mn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mh(i),mh(i+vec2(1,0)),f.x),mix(mh(i+vec2(0,1)),mh(i+vec2(1,1)),f.x),f.y);}\nvoid main() {')
         .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n/* 2 and up: he is melting away, eaten through from the edges of a cloth-sized grain */\nfloat uFl=uFlash;if(uFlash>=2.0){float mk=uFlash-2.0;\n#ifdef USE_MAP\nvec2 mp=vMapUv*110.0;\n#else\nvec2 mp=vViewPosition.xy*30.0;\n#endif\nfloat mv=mn(mp)*0.65+mn(mp*2.7)*0.35;mv=clamp((mv-0.12)/0.76,0.0,1.0)*0.98+0.02;if(mv<mk)discard;uFl=-0.75*(1.0-smoothstep(0.0,0.14,mv-mk))*min(1.0,mk*6.0);}\ngl_FragColor.rgb=uFl<0.0?gl_FragColor.rgb*(1.0+uFl):mix(gl_FragColor.rgb,vec3(1.0),uFl);\nif(uFlash>=2.0)gl_FragColor.rgb+=uNeon*max(0.0,-uFl)*1.3;\nif(uHit.w>0.0){vec3 hd=(viewMatrix*vec4(uHit.xyz,1.0)).xyz+vViewPosition;gl_FragColor.rgb+=(gl_FragColor.rgb+0.03)*vec3(1.7,1.15,0.45)*uHit.w*exp(-4.5*dot(hd,hd));}')
         .replace('#include <map_fragment>', '#include <map_fragment>\n{float gl=dot(diffuseColor.rgb,vec3(0.299,0.587,0.114));diffuseColor.rgb=mix(diffuseColor.rgb,gl*gradeC,0.14);}')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rf=1.0-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=rimC*rf*rf*rf*rf*0.6;}') };
-    m.customProgramCacheKey = () => 'cast7'; m.needsUpdate = true });
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rf=1.0-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=rimC*rf*rf*rf*rf*0.6' + (OFF.has('neon') ? '' : '+uNeon*(0.03+0.5*rf*rf*rf)') + ';}') };
+    m.customProgramCacheKey = () => 'cast9'; m.needsUpdate = true });
 }
 // load a model, measure it in its first pose and remember the scale for height h
 // which local axis of a bone's parent points up in the world (0 x, 1 y, 2 z)
@@ -58,7 +58,7 @@ export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 
   if (ex) for (const j of ex.clips) g.animations.push(THREE.AnimationClip.parse(j));
   const scene = g.scene; if (prepare) prepare(scene);
   { const rest = {}; scene.updateMatrixWorld(true); scene.traverse(o => { if (o.isBone) rest[o.name] = { p: o.getWorldPosition(new THREE.Vector3()).toArray(), r: o.getWorldQuaternion(new THREE.Quaternion()).toArray(), l: o.quaternion.toArray(), up: o.parent && o.parent.name } });
-    if (rest.Neck && rest.LeftToeBase) for (const c of g.animations) { const tr = {}; for (const t of c.tracks) if (t.name.endsWith('.quaternion')) { t.values = Float32Array.from(t.values); tr[t.name.slice(0, -11)] = t.values }
+    if (rest.Neck && rest.LeftToeBase && !OFF.has('feet')) for (const c of g.animations) { const tr = {}; for (const t of c.tracks) if (t.name.endsWith('.quaternion')) { t.values = Float32Array.from(t.values); tr[t.name.slice(0, -11)] = t.values }
       ownBuild(c.name.split('|').pop(), rest, tr, (n, q) => c.tracks.push(new THREE.QuaternionKeyframeTrack(n + '.quaternion', [0], q))) } }
   scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = key === 'hero' } }); // 0.17.0: every character casts the same real shadow (one shadow look for the whole cast) // 0.16.0: the horde uses the blob shadows only (half the draw calls in a big fight)
   look(scene, rim, boost);

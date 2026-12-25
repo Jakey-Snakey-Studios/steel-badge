@@ -38,7 +38,7 @@ async function loadAll() {
     ...(TOUCH ? [] : [...RELIEF.map(n => n + '_n'), ...ROUGH.map(n => n + '_r')]).map(n => TL.loadAsync('assets/harbor/tex/' + n + '.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; TX[n] = t }, () => null)),
     ...PROPS.map(k => opt('assets/harbor/props/' + k + '.glb').then(g => { M[k] = g })),
     /* 0.8.0: these keep their relief maps */
-    ...['armscrate', 'toolcrate', 'medbox', 'ammobox', 'bottle'].map(k => opt('assets/harbor/props/' + k + '.glb', true).then(g => { M[k] = g })), ...['van', 'suv', 'police'].map(k => opt('assets/harbor/cars/' + k + '.glb', true).then(g => { M[k] = g; if (k === 'van' && g) debadge(g.scene) }))]);
+    ...['armscrate', 'toolcrate', 'medbox', 'ammobox', 'bottle'].map(k => opt('assets/harbor/props/' + k + '.glb', true).then(g => { M[k] = g })), ...['van', 'suv', 'police'].map(k => opt('assets/harbor/cars/' + k + '.glb', true).then(g => { M[k] = g; if (k === 'van' && g) debadge(g.scene); if (k === 'suv' && g) { const w = []; g.scene.traverse(o => { if (/^Text002/.test(o.name)) w.push(o) }); w.forEach(o => o.removeFromParent()) } /* the maker's name across the hood and tail */ }))]);
 }
 /* 0.8.0: the yard was hosed down this morning: broad damp patches, darker, with standing water in the lowest spots that mirrors the sky. Worked out
    from the ground's own position in metres, so nothing repeats with the tile */
@@ -188,8 +188,8 @@ const SUVP = [[-2.35, -2.1, 1.2], [-2.1, 0.45, 1.6], [0.45, 0.8, 1.44], [0.8, 1.
 function profile(x, z, ry, hw, P) { return P.map(([a, b, h]) => addBox(x + Math.sin(ry) * (a + b) / 2, z + Math.cos(ry) * (a + b) / 2, hw, (b - a) / 2, ry, h)).map(b => (b.m = 'car', b)) }
 /* 0.10.0: a field kit a downed man drops (stage.js throws it) */
 /* 0.12.0: the box a powered round comes in, twice life size so it reads across a stop */
-export function ammoBox() { const w = norm('ammobox'); if (!w) return null; const o = new THREE.Group(); w.scale.setScalar(2.1); w.position.y = -0.19; o.add(w); o.traverse(m => { if (m.isMesh) m.castShadow = true }); return o }
-export function medKit() { const w = norm('medbox'); if (!w) return null; const o = new THREE.Group(); w.rotation.x = Math.PI / 2; w.position.y = 0.1; o.add(w); o.traverse(m => { if (m.isMesh) m.castShadow = true }); return o }
+export function ammoBox() { const w = norm('ammobox'); if (!w) return null; const o = new THREE.Group(); w.scale.setScalar(2.1); w.position.y = -0.19; o.add(w); o.traverse(m => { if (m.isMesh) { m.castShadow = true; const q = m.material = m.material.clone(); q.metalness = Math.min(q.metalness, 0.25); q.emissive = new THREE.Color(0x303030) } }); return o }
+export function medKit() { const w = norm('medbox'); if (!w) return null; const o = new THREE.Group(); w.rotation.x = Math.PI / 2; w.position.y = 0.1; o.add(w); o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.material = m.material.clone(); m.material.metalness = Math.min(m.material.metalness, 0.3); if (!m.material.emissiveMap) m.material.emissive = new THREE.Color(0x2a2a2a) } }); return o }
 function firstAid(x, y, z, ry = 0) { const w = norm('medbox'); if (!w) return; const o = new THREE.Group(); w.rotation.x = Math.PI / 2 - 0.25; w.scale.setScalar(0.95); w.position.y = 0.24; o.add(w); o.position.set(x, y, z); o.rotation.y = ry; o.traverse(m => { if (m.isMesh) m.castShadow = true }); ROOT.add(dyn(o));
   shootable('med', o, new V3(x, y + 0.25, z), new V3(0.36, 0.3, 0.2)) }
 /* a wooden pallet (1.2 x 1.0 x 0.14): three runners and a deck of five boards */

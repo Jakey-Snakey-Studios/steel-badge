@@ -37,7 +37,13 @@ export const COVER3 = [
 /* what each stretch leaves a man to stand on: [x0, x1, z far, z near] */
 export const ZONES3 = { 'Ticket Hall': [-5.6, 5.6, 40, 50], 'Last Platform': [-5.6, 5.6, 18.4, 34], 'Car 1': [-0.95, 0.95, 2.4, 18], 'Lights Out': [-0.95, 0.95, -14, 1.6], 'The Roof': [-1, 1, 2.6, 10], 'Signal Bridge': [-1, 1, -12, -4], 'Flatcar': [-1.3, 4.8, -30.4, -14.8], 'Rail Yard': [-6.4, 6.4, -84, -50], 'Depot Gate': [-8, 8, -112, -88] };
 
-export const EP3 = { id: 'line', name: 'Midnight Line', full: 'Episode 3 \u00b7 Midnight Line', place: 'Halcyon Elevated', time: 'Night', clear: 'Line Secured', ox: 800, outro: 'Dispatch: The truck is empty. A boat just left the harbor with no lights.',
+export const EP3 = { id: 'line', name: 'Midnight Line', full: 'Episode 3 \u00b7 Midnight Line', lead: 'They left the gold and took one sealed case. It leaves town on the last train.', place: 'Halcyon Elevated', time: 'Night', clear: 'Line Secured', ox: 800, outro: 'Dispatch: The truck is empty. A boat just left the harbor with no lights.',
+    /* 0.18.0 the camera as he arrives and as he leaves (scenes.js) */
+    open: { keys: [{ t: 0, p: [2.8, 3, 60], l: [-0.6, 1.2, 46] }, { t: 2, p: [1.6, 2.6, 59.6], l: [0, 2.9, 41] }, { t: 4, p: [0, 1.8, 58.6], l: [0, 1.6, 46] }] },
+    close: { wait: 2.6, keys: [{ t: 0, p: [-0.6, 2.4, -91], l: [3.4, 1.3, -106] }, { t: 2.8, p: [-5, 4, -95], l: [3.4, 1.2, -106] }, { t: 6.8, p: [-7.5, 11, -97], l: [6, 3, -140] }] },
+    
+  /* the truck is heard at the gate, seen low across the yard, then the open engine that hurts it most */
+  reveal: { say: 2.0, weak: 3.0, T: 4.6, snd: ['skid', 0.7], keys: [{ t: 0, p: [0, 1.62, -90], l: [7, 1.6, -107] }, { t: 1.4, p: [-2.6, 0.8, -93.6], l: [6, 1.7, -108] }, { t: 2.8, p: [-2.4, 0.75, -95.0], l: [0.8, 1.9, -103] }, { t: 3.7, p: [-0.4, 1.0, -96.2], l: [2.7, 1.4, -101.8], f: 42 }] },
   boss: { name: 'The Collector', sub: 'Black Meridian Armored Truck' },
   route: [
     { p: [0, 58] },
@@ -83,7 +89,7 @@ export const EP3 = { id: 'line', name: 'Midnight Line', full: 'Episode 3 \u00b7 
         /* down the end ladder: he looks at the floor he is going to, climbs, and only then looks up */ { p: [-0.42, -12.8, 3.19], sp: 2.4, look: [-0.1, -18.5, 1.0] }, { p: [-0.42, -13.95, 3.1], sp: 1.5, look: [-0.1, -18.5, 1.0] }, { p: [-0.42, -14.75, 1.6], sp: 1.8, thud: 0.02, look: [-0.1, -18.5, 1.0] }, { p: [-0.3, -15.0, 0], thud: 0.04, look: [0, -24, 1.4] }
       ] }
     ] },
-    { p: [0, -16.4], stop: { name: 'Flatcar', radio: 'Dispatch: Second train closing on your right.', beats: [
+    { p: [0, -16.4], stop: { name: 'Flatcar', radio: 'Dispatch: Second train on your right. The case is on it.', beats: [
       { look: [1.4, -25], ev: [{ t: 0, k: 'train2' }], acts: [door(1.8, T, 't2_a', [3.4, -21.0]), door(2.2, T, 't2_b', [3.5, -24.4]), door(2.7, T, 't2_c', [3.6, -27.8])] },
       { look: [1.2, -25], acts: [pop(0.2, T, [-0.8, -22.6], { bomb: true }), door(0.8, U, 't2_a', [3.4, -21.0]), door(1.4, U, 't2_b', [3.5, -24.4])] },
       { look: [0, -26], go: 1.5, ev: [{ t: 0, k: 'train2off' }], acts: [climb(0.3, G, [-2.0, -26.2], [-0.9, -26.0]), climb(1.0, G, [2.0, -22.4], [0.9, -22.4]), pop(1.8, T, [0.7, -25.4])] },
