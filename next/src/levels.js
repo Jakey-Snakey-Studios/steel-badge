@@ -12,6 +12,8 @@
 // 0.12.0: surge: a stop's last wave, two groups of three; its first man down always drops a powered round (rounds.js)
 import { buildHarbor } from './harbor.js';
 import { buildTower, OX } from './tower.js';
+import { buildLine } from './line.js';
+import { EP3 } from './ep3.js';
 
 export const LEVELS = [
   { id: 'harbor', name: 'Harbor Run', full: 'Episode 1 · Harbor Run', place: 'Port Halcyon Docks', time: 'Afternoon', clear: 'Docks Secured', build: buildHarbor,
@@ -212,7 +214,7 @@ export const LEVELS = [
           { t: 6.0, k: 'suit', to: [3.5, -67.8], pop: true }] }] } }
     ] },
   /* Episode 2 (0.9.0): one ride from the plaza to the roof, two lifts between. x from the tower's centre line; shifted to its place in the world below */
-  { id: 'tower', name: 'Tower Siege', pic: 'assets/tower.webp', full: 'Episode 2 \u00b7 Tower Siege', place: 'Halcyon Trust Tower', time: 'Sunset', clear: 'Tower Secured', build: buildTower, ox: OX,
+  { id: 'tower', name: 'Tower Siege', pic: 'assets/tower.webp', full: 'Episode 2 \u00b7 Tower Siege', place: 'Halcyon Trust Tower', time: 'Sunset', clear: 'Tower Secured', outro: 'Dispatch: One case is missing from the vault. It is on its way to the last train.', build: buildTower, ox: OX,
     boss: { name: 'Black Kite', sub: 'Black Meridian Gunship' },
     route: [
       { p: [0, 53] },
@@ -383,7 +385,8 @@ export const LEVELS = [
           { t: 3.8, k: 'thug', from: [-10.4, -87.0], via: [[-7.2, -87.0], [-2.4, -86.8]], to: [0.8, -84.6], run: true }] }] } },
       { p: [0, -91.5], stop: { name: 'The Helipad', beats: [
         { look: [0, -109, 3.4], boss: true, acts: [{ t: 0.4, k: 'heli' }] }] } }
-    ] }
+    ] },
+  { ...EP3, pic: 'assets/line.webp', build: buildLine }
 ];
 /* an episode built off to one side (ox): move its route and everybody in it there */
 for (const L of LEVELS) if (L.ox) { const all = L.route.flatMap(n => n.fork ? n.fork.flatMap(f => f.nodes) : [n]), mv = p => { if (p) p[0] += L.ox }, act = a => { mv(a.from); mv(a.to); (a.via || []).forEach(mv); (a.marks || []).forEach(mv) };

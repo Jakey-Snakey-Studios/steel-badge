@@ -17,7 +17,7 @@ const G = {
   gun: 8, cgun: 6, head: 4, body: 4, drop: 4, land: 3, plate: 4, bang: 3,   /* 0.15.0: the sound pass (tools/sfx_pass.py) */
   bmetal: 6, bstone: 5, bcar: 3, bric: 6, bpass: 2, zap: 2,   /* 0.8.13: recorded bullet strikes; 0.8.14: real .22 ricochets (tools/bullet_sfx.py) */
 };
-const ONE = ['shotgun', 'pump', 'rocketgo', 'magout', 'magin', 'dryfire', 'stamp', 'rack', 'pin', 'sub', 'dalert', 'dcharge', 'hurt', 'swish', 'ping', 'click', 'radio', 'crumble', 'jet', 'ship', 'skid', 'vandoor', 'woodcrash', 'carboom', 'drumboom', 'bottle', 'ambcity', 'ambhum', 'ambfire', 'ambwind', 'rotor', 'liftdoor', 'lifthum', 'liftding', 'rxin', 'rxout', 'skylight', 'rhex', 'rap', 'rric', 'rarc', 'rload', 'rinc'];
+const ONE = ['shotgun', 'pump', 'rocketgo', 'magout', 'magin', 'dryfire', 'stamp', 'rack', 'pin', 'sub', 'dalert', 'dcharge', 'hurt', 'swish', 'ping', 'click', 'radio', 'crumble', 'jet', 'ship', 'skid', 'vandoor', 'woodcrash', 'carboom', 'drumboom', 'bottle', 'ambcity', 'ambhum', 'ambfire', 'ambwind', 'rotor', 'liftdoor', 'lifthum', 'liftding', 'rxin', 'rxout', 'skylight', 'rhex', 'rap', 'rric', 'rarc', 'rload', 'rinc', 'trloop', 'trjolt', 'trbrake', 'trpass', 'thunder', 'trkloop'];
 /* 0.15.0: takes that began with silence start at the hit (seconds skipped), and takes recorded too quietly are lifted */
 const LEAD = { dalert: 0.13, bottle: 0.094, bcar1: 0.03, bcar2: 0.03, bcar3: 0.03, swish: 0.1, rap: 0.034 }, LIFT = { lifthum: 4, liftdoor: 2.2, radio: 1.9, rack: 1.4, shotgun: 2 };
 const NAMES = [...ONE, ...Object.entries(G).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => k + (i + 1)))];
