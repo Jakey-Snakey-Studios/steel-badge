@@ -38,7 +38,7 @@ async function loadAll() {
     ...(TOUCH ? [] : [...RELIEF.map(n => n + '_n'), ...ROUGH.map(n => n + '_r')]).map(n => TL.loadAsync('assets/harbor/tex/' + n + '.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; TX[n] = t }, () => null)),
     ...PROPS.map(k => opt('assets/harbor/props/' + k + '.glb').then(g => { M[k] = g })),
     /* 0.8.0: these keep their relief maps */
-    ...['armscrate', 'toolcrate', 'medbox', 'ammobox', 'bottle'].map(k => opt('assets/harbor/props/' + k + '.glb', true).then(g => { M[k] = g })), ...['van', 'suv', 'police'].map(k => opt('assets/harbor/cars/' + k + '.glb', true).then(g => { M[k] = g }))]);
+    ...['armscrate', 'toolcrate', 'medbox', 'ammobox', 'bottle'].map(k => opt('assets/harbor/props/' + k + '.glb', true).then(g => { M[k] = g })), ...['van', 'suv', 'police'].map(k => opt('assets/harbor/cars/' + k + '.glb', true).then(g => { M[k] = g; if (k === 'van' && g) debadge(g.scene) }))]);
 }
 /* 0.8.0: the yard was hosed down this morning: broad damp patches, darker, with standing water in the lowest spots that mirrors the sky. Worked out
    from the ground's own position in metres, so nothing repeats with the tile */
@@ -102,6 +102,21 @@ function sign(k, w, h, x, y, z, ry = 0, d = 0.08) { const r = SIGN[k], e = [r[0]
   return place(atlasBox(w, h, d, { pz: r, d: e }), mat('signs', { r: 0.6 }), x, y, z, ry) }
 
 // ---------- props ----------
+/* the sealed case the whole chase is about: one prop, the same in every episode, with a green light along its seam */
+export function sealedCase() { const g = new THREE.Group(), w = norm('toolcrate', true); if (!w) return g; const s = w.userData.size, k = 0.62 / s.x; w.scale.setScalar(k); w.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set(0x4a4f56); o.material.metalness = 0.6; o.material.roughness = 0.35; o.castShadow = true } }); g.add(w);
+  const l = new THREE.Mesh(new THREE.BoxGeometry(0.632, 0.014, s.z * k + 0.012), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 3, 1.1) })); l.position.y = s.y * k * 0.62; g.add(l); return g }
+/* 0.17.0: the van came with its maker's star, a sample number plate and starred hubs: the star pieces are folded away, the plate and hubs painted over */
+function debadge(root) { root.updateMatrixWorld(true); const v = new V3(), done = new Set();
+  const star = p => Math.abs(p.x) < 0.08 && (p.z > 2.75 && (p.y > -0.46 && p.y < -0.3 && p.z < 2.873 || Math.abs(p.x) < 0.024 && p.y > -0.222 && p.y < -0.179 && p.z < 2.794) || p.z > -2.888 && p.z < -2.8685 && p.y > 0.037 && p.y < 0.152 && Math.abs(p.x) < 0.0605);
+  root.traverse(o => { if (!o.isMesh) return; const m = o.material, g = o.geometry, ix = g.index;
+    if (ix && /^Porte_(avnt_2_Autre|2_)/.test(o.name)) { const P = g.attributes.position, id = new Map(), par = [], key = i => { v.fromBufferAttribute(P, i).applyMatrix4(o.matrix); return v.x.toFixed(4) + v.y.toFixed(4) + v.z.toFixed(4) }, first = [], up = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i };
+      for (let i = 0; i < P.count; i++) { const k = key(i); if (!id.has(k)) id.set(k, i); first[i] = id.get(k); par[i] = i }
+      for (let i = 0; i < ix.count; i += 3) { const a = first[ix.getX(i)]; for (const n of [1, 2]) par[up(first[ix.getX(i + n)])] = up(a) }
+      const all = new Map(); for (let i = 0; i < ix.count; i++) { const n = ix.getX(i), r = up(first[n]); v.fromBufferAttribute(P, n).applyMatrix4(o.matrix); all.set(r, all.get(r) !== false && star(v)) }   /* a piece goes only when all of it lies where a star is */
+      for (let i = 0; i < ix.count; i += 3) if (all.get(up(first[ix.getX(i)]))) { const n = ix.getX(i); ix.setX(i + 1, n); ix.setX(i + 2, n) } ix.needsUpdate = true }
+    if (!m || !m.map || done.has(m) || !/^(Autre|material)$/.test(m.name)) return; done.add(m); const im = m.map.image, c = document.createElement('canvas'), x = c.getContext('2d'), k = im.width / 1024; c.width = im.width; c.height = im.height; x.drawImage(im, 0, 0);
+    if (m.name === 'Autre') { x.fillStyle = '#c9ccce'; x.fillRect(77 * k, 78 * k, 126 * k, 36 * k) } else { x.fillStyle = '#3a3b3d'; x.beginPath(); x.arc(625 * k, 200 * k, 34 * k, 0, 7); x.fill() }
+    const t = new THREE.CanvasTexture(c); for (const q of ['flipY', 'wrapS', 'wrapT', 'colorSpace', 'channel', 'anisotropy', 'minFilter', 'magFilter']) t[q] = m.map[q]; m.map.dispose(); m.map = t; m.needsUpdate = true }) }
 function norm(k, exact = false) { const g = M[k]; if (!g) return null; const o = g.scene.clone(true); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o, exact), c = b.getCenter(new V3());
   o.position.sub(new V3(c.x, b.min.y, c.z)); const w = new THREE.Group(); w.add(o); w.userData.size = b.getSize(new V3()); return w }
 /* place a model: s = scale (they are real-world size), h = height, len = longest side; box: collision (false, or its height) */

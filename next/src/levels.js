@@ -14,6 +14,10 @@ import { buildHarbor } from './harbor.js';
 import { buildTower, OX } from './tower.js';
 import { buildLine } from './line.js';
 import { EP3 } from './ep3.js';
+import { buildVisit } from './visit.js';
+import { EP5 } from './ep5.js';
+import { buildPoint } from './point.js';
+import { EP4 } from './ep4.js';
 
 export const LEVELS = [
   { id: 'harbor', name: 'Harbor Run', full: 'Episode 1 · Harbor Run', place: 'Port Halcyon Docks', time: 'Afternoon', clear: 'Docks Secured', build: buildHarbor,
@@ -53,7 +57,7 @@ export const LEVELS = [
           { t: 0.3, k: 'thug', via: [[-4.4, 3.6]], to: [-4.6, 7.8], door: 'wh_fw', run: true },
           { t: 0.8, k: 'thug', from: [8.4, 6.5], via: [[6.2, 6.5]], to: [4.6, 7.4] },
           { t: 1.5, k: 'thug', to: [2.2, 5.9], pop: true },
-          { t: 2.3, k: 'thug', from: [9.5, 4.8], to: [7.3, 4.8], y: 2.6, climb: true }] },
+          { t: 2.3, k: 'thug', from: [9.62, 4.8], to: [7.3, 4.8], y: 2.6, climb: true }] },
         { look: [0, 2], go: 2.0, acts: [
           { t: 0.2, k: 'suit', to: [-2.8, 5.7], pop: true },
           { t: 0.7, k: 'thug', bomb: true, from: [5.4, -7.8], via: [[2.6, -7.6], [1.2, -3.0]], to: [0.4, 5.4], run: true },
@@ -63,7 +67,7 @@ export const LEVELS = [
           { t: 0.3, k: 'guard', from: [-5.4, -7.8], via: [[-2.6, -7.6], [-1.4, -3.0]], to: [-0.6, 6.4], run: true },
           { t: 0.8, k: 'suit', to: [-2.8, 5.7], pop: true },
           { t: 1.4, k: 'thug', from: [8.4, 6.5], via: [[6.2, 6.5]], to: [4.1, 6.8] },
-          { t: 2.0, k: 'suit', from: [9.5, 3.0], to: [7.0, 3.0], y: 2.6, climb: true },
+          { t: 2.0, k: 'suit', from: [9.62, 3.0], to: [7.0, 3.0], y: 2.6, climb: true },
           { t: 2.6, k: 'thug', from: [-8.4, 6.5], via: [[-6.2, 6.5]], to: [-4.2, 7.7] }] },
         { look: [0, 2], go: 2.5, surge: true, acts: [
           { t: 0.2, k: 'thug', to: [2.2, 5.9], pop: true },
@@ -71,7 +75,7 @@ export const LEVELS = [
           { t: 1.0, k: 'guard', from: [-5.4, -7.8], via: [[-2.6, -7.6], [-1.4, -3.0]], to: [-0.6, 6.4], run: true },
           { t: 3.4, k: 'thug', from: [8.4, 6.5], via: [[6.2, 6.5]], to: [4.1, 6.8], run: true },
           { t: 3.8, k: 'thug', from: [-8.4, 6.5], via: [[-6.2, 6.5]], to: [-4.2, 7.7], run: true },
-          { t: 4.4, k: 'suit', from: [9.5, 3.0], to: [7.0, 3.0], y: 2.6, climb: true }] }] } },
+          { t: 4.4, k: 'suit', from: [9.62, 3.0], to: [7.0, 3.0], y: 2.6, climb: true }] }] } },
       { p: [0, 8] },
       { p: [0, 2], stop: { name: 'Loading Bay', beats: [
         { look: [0, -8], acts: [
@@ -130,8 +134,8 @@ export const LEVELS = [
         { look: [-9, -54, 2.0], go: 2.5, acts: [
           { t: 0.3, k: 'thug', to: [-9.2, -48.6], y: 3.05, pop: true },
           { t: 0.9, k: 'thug', to: [-8.9, -51.4], y: 3.05, pop: true },
-          { t: 1.5, k: 'thug', from: [-6.5, -50.3], via: [[-4.8, -50.1]], to: [-3.5, -48.9], climb: true },
-          { t: 2.3, k: 'suit', from: [-6.5, -51.0], via: [[-4.8, -50.8]], to: [-2.0, -50.0], climb: true }] },
+          { t: 1.5, k: 'thug', from: [-6.4, -50.3], via: [[-4.8, -50.1]], to: [-3.5, -48.9], climb: true },
+          { t: 2.3, k: 'suit', from: [-6.4, -51.0], via: [[-4.8, -50.8]], to: [-2.0, -50.0], climb: true }] },
         { look: [0.6, -56], go: 3.0, acts: [
           { t: 0.3, k: 'thug', to: [3.6, -50.0], door: 'pc' },
           { t: 0.8, k: 'thug', to: [2.2, -52.5], pop: true },
@@ -141,14 +145,14 @@ export const LEVELS = [
           { t: 0.2, k: 'thug', bomb: true, to: [-3.4, -52.9], pop: true },
           { t: 0.6, k: 'suit', to: [3.2, -50.9], door: 'pc' },
           { t: 1.6, k: 'guard', via: [[3.6, -50.6]], to: [0.9, -50.2], door: 'pc', run: true },
-          { t: 2.4, k: 'thug', from: [-6.5, -52.6], via: [[-4.8, -51.2]], to: [-1.6, -50.8], climb: true, run: true }] },
+          { t: 2.4, k: 'thug', from: [-6.4, -52.6], via: [[-4.8, -51.2]], to: [-1.6, -50.8], climb: true, run: true }] },
         { look: [0.4, -56], go: 4.0, surge: true, acts: [
           { t: 0.2, k: 'thug', to: [2.2, -52.5], pop: true },
           { t: 0.5, k: 'suit', to: [-3.4, -52.9], pop: true },
           { t: 0.9, k: 'thug', to: [3.2, -50.9], door: 'pc' },
-          { t: 3.4, k: 'thug', from: [-6.5, -52.6], via: [[-4.8, -51.2]], to: [-1.6, -50.8], climb: true, run: true },
+          { t: 3.4, k: 'thug', from: [-6.4, -52.6], via: [[-4.8, -51.2]], to: [-1.6, -50.8], climb: true, run: true },
           { t: 3.8, k: 'guard', via: [[3.6, -50.6]], to: [0.9, -50.2], door: 'pc', run: true },
-          { t: 4.6, k: 'thug', from: [-6.5, -51.0], via: [[-4.8, -50.8]], to: [-2.2, -49.4], climb: true }] }] } },
+          { t: 4.6, k: 'thug', from: [-6.4, -51.0], via: [[-4.8, -50.8]], to: [-2.2, -49.4], climb: true }] }] } },
       /* 0.13.0: he halts at the end of the pier and picks a way: up onto the ship, or on along the pier */
       { p: [0, -46.2] },
       { fork: [
@@ -180,26 +184,26 @@ export const LEVELS = [
         { name: 'Stay On The Pier', sub: 'They Come Over The Sides', nodes: [
           { p: [0, -50.5], stop: { name: 'The Far Pier', beats: [
             { look: [0, -64], acts: [
-              { t: 0.3, k: 'thug', from: [6.5, -59.8], to: [2.7, -59.6], climb: true },
-              { t: 0.8, k: 'thug', from: [-6.5, -57.2], to: [-3.2, -57.0], climb: true },
-              { t: 1.6, k: 'suit', from: [6.5, -61.4], to: [1.2, -60.8], climb: true, run: true }] },
+              { t: 0.3, k: 'thug', from: [6.4, -59.8], to: [2.7, -59.6], climb: true },
+              { t: 0.8, k: 'thug', from: [-6.4, -57.2], to: [-3.2, -57.0], climb: true },
+              { t: 1.6, k: 'suit', from: [6.4, -61.4], to: [1.2, -60.8], climb: true, run: true }] },
             { look: [0, -64], go: 1, acts: [
-              { t: 0.2, k: 'thug', bomb: true, from: [-6.5, -62.0], to: [-2.4, -61.6], climb: true },
-              { t: 0.7, k: 'guard', from: [6.5, -60.0], to: [1.4, -59.0], climb: true, run: true },
+              { t: 0.2, k: 'thug', bomb: true, from: [-6.4, -62.0], to: [-2.4, -61.6], climb: true },
+              { t: 0.7, k: 'guard', from: [6.4, -60.0], to: [1.4, -59.0], climb: true, run: true },
               { t: 1.3, k: 'thug', to: [3.5, -67.8], pop: true },
-              { t: 2.0, k: 'thug', from: [-6.5, -58.9], to: [-0.8, -58.6], climb: true, run: true }] },
+              { t: 2.0, k: 'thug', from: [-6.4, -58.9], to: [-0.8, -58.6], climb: true, run: true }] },
             { look: [0, -64], go: 2, surge: true, acts: [
-              { t: 0.2, k: 'thug', from: [6.5, -59.7], to: [2.6, -59.5], climb: true },
-              { t: 0.4, k: 'thug', from: [-6.5, -58.9], to: [-2.9, -58.6], climb: true },
-              { t: 0.9, k: 'suit', from: [6.5, -61.4], to: [0.6, -60.8], climb: true, run: true },
-              { t: 3.4, k: 'guard', from: [-6.5, -61.4], to: [-1.4, -61.2], climb: true, run: true },
+              { t: 0.2, k: 'thug', from: [6.4, -59.7], to: [2.6, -59.5], climb: true },
+              { t: 0.4, k: 'thug', from: [-6.4, -58.9], to: [-2.9, -58.6], climb: true },
+              { t: 0.9, k: 'suit', from: [6.4, -61.4], to: [0.6, -60.8], climb: true, run: true },
+              { t: 3.4, k: 'guard', from: [-6.4, -61.4], to: [-1.4, -61.2], climb: true, run: true },
               { t: 3.8, k: 'thug', to: [-3.8, -66.5], pop: true },
-              { t: 4.2, k: 'thug', from: [6.5, -64.4], to: [2.7, -63.6], climb: true }] },
+              { t: 4.2, k: 'thug', from: [6.4, -64.4], to: [2.7, -63.6], climb: true }] },
             { look: [0, -64], go: 3, mid: { name: 'The Foreman', sub: 'Black Meridian Dock Crew' }, acts: [
-              { t: 0.4, k: 'heavy', from: [6.5, -60.6], to: [0.8, -61.0], climb: true, marks: [[0.8, -61.4], [-2.2, -62.4], [2.4, -62.8]] },
-              { t: 5.0, k: 'thug', from: [-6.5, -61.4], to: [-3.0, -60.8], climb: true },
-              { t: 9.0, k: 'guard', from: [6.5, -64.6], to: [3.2, -64.4], climb: true }], rage: [
-              { t: 0.6, k: 'thug', bomb: true, from: [-6.5, -63.4], to: [-3.2, -63.6], climb: true },
+              { t: 0.4, k: 'heavy', from: [6.4, -60.6], to: [0.8, -61.0], climb: true, marks: [[0.8, -61.4], [-2.2, -62.4], [2.4, -62.8]] },
+              { t: 5.0, k: 'thug', from: [-6.4, -61.4], to: [-3.0, -60.8], climb: true },
+              { t: 9.0, k: 'guard', from: [6.4, -64.6], to: [3.2, -64.4], climb: true }], rage: [
+              { t: 0.6, k: 'thug', bomb: true, from: [-6.4, -63.4], to: [-3.2, -63.6], climb: true },
               { t: 1.6, k: 'suit', to: [3.5, -67.8], pop: true }] }] } },
           { p: [0, -57.4] }] }] },
       { p: [0, -60], stop: { name: 'The Enforcer', beats: [
@@ -207,10 +211,10 @@ export const LEVELS = [
           { t: 0.6, k: 'boss', to: [-2.0, -66.6], door: 'bc', marks: [[-2.0, -66.0], [1.9, -66.8], [0, -64.8], [-1.2, -67.4]] },
           { t: 5.0, k: 'thug', to: [3.5, -67.8], pop: true },
           { t: 9.0, k: 'thug', to: [-3.8, -66.5], pop: true },
-          { t: 13.0, k: 'suit', from: [6.5, -65.3], to: [3.0, -65.2], climb: true }],
+          { t: 13.0, k: 'suit', from: [6.4, -65.3], to: [3.0, -65.2], climb: true }],
           rage: [
-          { t: 0.6, k: 'thug', bomb: true, from: [6.5, -65.3], to: [3.0, -65.0], climb: true },
-          { t: 1.7, k: 'guard', from: [-6.5, -64.0], to: [-3.0, -64.0], climb: true },
+          { t: 0.6, k: 'thug', bomb: true, from: [6.4, -65.3], to: [3.0, -65.0], climb: true },
+          { t: 1.7, k: 'guard', from: [-6.4, -64.0], to: [-3.0, -64.0], climb: true },
           { t: 6.0, k: 'suit', to: [3.5, -67.8], pop: true }] }] } }
     ] },
   /* Episode 2 (0.9.0): one ride from the plaza to the roof, two lifts between. x from the tower's centre line; shifted to its place in the world below */
@@ -386,7 +390,7 @@ export const LEVELS = [
       { p: [0, -91.5], stop: { name: 'The Helipad', beats: [
         { look: [0, -109, 3.4], boss: true, acts: [{ t: 0.4, k: 'heli' }] }] } }
     ] },
-  { ...EP3, pic: 'assets/line.webp', build: buildLine }
+  { ...EP3, pic: 'assets/line.webp', build: buildLine },
 ];
 /* an episode built off to one side (ox): move its route and everybody in it there */
 for (const L of LEVELS) if (L.ox) { const all = L.route.flatMap(n => n.fork ? n.fork.flatMap(f => f.nodes) : [n]), mv = p => { if (p) p[0] += L.ox }, act = a => { mv(a.from); mv(a.to); (a.via || []).forEach(mv); (a.marks || []).forEach(mv) };

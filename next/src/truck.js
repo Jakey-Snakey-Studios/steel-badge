@@ -6,7 +6,7 @@
 //   between attacks the engine is open and takes double damage. It only starts an attack on screen.
 export const PARTS3 = {   /* metres from the truck's centre on the ground, nose +z: [x, y, z, radius]. Measured on the real model (0.16.0). */
   portF: [-1.18, 2.2, 0.95, 0.42], portB: [-1.18, 2.15, -1.3, 0.42], radiator: [0, 1.3, 3.05, 0.6], engine: [-1.0, 1.2, 2.3, 0.6], roof: [0, 3.0, -0.3, 0.5], side: [-1.15, 1.5, -0.4, 1.3], cab: [0, 1.9, 1.9, 0.9] };
-const SPOT = { x: 0, z: -103 }, BACK = { x: 0, z: -110 }, RAMZ = -93.5, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = k => k * k * (3 - 2 * k);
+const SPOT = { x: 0, z: -103 }, BACK = { x: 0, z: -110 }, RAMZ = -95.0, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = k => k * k * (3 - 2 * k);
 export function newTruck(easy, on = () => {}) { return { easy, on, hp: easy ? 66 : 100, max: easy ? 66 : 100, st: 'enter', t: 0, n: 0, rage: false, ring: 0, aim: null, need: 0, x: 18, z: SPOT.z, yaw: -Math.PI / 2, crew: 0, fx: 0, fz: 0 } }
 const go = (T, st) => { T.st = st; T.t = 0; T.ring = 0; T.aim = null; T.fx = T.x; T.fz = T.z; T.fy = T.yaw; T.shot = false };
 /* side on: nose to the cop's right, so both ports face him; nose on for the ram */

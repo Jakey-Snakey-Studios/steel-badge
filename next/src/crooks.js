@@ -4,10 +4,10 @@
 // 0.3.0: the cast is realistic-proportion textured people on one shared skeleton (assets/cast, tools/cast), every clip
 // retargeted from the Mixamo library: pistol idle/walk/run, directional hit reactions, directional and head-shot deaths.
 import { THREE, S, cam, rnd, clamp, opt, hitStop, shake, CLOCK } from './core.js';
-import { template, rig, play, TPL, strideTs, clipLen, HITLIGHT } from './cast.js';
+import { template, rig, play, TPL, strideTs, clipLen, HITLIGHT, lend } from './cast.js';
 import { snd, impact } from './audio.js';
 import { W } from './world.js';
-import { sparks, FX, muzzleLight, burst, impactHit, armourHit, plateHit } from './fx.js';
+import { sparks, FX, muzzleLight, burst, impactHit, armourHit, plateHit, aimBeam, beam, flash } from './fx.js';
 
 const V3 = THREE.Vector3;
 /* who is who: model variants, hits to drop, lock-on time (s; 0.3.0: all inside the genre's measured 1.2-1.7 s), score. armour halves torso damage. tint: clothing colour variants */
@@ -18,6 +18,10 @@ export const DEF = {
   civ:   { tpl: ['civ_brian', 'civ_lewis', 'civ_roth', 'civ_kate', 'civ_megan'], hp: 1, tell: 0, score: 0, civ: true },
   /* 0.13.0: a mid-boss: a big armoured man with his own health bar; the fight goes on when he falls */
   heavy: { tpl: ['guard_swat'], ownArmour: true, hp: 20, tell: 1.2, score: 5000, gun: 'pistol', armour: true, boss: true, mid: true, h: 2.15 },
+  /* 0.17.0: the visitors: no gun, a neon beam from the hand. They cross open ground in short blinks of light */
+  grey:  { tpl: ['grey'], hp: 3, tell: 1.5, score: 400, alien: true, h: 1.72, neon: [0.25, 1, 0.55] },
+  greyv: { tpl: ['grey'], hp: 5, tell: 1.3, score: 900, alien: true, h: 1.98, neon: [0.75, 0.35, 1] },
+  warden: { tpl: ['grey'], hp: 24, tell: 1.15, score: 6000, alien: true, boss: true, mid: true, h: 2.5, neon: [1, 0.3, 0.75] },
   boss:  { tpl: ['boss_pete'], ownArmour: true, hp: 40, tell: 1.2, score: 20000, gun: 'revolver', armour: true, boss: true, h: 2.25 }
 };
 /* 0.4.0: the arcade cast: Adobe Mixamo characters cut to ~2,600 tris and 256 px textures by tools/cast/build.py --arcade */
@@ -31,6 +35,7 @@ const TINT = {
   suit:  [[1, 1, 1], [0.8, 0.82, 0.9], [0.95, 0.88, 0.82]],
   guard: [[0.72, 0.76, 0.9], [0.66, 0.68, 0.72]],
   civ:   [[1, 1, 1], [1.08, 0.94, 0.88], [0.88, 0.98, 1.08]],
+  grey: [[0.86, 1, 0.92], [0.95, 0.98, 1]], greyv: [[0.78, 0.7, 1.05]], warden: [[0.95, 0.62, 0.78]],
   boss:  [[0.78, 0.6, 0.55]]
 };
 /* zones: bone, the child bone whose midpoint is the zone's centre, radius (m), damage. fist = the gun socket: shooting it disarms */
@@ -41,17 +46,29 @@ const ZONES = [
   ['legL', /^LeftLeg$/, /^LeftFoot$/, 0.1, 1], ['legR', /^RightLeg$/, /^RightFoot$/, 0.1, 1], ['thighL', /^LeftUpLeg$/, /^LeftLeg$/, 0.12, 1], ['thighR', /^RightUpLeg$/, /^RightLeg$/, 0.12, 1]
 ];
 const DIE_BODY = ['die_f', 'die_b', 'die_l', 'die_r', 'die_sf', 'die_sb', 'die_sl', 'die_sr'], DIE_HEAD = ['die_head', 'die_bhead'];
+/* ground that moves off with the dead on it (a train, a boat): no pool is left on it, it would hang in the air */ export const LOOSE = [];
 export const CR = [];      // live crooks and civilians
 let HOOK = {}; export const crookHooks = h => HOOK = h;
 const GUNM = {};
 
 export async function loadCrooks() {
   await Promise.all(FILES.map(k => template(k, 'assets/cast/mx/' + k + '.glb', 1.8, { rim: [0.1, 0.1, 0.12], prepare: PIXEL, extra: EXTRA[k] ? 'assets/cast/mx/' + EXTRA[k] + '.json' : null })));
+  lend('guard_swat', 'rope', FILES, 'climb');   /* 0.17.0: everybody can climb, not only the man on the rope */
   const [p, r] = await Promise.all([opt('assets/people/pistol_1.glb'), opt('assets/people/revolver_1.glb')]);
   GUNM.pistol = p && p.scene; GUNM.revolver = r && r.scene;
   for (const g of Object.values(GUNM)) if (g) g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.material.flatShading = true; m.material.transparent = false; m.material.opacity = 1; m.material.alphaTest = 0; m.material.needsUpdate = true } });
 }
 
+/* 0.17.0: the greys load with their own episode */
+let GREYS = null; export const loadGreys = () => GREYS = GREYS || template('grey', 'assets/visit/grey.glb', 1.8, { rim: [0.12, 0.34, 0.22] });
+/* the Overseer wears the same body, many times the size */
+/* the Chairman: one of the suits' bodies in his own dark cloth, with a gun in his hand */
+export function bossRig(key, t, gun) { const c = rig(TPL[key]); c.bn = {}; c.m.traverse(o => { if (o.isBone) c.bn[o.name] = o; if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; if (!Array.isArray(o.material)) { o.material = o.material.clone(); if (!/head|face|skin|hair|eye|body/i.test(o.material.name)) o.material.color.multiply(new THREE.Color(...t)) } } }); c.hands = handsOf(key, c); if (c.hands && c.hands.gs && c.bn.Gun) { const o = new THREE.Object3D(); o.position.copy(c.hands.gs); c.bn.Gun.add(o); c.bn.Gun = o } c.gun = gun ? arm(c, gun) : null; c.root.scale.setScalar(1.06); return c }
+export function greyRig(k, t) { const c = rig(TPL.grey); c.bn = {}; c.m.traverse(o => { if (o.isBone) c.bn[o.name] = o; if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.material = [].concat(o.material)[0].clone(); o.material.color.multiply(new THREE.Color(...t)); o.material.envMapIntensity = 1.6 } }); c.root.scale.setScalar(k); return c }
+/* the beam leaves between his hands; it warns first, ends just beside the camera, and never crosses the middle of the view */
+const _ba = new V3(), _bb = new V3(), _br = new V3();
+function beamEnds(e, out = 0.32) { const b = e.c.bn; b.RightHand.getWorldPosition(_ba); if (b.LeftHand) _ba.lerp(b.LeftHand.getWorldPosition(_bb), 0.5); _br.set(1, 0, 0).applyQuaternion(cam.quaternion); const s = e.x < cam.position.x ? -1 : 1; _bb.copy(cam.position).addScaledVector(_br, s * out); _bb.y -= 0.3; return [_ba.toArray(), _bb.toArray()] }
+const blinkFX = (e, k = 1) => { const c = e.D.neon, h = e.D.h, y = e.y + h * 0.5; FX.glow.add({ x: e.x, y, z: e.z, life: 0.26, s0: 2.6 * k, s1: 0.5, c, a0: 0.95, a1: 0 }); FX.lasers.add({ A: [e.x, e.y, e.z], B: [e.x, e.y + h * 1.35, e.z], life: 0.22, w: 0.5 * k, c, a: 0.9 }); sparks(e.x, y, e.z, 7, c, 5) };
 /* a gun in the right hand: grip in the palm (the rig's Gun socket: +y along the barrel, +z the top of the slide) */
 const _gb = new THREE.Matrix4().makeBasis(new V3(0, 1, 0), new V3(0, 0, 1), new V3(1, 0, 0));
 function arm(c, kind) { const src = GUNM[kind]; const sock = c.bn.Gun; if (!src || !sock) return null;
@@ -83,7 +100,7 @@ function plant(e) { const c = e.c, b = c.bn; if (!c.sole) return; const s = c.ro
 /* clothing tint per spawn (materials named cloth_* by the cast builder) */
 /* 0.3.0: every material is his own copy (same shader program) carrying his flash uniform, so the white hit flash lights only him */
 function tint(c, k, flashU) { const T = TINT[k] || [[1, 1, 1]], t = T[(Math.random() * T.length) | 0], j = rnd(0.94, 1.06), done = new Map();
-  c.m.traverse(o => { if (!o.isMesh) return; const one = m => { if (done.has(m)) return done.get(m); const n = m.clone(); n.onBeforeCompile = m.onBeforeCompile; n.customProgramCacheKey = m.customProgramCacheKey; n.userData.flashU = flashU;
+  c.m.traverse(o => { if (!o.isMesh) return; const one = m => { if (done.has(m)) return done.get(m); const n = m.clone(); n.onBeforeCompile = m.onBeforeCompile; n.customProgramCacheKey = m.customProgramCacheKey; n.userData.flashU = flashU; if (DEF[k].neon) n.userData.neonU = { value: new V3(...DEF[k].neon) };
       if (/^cloth/.test(m.name)) n.color.multiply(new THREE.Color(t[0] * j, t[1] * j, t[2] * j));
       done.set(m, n); return n };
     o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material) }) }
@@ -113,6 +130,12 @@ function armourUp(e) { const c = e.c, bn = c.bn, boss = !!e.D.boss; if (!bn.Spin
 const _p = new V3(), _c = new V3();
 /* 0.8.0: the face seen least among the men out now, so nobody stands beside his twin while other faces are free */
 function freshFace(l) { let best = [], n0 = 1e9; for (const k of l) { let n = 0; for (const e of CR) if (e.tpl === k) n += e.alive ? 10 : 1; if (n < n0) { n0 = n; best = [k] } else if (n === n0) best.push(k) } return best[(Math.random() * best.length) | 0] }
+/* 0.17.0: over an edge the way a man does it (Jacob: "zero climbing animation"): one hand comes over, then the other, he climbs until his chest is level,
+   presses himself up with the arms, gets a knee on and stands. cp is how far he is through it, in seconds; the hands stay where they took hold.
+   He stands EDGE m outside the edge until the knee goes over. hatch: a man coming up a ladder through an open roof hatch, who stays in it, waist-deep */
+const CL = { y0: -2.0, a: 0.2, b: 0.62, c: 0.46, d: 0.4 }, CLT = CL.a + CL.b + CL.c + CL.d, EDGE = 0.4, HATCH0 = -1.35, HATCHT = 1.0, s01 = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x) };
+function climbAt(e) { const t = e.cp, u1 = clamp((t - CL.a) / CL.b, 0, 1), u2 = s01((t - CL.a - CL.b) / CL.c), u3 = s01((t - CL.a - CL.b - CL.c) / CL.d);
+  e.lift = t >= CLT ? 0 : CL.y0 + 1.0 * (u1 - 0.075 * Math.sin(u1 * Math.PI * 4)) + 0.88 * u2 + 0.12 * u3; e.fw = 0.72 * u3 + 0.06 * u2; e.ln = 0.36 * u2 * (1 - u3); return t }
 export function spawnCrook(a) {
   const D = DEF[a.k], key = a.tpl || (a.bomb ? 'thug_masked' : a.rope && D.tpl.includes('guard_swat') ? 'guard_swat' : freshFace(D.tpl)), c = rig(TPL[key]), flashU = { value: 0 };
   tint(c, a.k, flashU);
@@ -131,8 +154,8 @@ export function spawnCrook(a) {
      climb: up over an edge (a container's far side, the pier); rope: down a line from the roof. dr = the door he uses */
   const dr = a.door && HOOK.onDoor ? HOOK.onDoor(a.door) : null, path = (a.via || []).concat([a.to]); let from = a.from || a.to;
   if (dr) { const dx = Math.sin(dr.ry), dz = Math.cos(dr.ry); const u = (dr.deep || 0) + (a.k === 'boss' ? 0.8 : 0.6); from = [dr.x - dx * u, dr.z - dz * u]; path.unshift([dr.x + dx * 1.15, dr.z + dz * 1.15]) }
-  const e = { a, D, c, k: a.k, tpl: key, x: from[0], z: from[1], y: a.y || 0, hp: D.hp, max: D.hp, alive: true, state: a.pop ? 'pop' : a.climb ? 'climb' : a.rope ? 'rope' : 'enter', path, pi: 0, lv: 0, t: 0,
-    aimT: 0, aw: 0, flashU, flashF: 0, cool: rnd(0.2, 0.7), shots: 0, gun: null, kicks: [], kb: new V3(), fall: null, juggle: 0, face: 0, lift: a.pop ? -0.95 : a.climb ? -2.05 : a.rope || 0, dead: 0 };
+  const e = { a, D, c, k: a.k, tpl: key, x: from[0], z: from[1], y: a.y || 0, hp: D.hp, max: D.hp, alive: true, state: a.pop ? 'pop' : a.hatch ? 'hatch' : a.climb ? 'climb' : a.rope ? 'rope' : 'enter', path, pi: 0, lv: 0, t: 0,
+    aimT: 0, aw: 0, flashU, flashF: 0, cool: rnd(0.2, 0.7), shots: 0, gun: null, kicks: [], kb: new V3(), fall: null, juggle: 0, face: 0, lift: a.pop ? -0.95 : a.hatch ? HATCH0 : a.climb ? CL.y0 : a.rope || 0, cp: 0, dead: 0 };
   if (path[0]) e.face = Math.atan2(path[0][0] - e.x, path[0][1] - e.z);
   c.hands = handsOf(key, c); if (c.hands && c.hands.gs) { const o = new THREE.Object3D(); o.name = 'GunPalm'; o.position.copy(c.hands.gs); c.bn.Gun.add(o); c.bn.Gun = o }
   if (!D.civ && D.gun) e.gun = a.bomb ? null : arm(c, D.gun);
@@ -146,11 +169,14 @@ export function spawnCrook(a) {
   /* a door act: the door swings open first, he steps through 0.35 s later (hidden in the dark doorway until then) */
   if (a.door) { e.state = 'wait'; c.root.visible = false }
   if (a.rope) { c.root.visible = false; e.face = Math.atan2(cam.position.x - e.x, cam.position.z - e.z) + 0.45; e.sw = { x: 0, z: 0, vx: 0, vz: 0 }; e.rv = 0; dropRope(e, a.rope); e.rk = 1; if (e.gun) e.gun.visible = false }
-  play(c, a.rope && c.acts.rope ? 'rope' : a.pop || a.climb || a.rope ? idleOf(e) : walkOf(e), { fade: 0, ts: a.rope && c.acts.rope ? 0 : 1 });
+  if (a.climb || a.hatch) { e.gx = Math.sin(e.face); e.gz = Math.cos(e.face); if (e.gun) e.gun.visible = false }   /* 0.17.0: hands free to climb; the gun comes out once he is up */
+  if (a.hatch) { e.arrived = true; c.root.visible = false; e.face = Math.atan2(cam.position.x - e.x, cam.position.z - e.z); e.gx = Math.sin(e.face); e.gz = Math.cos(e.face); HOOK.onHatch && HOOK.onHatch(a.hatch) }
+  play(c, a.rope && c.acts.rope ? 'rope' : (a.climb || a.hatch) && c.acts.climb ? 'climb' : a.pop || a.climb || a.rope || a.hatch ? idleOf(e) : walkOf(e), { fade: 0, ts: a.rope && c.acts.rope ? 0 : a.climb || a.hatch ? 1.25 : 1 });
+  if (D.alien && a.from && !a.pop) { blinkFX(e); snd('blink', { vol: 0.5, x: e.x, z: e.z, gap: 0.08 }) }   /* a grey steps out of a flash of light, never out of nothing */
   CR.push(e); return e;
 }
 /* 0.8.6: the firebomber has no gun, so he moves with his arms free, not in the pistol hold; the boss struts */
-const idleOf = e => e.D.civ || e.bomb ? 'idle_civ' : 'idle', walkOf = e => e.D.civ || e.bomb ? 'walk_civ' : e.c.acts.swagger ? 'swagger' : 'walk', runOf = e => e.D.civ || e.bomb ? 'run_civ' : 'run';
+const idleOf = e => e.D.civ || e.bomb ? 'idle_civ' : e.a.kneel && e.c.acts.kneel ? 'kneel' : 'idle', walkOf = e => e.D.civ || e.bomb ? 'walk_civ' : e.c.acts.swagger ? 'swagger' : 'walk', runOf = e => e.D.civ || e.bomb ? 'run_civ' : 'run';
 
 export const crooksLeft = () => { let n = 0; for (const e of CR) if (e.alive && !e.D.civ && e.state !== 'gone') n++; return n };
 export const busy = () => CR.some(e => e.fall && e.state !== 'gone');
@@ -195,8 +221,10 @@ function onRope(e, dt) { const c = e.c, bn = c.bn, on = e.state === 'rope', s = 
   const w = e.rk * e.rk * (3 - 2 * e.rk); c.root.rotation.order = 'YXZ'; c.root.rotation.x = RLEAN * w; c.root.position.y -= RDROP * s * w * (e.rd === undefined ? 1 : e.rd);
   if (on && bn.RightHand && bn.LeftHand) { c.root.updateMatrixWorld(true); palm(bn.RightHand, _ht); palm(bn.LeftHand, _hp); _ht.lerp(_hp, 0.2); e.rx = e.x + Math.sin(e.face) * ROPEF - _ht.x; e.rz = e.z + Math.cos(e.face) * ROPEF - _ht.z }
   const k = e.sw.off ? 0 : w * swK(e); c.root.position.x += (e.rx || 0) * w + e.sw.x * k; c.root.position.z += (e.rz || 0) * w + e.sw.z * k }
-function gripEdge(e, w) { const bn = e.c.bn, f = e.face, fx = Math.sin(f), fz = Math.cos(f); if (w < 0.02) return; e.c.root.updateMatrixWorld(true);
-  for (const [A, B, C, k] of [[bn.RightArm, bn.RightForeArm, bn.RightHand, -0.24], [bn.LeftArm, bn.LeftForeArm, bn.LeftHand, 0.24]]) ik2(A, B, C, _ht.set(e.x + fx * 0.38 + fz * k, e.y + 0.08, e.z + fz * 0.38 - fx * k), _hp.set(fz * k * 4, 0.3, -fx * k * 4), w) }
+/* both hands flat on an edge at (x, z), palms down, fingers over it: wr and wl are how firmly each has hold; up: pressing down on it, elbows high */
+const _gu = new V3(0, -1, 0), _gf = new V3();
+function gripEdge(e, x, z, wr, wl, up, y = 0) { const bn = e.c.bn, fx = e.gx, fz = e.gz; if (wr < 0.02 && wl < 0.02) return; e.c.root.updateMatrixWorld(true); _gf.set(fx, up ? 0.05 : -0.15, fz);
+  for (const [sd, k, w] of [['Right', -0.25, wr], ['Left', 0.25, wl]]) { if (w < 0.02) continue; ik2(bn[sd + 'Arm'], bn[sd + 'ForeArm'], bn[sd + 'Hand'], _ht.set(x + fz * k - fx * 0.06, e.y + y + 0.07, z - fx * k - fz * 0.06), _hp.set(fz * k * 4 - (up ? fx : 0), up ? 0.9 : -0.5, -fx * k * 4 - (up ? fz : 0)), w); if (e.c.hands && e.c.hands[sd]) turnHand(e, sd, _gf, _gu, w) } }
 
 // ---------- the ray: nearest zone of any crook along o + d t ----------
 const _b = new V3(), _w = new V3();
@@ -269,12 +297,12 @@ export function hitCrook(h, d, dmg = 1, power = 1) {
   else if (z === 'chest') { kick(e, zb.chest, side, 11); kick(e, zb.gut, UP, (Math.random() < 0.5 ? -1 : 1) * 7) }
   else if (z === 'gut' || z === 'hips') { kick(e, zb.gut, side, -11); kick(e, zb.head, side, -6) }   /* doubles over */
   else if (/arm/.test(z)) { kick(e, zb[z], side, 22); kick(e, zb.chest, UP, (z.endsWith('R') ? 1 : -1) * 9) }
-  else { kick(e, zb[z], side, 15); e.knee = 0.7; kick(e, zb.hips, side, -4) }   /* a leg buckles */
+  else { kick(e, zb[z], side, 15); if (e.state !== 'climb' && e.state !== 'hatch') e.knee = 0.7; kick(e, zb.hips, side, -4) }   /* a leg buckles */
   if (march) { for (const k of e.kicks) k.v *= 0.25;   /* 0.8.6: he shrugs rounds off as he struts; at 0.55 rapid fire had him bobbing */
     shake(0.03) } else { hitStop(boss ? 0.02 : 0.035); shake(boss ? 0.04 : 0.06) }
   if (e.hp <= 0) { e.alive = false; die(e, dir, side, z); HOOK.onKill && HOOK.onKill(e, z, p); return }
   // a hit always breaks the aim (the genre's rule): the ring resets and he staggers through a directional reaction
-  if (boss ? e.arrived && Math.random() < 0.35 : true) {   /* 0.8.2: nothing stops the boss on his way out: he can't be pinned in the doorway */ const nm = hitClip(e, dir, z), ts = boss ? 1.5 : 1.25; e.state = 'stagger'; e.t = 0; e.aimT = 0;
+  if (boss ? e.arrived && Math.random() < 0.35 : e.state !== 'climb' && e.state !== 'hatch') {   /* 0.8.2: nothing stops the boss on his way out: he can't be pinned in the doorway */ const nm = hitClip(e, dir, z), ts = boss ? 1.5 : 1.25; e.state = 'stagger'; e.t = 0; e.aimT = 0;
     e.stag = clamp(clipLen(e.c, nm) / ts * 0.72, 0.4, 1.1) + (e.knee ? 0.25 : 0); play(e.c, nm, { once: true, fade: 0.06, ts }) }
   HOOK.onHit && HOOK.onHit(e, z, p);
 }
@@ -290,10 +318,10 @@ export function blastCrooks(x, y, z, r, bossDmg = 9) { let n = 0;
   return n }
 /* 0.12.0, for the powered rounds: put a man down, stun him (he drops his gun and gives up; a boss only reels), or hold him in a stagger */
 export function fellCrook(e, dir, why) { if (!e.alive) return; e.alive = false; e.hp = 0; die(e, dir, _bl.crossVectors(UP, dir).normalize().clone(), 'chest'); HOOK.onKill && HOOK.onKill(e, why) }
-export function stagCrook(e, t) { if (!e.alive || e.D.boss || e.state === 'rope' || e.state === 'climb') return; e.state = 'stagger'; e.t = 0; e.aimT = 0; e.stag = t; play(e.c, hitClip(e, new V3(0, 0, -1), 'chest'), { once: true, fade: 0.08, ts: 0.9 }) }
+export function stagCrook(e, t) { if (!e.alive || e.D.boss || e.state === 'rope' || e.state === 'climb' || e.state === 'hatch') return; e.state = 'stagger'; e.t = 0; e.aimT = 0; e.stag = t; play(e.c, hitClip(e, new V3(0, 0, -1), 'chest'), { once: true, fade: 0.08, ts: 0.9 }) }
 export function stunCrook(e, dir) { if (!e.alive || e.D.civ) return;
   if (e.D.boss) { e.hp -= 3; e.aimT = 0; if (e.hp <= 0) { fellCrook(e, dir, 'arc'); return } if (e.arrived) { e.state = 'stagger'; e.t = 0; e.stag = 0.9; play(e.c, hitClip(e, dir, 'chest'), { once: true, fade: 0.06, ts: 1.2 }) } HOOK.onHit && HOOK.onHit(e, 'chest'); return }
-  if (e.bomb || e.state === 'rope' || e.state === 'climb') { fellCrook(e, dir, 'arc'); return } for (const n of ['armL', 'armR', 'head', 'chest']) kick(e, e.c.zbone[n], UP, rnd(-20, 20)); disarm(e, dir) }
+  if (e.bomb || e.state === 'rope' || e.state === 'climb' || e.state === 'hatch') { fellCrook(e, dir, 'arc'); return } for (const n of ['armL', 'armR', 'head', 'chest']) kick(e, e.c.zbone[n], UP, rnd(-20, 20)); disarm(e, dir) }
 function disarm(e, dir) {
   if (e.bomb) { if (e.gun && e.gun.visible) { e.gun.getWorldPosition(_cp); e.gun.visible = false; HOOK.onHandBottle && HOOK.onHandBottle(_cp.clone()); return } }
   if (e.D.boss) { e.aimT = 0; e.state = 'stagger'; e.t = 0; e.stag = 0.45; HOOK.onHit && HOOK.onHit(e, 'fist'); return }
@@ -303,7 +331,7 @@ function disarm(e, dir) {
   e.alive = false; e.state = 'surrender'; e.t = 0; play(e.c, 'hands', { once: true, fade: 0.12 }); hitStop(0.05);
   HOOK.onDisarm && HOOK.onDisarm(e);
 }
-const FLY = [];
+export const FLY = [];
 /* the death: a directional (or head-shot) death clip with its own fall and travel, carried a little further by the shove */
 function die(e, dir, side, z) {
   const nm = deathClip(e, dir, z), head = z === 'head', ts = head ? 1.2 : 1.1;
@@ -407,12 +435,17 @@ export function stepCrooks(dt, view) {
     const camX = cam.position.x, camZ = cam.position.z, toCam = Math.atan2(camX - e.x, camZ - e.z);
     if (e.state === 'wait') { if (e.t >= 0.35) { e.state = 'enter'; e.t = 0; c.root.visible = true } }
     else if (e.state === 'pop') { e.lift = Math.min(0, e.lift + dt * 4.2); if (e.lift >= 0) { e.state = 'ready'; e.t = 0 } e.face = turn(e.face, toCam, dt * 10) }
-    else if (e.state === 'climb') { e.lift = Math.min(0, e.lift + dt * (e.lift < -1.1 ? 3.4 : 2.7)); if (e.lift >= 0) { e.state = 'enter'; e.t = 0; snd('land', { vol: 0.8, x: e.x, z: e.z }) } }
+    else if (e.state === 'climb') { const t0 = e.cp; e.cp += dt; climbAt(e); const f = a.from || a.to; e.x = f[0] + e.gx * e.fw; e.z = f[1] + e.gz * e.fw; e.face = Math.atan2(e.gx, e.gz); if (t0 < 0.05 && e.cp >= 0.05 || t0 < CL.a && e.cp >= CL.a) snd('bstep', { vol: 0.5, x: e.x, z: e.z, gap: 0.05 });
+      if (c.acts.climb && e.cp <= CL.a + CL.b && c.cur !== c.acts.climb) play(c, 'climb', { fade: 0.15, ts: 1.25 });   /* shaken by a hit or a blast: he finds his grip again */
+      if (c.acts.kneel && e.cp > CL.a + CL.b && c.cur !== c.acts.kneel) play(c, 'kneel', { fade: 0.3 }); if (e.gun && e.cp > CLT - CL.d * 0.35) e.gun.visible = true;
+      if (e.cp >= CLT) { e.lift = 0; e.ln = 0; e.state = 'enter'; e.t = 0; snd('land', { vol: 0.8, x: e.x, z: e.z }) } }
+    else if (e.state === 'hatch') { if (e.t > 0.32) { c.root.visible = true; e.cp += dt; const u = clamp(e.cp / HATCHT, 0, 1); e.lift = HATCH0 * (1 - s01(u) - 0.04 * Math.sin(u * Math.PI * 4) * (1 - u)); if (e.gun && u > 0.8) e.gun.visible = true; if (u >= 1) { e.lift = 0; e.state = 'ready'; e.t = 0; play(c, idleOf(e), { fade: 0.25 }) } } }
     else if (e.state === 'rope') { if (e.t > 0.3) { if (a.glass !== undefined && !e.broke) { e.broke = true; HOOK.onGlass && HOOK.onGlass(a.glass, e) } c.root.visible = true; swingRope(e.sw, dt); e.rv += (Math.min(e.slip ? 7.2 : 5.6, 1.6 + e.lift * 3.2) - e.rv) * Math.min(1, dt * 7); e.lift = Math.max(0, e.lift - dt * e.rv) }
       if (e.lift <= 0.02) { e.lift = 0; e.state = 'enter'; e.t = 0; if (!e.touch) landed(e) } }
     else if (e.state === 'enter') { while (e.pi < e.path.length - 1 && Math.hypot(e.path[e.pi][0] - e.x, e.path[e.pi][1] - e.z) < 0.3) e.pi++;
       const to = e.path[e.pi], dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz), sp = a.run ? 4.2 : 2.2;
       if (L < 0.08) { e.x = to[0]; e.z = to[1]; e.arrived = true; if (e.D.civ) { e.state = a.away ? 'flee' : 'cower'; e.t = 0; if (!a.away) play(c, 'cower', { fade: 0.25 }) } else { e.state = 'ready'; e.t = 0; play(c, idleOf(e), { fade: 0.25 }) } }
+      else if (e.D.alien && L > 1.2 && (e.bk = (e.bk ?? 0.45) - dt) <= 0) { const s = Math.min(L - 0.4, rnd(1.7, 2.4)), nx = e.x + dx / L * s, nz = e.z + dz / L * s; e.bk = rnd(0.42, 0.62); blinkFX(e); e.x = nx; e.z = nz; blinkFX(e, 0.8); snd('blink', { vol: 0.6, x: e.x, z: e.z, gap: 0.08 }) }
       else { const s = Math.min(L, sp * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); const n = a.run ? runOf(e) : walkOf(e); play(c, n, { ts: strideTs(c, n, sp * 1.8 / (e.D.h || 1.8)) * (e.bomb && a.run ? 0.86 : 1), fade: e.rk > 0 ? 0.25 : 0.15 }) } }
     else if (e.state === 'ready') { e.face = turn(e.face, toCam, dt * 9);
       /* fair play: a crook only takes aim when the camera can see him (view.seen); hidden too long, he slips away (game.js) */
@@ -421,11 +454,11 @@ export function stepCrooks(dt, view) {
       const vis = e.vis; e.hid = vis ? 0 : (e.hid || 0) + dt;
       if (e.bomb) { if (e.gun && !e.gun.visible && e.cool < 1.1) e.gun.visible = true;
         if ((e.cool -= dt) <= 0 && vis && (!view.canThrow || view.canThrow())) { e.state = 'throw'; e.t = 0; e.thrown = false; if (c.acts.throw) { play(c, 'throw', { once: true, fade: 0.18, ts: THROW.ts }); c.acts.throw.time = THROW.t0 } } }
-      else if ((e.cool -= dt) <= 0 && vis && aiming < (view.maxAim || 2)) { e.state = 'aim'; e.aimT = 0; aiming++; snd('rack', { vol: 0.25, x: e.x, z: e.z, gap: 0.2 }) } }
+      else if ((e.cool -= dt) <= 0 && vis && aiming < (view.maxAim || 2)) { e.state = 'aim'; e.aimT = 0; aiming++; snd(e.D.alien ? 'beamup' : 'rack', { vol: 0.25, x: e.x, z: e.z, gap: 0.2 }) } }
     else if (e.state === 'throw') { e.face = turn(e.face, toCam, dt * 12);
       if (!e.thrown && e.t > THROW.go) { e.thrown = true; if (e.gun) { e.gun.getWorldPosition(_cp); e.gun.visible = false } HOOK.onThrow && HOOK.onThrow(_cp.clone()) }
       if (e.t > THROW.end) { e.state = 'ready'; e.t = 0; e.cool = rnd(2.4, 3.2); play(c, idleOf(e), { fade: 0.3 }) } }
-    else if (e.state === 'aim') { e.face = turn(e.face, toCam, dt * 12); e.aimT += dt * (view.tellK || 1);
+    else if (e.state === 'aim') { e.face = turn(e.face, toCam, dt * 12); e.aimT += dt * (view.tellK || 1); if (e.D.alien) { const k = clamp(e.aimT / e.D.tell, 0, 1); if (k > 0.25) { const [A, B] = beamEnds(e, 0.55 - 0.2 * k); aimBeam(A, B, (k - 0.25) / 0.75, e.D.neon) } }
       if (e.aimT >= e.D.tell) fireAt(e) }
     else if (e.state === 'recoil') { if (e.t > 0.4) { e.shots++;
         /* a boss moves to his next mark between volleys */
@@ -433,7 +466,7 @@ export function stepCrooks(dt, view) {
         else if (a.shots && e.shots >= a.shots && a.from) { e.state = 'leave'; e.t = 0 } else { e.state = 'ready'; e.cool = rnd(0.9, 1.7) * (e.D.boss ? 0.5 : 1); play(c, idleOf(e), { fade: 0.2 }) } } }
     else if (e.state === 'stagger') { if (e.t > (e.stag || 0.5)) { e.knee = 0; e.cool = rnd(0.5, 0.9);
         /* 0.3.0: hit while still stepping out (of a door, a gap): he carries on to his mark instead of standing in the doorway */
-        if (!e.arrived && !a.pop && a.to) { e.state = e.lift < -0.02 ? 'climb' : 'enter'; e.t = 0 } else { e.state = 'ready'; play(c, idleOf(e), { fade: 0.3 }) } } }
+        if (!e.arrived && !a.pop && a.to) { e.state = e.lift < -0.02 ? a.hatch ? 'hatch' : 'climb' : 'enter'; e.t = 0 } else { e.state = 'ready'; play(c, idleOf(e), { fade: 0.3 }) } } }
     else if (e.state === 'leave') { const to = a.from, dx = to[0] - e.x, dz = to[1] - e.z, L = Math.hypot(dx, dz);
       if (L < 0.1) { e.state = 'gone'; e.alive = false } else { const s = Math.min(L, 3.6 * dt); e.x += dx / L * s; e.z += dz / L * s; e.face = turn(e.face, Math.atan2(dx, dz), dt * 14); play(c, runOf(e), { ts: strideTs(c, runOf(e), 3.6) }) } }
     else if (e.state === 'cower') { e.face = turn(e.face, toCam, dt * 6); if (c.cur !== c.acts.cower) play(c, 'cower', { fade: 0.25 }); if (e.t > (a.hold || 3.5) && a.away) { e.state = 'flee'; e.t = 0 } }
@@ -454,13 +487,15 @@ export function stepCrooks(dt, view) {
     e.flashU.value = e.flashF > 0 ? 0.88 : e.melt > 0 ? 2 + e.melt : e.shade < 1 ? e.shade - 1 : 0; if (e.armM) for (const m of e.armM) m.emissive.setScalar(e.flashU.value >= 2 ? 0 : e.flashU.value); if (e.flashF > 0) e.flashF--;
     /* 0.8.7: out of a container he steps down off its raised floor */
     if (e.dr && e.dr.step) { const u = clamp(((e.x - e.dr.x) * e.dk[0] + (e.z - e.dr.z) * e.dk[1] - 0.02) / 0.3, 0, 1); e.y = e.y0 + e.dr.step * (1 - u * u * (3 - 2 * u)) }
+    if (a.hatch) { e.x = a.to[0]; e.z = a.to[1]; e.kb.set(0, 0, 0); if (e.fall) { e.lv += 14 * dt; e.lift -= e.lv * dt; if (e.lift < -3) e.state = 'gone' } }
+    else if (a.fy) e.y = a.fy(e.x, e.z);   /* a floor that is not flat: the train's curved roof */
     c.root.position.set(e.x, e.y + e.lift - (e.knee ? 0.22 : 0) - (e.sink || 0), e.z);
-    c.root.rotation.set(0, e.face, 0);
+    c.root.rotation.order = 'YXZ'; c.root.rotation.set(e.state === 'climb' ? e.ln || 0 : 0, e.face, 0);
     if (e.state === 'rope' && c.acts.rope) c.acts.rope.time = 0.13 + 0.11 * Math.sin(e.t * 3.2);
     if (c.mx) c.mx.update(e.fall && e.fall.air ? dt * e.fall.air : dt);
     if (e.rk > 0) onRope(e, dt);
     /* on the rope too, once he is low: some poses reached through the floor and he popped up as he landed */
-    if (e.alive && (!e.lift || e.state === 'rope' && e.lift < 1.2) && e.state !== 'pop') { const d = plant(e); if (e.state === 'rope' && d > 0.005 && !e.touch) { e.touch = true; landed(e) } }
+    if (e.alive && (!e.lift || e.state === 'rope' && e.lift < 1.2) && e.state !== 'pop' && e.state !== 'climb' && e.state !== 'hatch') { const d = plant(e); if (e.state === 'rope' && d > 0.005 && !e.touch) { e.touch = true; landed(e) } }
     /* up on a container or the deck: the death clip's travel is shortened so the body stays on its perch */
     if (e.fall && e.y > 0.5 && c.hips && c.hips0) { c.hips.position.x = c.hips0.x + (c.hips.position.x - c.hips0.x) * 0.35; c.hips.position.z = c.hips0.z + (c.hips.position.z - c.hips0.z) * 0.35 }
     // the gun: low ready (muzzle at the ground ahead), raised onto the camera while the ring closes, held through the shot, lowered after
@@ -472,13 +507,14 @@ export function stepCrooks(dt, view) {
         swing(c.bn.RightArm, c.bn.RightHand, _tg, up * (1 - dn)); kick2(e, sw) }
       if (e.gun) upright(e);
       if (e.gun && e.gun.visible && (e.trT = (e.trT || 0) + dt) > 0.05) { e.trT = 0; _cp.set(0, BTOP, 0); e.gun.children[0].localToWorld(_cp); FX.fire.add({ x: _cp.x, y: _cp.y + 0.05, z: _cp.z, vy: rnd(0.4, 0.8), vx: 0, vz: 0, life: rnd(0.2, 0.35), s0: 0.26, s1: 0.08, c: [1, 0.75, 0.4], a0: 0.95, a1: 0, vr: rnd(-2, 2) }) } }
-    else if (e.gun && e.alive && e.state !== 'rope' && e.state !== 'climb') { const k = e.aw * e.aw * (3 - 2 * e.aw), s = (e.D.h || 1.8) / 1.8;
+    else if (e.gun && e.alive && e.state !== 'rope' && e.state !== 'climb' && e.state !== 'hatch') { const k = e.aw * e.aw * (3 - 2 * e.aw), s = (e.D.h || 1.8) / 1.8;
       const wt = e.state === 'stagger' ? 0.25 : e.state === 'enter' || e.state === 'leave' ? (c.acts.swagger ? 0 : 0.6) : 1, wm = e.wm = e.wm === undefined || !c.acts.swagger ? wt : e.wm + (wt - e.wm) * Math.min(1, dt * 7);
       _tg.set(e.x + Math.sin(e.face) * 1.6 * s, e.y + 0.15, e.z + Math.cos(e.face) * 1.6 * s);
       const free = c.acts.swagger ? 0 : 1; e.hl = e.hl === undefined ? 1 : e.hl + ((e.state === 'stagger' ? 0 : 1) - e.hl) * Math.min(1, dt * 9);   /* 0.8.9: a hit knocks the support hand off the gun */
       const hw = free ? (e.state === 'stagger' ? 0.35 : 1) : wm; e.hw = e.hw === undefined ? hw : e.hw + (hw - e.hw) * Math.min(1, dt * 9);
       hold(e, k, e.hw, e.hw * e.hl, dt); grasp(e, 'Right', 1); grasp(e, 'Left', e.hw * e.hl) }
-    if (e.state === 'climb') gripEdge(e, clamp(-e.lift / 0.7, 0, 1));
+    if (e.state === 'climb') { const o = 1 - s01((e.cp - (CLT - CL.d * 0.75)) / (CL.d * 0.7)), f = a.from || a.to; gripEdge(e, f[0] + e.gx * EDGE, f[1] + e.gz * EDGE, s01(e.cp / 0.12) * o, s01((e.cp - 0.1) / 0.14) * o, e.cp > CL.a + CL.b) }
+    else if (e.state === 'hatch' && c.root.visible) { const u = e.cp / HATCHT, o = 1 - s01((u - 0.72) / 0.25); gripEdge(e, e.x + e.gx * 0.34, e.z + e.gz * 0.34, s01((u - 0.1) / 0.15) * o, s01((u - 0.25) / 0.15) * o, false, 0.95) }
     // the springs on the struck bones (after the clip has posed them)
     for (let j = e.kicks.length - 1; j >= 0; j--) { const k = e.kicks[j]; k.v += (-190 * k.a - 15 * k.v) * dt; k.a += k.v * dt;
       if (Math.abs(k.a) < 0.002 && Math.abs(k.v) < 0.05) { e.kicks.splice(j, 1); continue } k.b.quaternion.multiply(_fq.setFromAxisAngle(k.ax, clamp(k.a, -1.1, 1.1))) }
@@ -499,7 +535,7 @@ function turn(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; wh
 function stepFall(e, dt) { const f = e.fall, c = e.c; f.t += f.air ? dt * f.air : dt;
   e.x += f.vx * dt; e.z += f.vz * dt; const fr = f.thud ? 6 : 1.5; f.vx *= Math.max(0, 1 - dt * fr); f.vz *= Math.max(0, 1 - dt * fr);
   if (e.y < 0.5 && !(e.lift < -0.02) && f.rest < 1) clearBody(e, dt);
-  if (!f.thud && !f.air && c.hips && f.t > 0.25) { c.hips.getWorldPosition(_cp); if (_cp.y - e.y < 0.32 || f.t > f.dur * 0.8) { f.thud = true; snd('drop', { vol: 0.9, x: e.x, z: e.z }); shake(0.03); FX.blood && e.y < 0.5 && FX.blood.add(_cp.x, _cp.z, rnd(0.8, 1.2)) } }
+  if (!f.thud && !f.air && c.hips && f.t > 0.25) { c.hips.getWorldPosition(_cp); if (_cp.y - e.y < 0.32 || f.t > f.dur * 0.8) { f.thud = true; snd('drop', { vol: 0.9, x: e.x, z: e.z }); shake(0.03); FX.blood && e.y < 0.5 && !LOOSE.some(f => f(_cp.x, _cp.z)) && FX.blood.add(_cp.x, _cp.z, rnd(0.8, 1.2)) } }
   if (f.t >= f.dur && Math.hypot(f.vx, f.vz) < 0.05) { f.rest += dt; if (f.rest > 3.0) vanish(e, f.vt = (f.vt || 0) + dt) }
 }
 
@@ -510,6 +546,7 @@ function vanish(e, t) { const k = clamp(t / MELT, 0, 1); const q = e.fall ? clam
 
 function fireAt(e) {
   e.state = 'recoil'; e.t = 0; e.aimT = 0; const c = e.c;
+  if (e.D.alien) { const [A, B] = beamEnds(e); beam(A, B, e.D.neon, e.D.boss ? 0.5 : 0.34); FX.glow.add({ x: A[0], y: A[1], z: A[2], life: 0.2, s0: 1.5, s1: 0.4, c: e.D.neon, a0: 1, a1: 0 }); flash(A[0], A[1], A[2], 5, 0.16, new THREE.Color(...e.D.neon).getHex(), 9); kick(e, c.zbone.chest, _ax.set(1, 0, 0).applyAxisAngle(UP, e.face), -6); snd('beam', { vol: 0.9, x: e.x, z: e.z, rate: e.D.boss ? 0.8 : 1 }); HOOK.onShot && HOOK.onShot(e); return }
   const g = c.bn.Gun; if (g) { g.getWorldPosition(_cp); _u.set(0, 1, 0).applyQuaternion(g.getWorldQuaternion(_wq)); _cp.addScaledVector(_u, 0.2);
     sparks(_cp.x, _cp.y, _cp.z, 4, [1, 0.8, 0.4], 6); muzzleLight(_cp.x, _cp.y - 1.6, _cp.z) }
   kick(e, c.zbone.armR, _ax.set(1, 0, 0).applyAxisAngle(UP, e.face), -14); kick(e, c.zbone.chest, _ax.set(1, 0, 0).applyAxisAngle(UP, e.face), -3);

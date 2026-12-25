@@ -13,16 +13,21 @@ import { W, LV, useLevel, lights, rayCover3, stepWorld } from './world.js';
 import { play } from './cast.js';
 import { SP, KINDS, css as roundCss, roundHooks, fireRound, bang, pickCap, takeCap, countKill, countBoss, dropCap, load as loadRound, stepRounds, resetRounds } from './rounds.js';
 import { ST, stageHooks, pickStage, hitStage, handBottle, throwBottle, bottlesUp, stepStage, sendMover, resetStage, dropKit } from './stage.js';
-import { buildLine, stepLine, resetLine, showAllLine, trainEvent, sway, roomK, RIDE } from './line.js';
+import { buildLine, stepLine, resetLine, showAllLine, trainEvent, sway, roomK, RIDE, openHatch, roomAt } from './line.js';
 import { startTruck } from './collector.js';
+import { stepVisit, resetVisit, showAllVisit, visitEvent, roomK5, roomAt5 } from './visit.js';
+import { startOverseer } from './overseer.js';
+import { stepPoint, resetPoint, showAllPoint, pointEvent, roomAt4 } from './point.js';
+import { startChairman } from './baron.js';
 import { OX, LIFTS, stepTower, resetTower, showAllTower, smashSky } from './tower.js';
 import { enterRun, drawTop, setupBoard } from './board.js';
 import { H as HELI, heliHooks, heliPart, startHeli, resetHeli, calmHeli, stepHeli, pickHeli, hitHeli, warmRocket } from './heli.js';
 import { RX, COP, loadCop, warmCop, startReflex, stepReflex, stepCine, skipCine, resetReflex, reflexOn, charge, slowRound, wake } from './reflex.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.16.0';
+export const VERSION = '0.17.0';
 export const CHANGES = [
+  ['0.17.0', 'Midnight Line, reworked: air units, hatches and ladders on the train roof, and a proper rail yard.', 'Crooks climb out of hatches and over the edge of the roof.', 'On the train you slide and roll along the car, never off its side.', 'Necks and feet are right on every crook.', 'A calmer camera: less tilt in a dive, and a real climb down from the train roof.'],
   ['0.16.0', 'Episode 3, Midnight Line: board the last train at night, fight through the cars or over the roof, and stop an armored truck at the depot.', 'Short radio messages carry the story between fights.', 'A best rank and a loading picture for the new episode.'],
   ['0.15.0', 'New recorded sounds: eight different shots for your gun, separate gunfire for the crooks, bigger explosions, and a different hit for heads, bodies and armor.', 'Your gun turns and moves with the crosshair.', 'Crooks on ropes swing when hit, and fall properly when shot off.'],
   ['0.14.1', 'Small text in a wider typeface that is easier to read from a distance, and a shorter How To Play.'],
@@ -122,11 +127,11 @@ let LVL = LEVELS[0], ROUTE = [], STOPS = [], SEGL = [], ROUTE_LEN = 0;
 /* 0.13.0: a route may split: { fork: [{ name, sub, nodes }, ...] }. Both ways have the same number of stops, so everything before the split keeps its place. FORKI: the node he halts at */
 let FORKI = -1, FORKS = null;
 function setRoute(L, way = 0) { LVL = L; FORKI = -1; FORKS = null; ROUTE = L.route.flatMap((n, i) => { if (!n.fork) return [n]; FORKI = i - 1; FORKS = n.fork; return n.fork[way].nodes }); STOPS = ROUTE.map((n, i) => n.stop ? i : -1).filter(i => i >= 0); SEGL.length = 0; ROUTE_LEN = 0;
-  for (let i = 0; i < ROUTE.length; i++) { ROUTE[i].s = ROUTE_LEN; if (i < ROUTE.length - 1) { const a = ROUTE[i].p, b = ROUTE[i + 1].p, l = Math.hypot(b[0] - a[0], b[1] - a[1]); SEGL.push(l); ROUTE_LEN += l } }
+  for (let i = 0; i < ROUTE.length; i++) { ROUTE[i].s = ROUTE_LEN; if (i < ROUTE.length - 1) { const a = ROUTE[i].p, b = ROUTE[i + 1].p, l = Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] || 0) - (a[2] || 0)); SEGL.push(l); ROUTE_LEN += l } }
   W.rail = ROUTE.map(n => n.p) }
 setRoute(LEVELS[0]);
 function routeAt(s, out) { s = clamp(s, 0, ROUTE_LEN); for (let i = 0; i < SEGL.length; i++) { const n = ROUTE[i]; if (s <= n.s + SEGL[i] || i === SEGL.length - 1) { const k = SEGL[i] ? (s - n.s) / SEGL[i] : 0, a = n.p, b = ROUTE[i + 1].p;
-  out.x = a[0] + (b[0] - a[0]) * k; out.z = a[1] + (b[1] - a[1]) * k; out.y = (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * k; out.tx = (b[0] - a[0]) / (SEGL[i] || 1); out.tz = (b[1] - a[1]) / (SEGL[i] || 1); return out } } return out }
+  out.x = a[0] + (b[0] - a[0]) * k; out.z = a[1] + (b[1] - a[1]) * k; out.y = (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * k; { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; out.tx = (b[0] - a[0]) / l; out.tz = (b[1] - a[1]) / l } return out } } return out }
 
 // ---------- the gun: the cop's service pistol. Six rounds, one shot per pull, reload by shooting off the screen ----------
 const GUN = { pistol: { name: 'Service Pistol', mag: 6, cd: 0.08, reload: 0.55, kick: 0.9, spread: 0.0015 } };
@@ -207,7 +212,9 @@ window.JSS_PAD = {
 
 // ---------- the view: a first-person camera on the rail, the service pistol in hand ----------
 const EYE = 1.62, VIEW = { x: 0, z: 0, y: 0, tx: 0, tz: -1, lx: 0, ly: 1.4, lz: -10, bob: 0, kick: 0, fov: 60 };
-function fitFPS() { cam.near = 0.2; cam.far = 220;   /* 0.8.0: was 0.04 to 140 (the gun has its own pass now); a longer near plane stops far walls shimmering */  const a = innerWidth / innerHeight; cam.fov = clamp(50 * (1.78 / Math.max(1.2, a)) ** 0.45, 45, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix();
+/* 0.17.0: the skies of the newer levels hang 300 m out, past the old limit, so only their corners ever showed */
+let FARP = 220;
+function fitFPS() { cam.near = 0.2; cam.far = FARP;   /* 0.8.0: was 0.04 to 140 (the gun has its own pass now); a longer near plane stops far walls shimmering */  const a = innerWidth / innerHeight; cam.fov = clamp(50 * (1.78 / Math.max(1.2, a)) ** 0.45, 45, 72); VIEW.fov = cam.fov; cam.updateProjectionMatrix();
   /* 0.6.1 Bigger Targets (from Dead Man's Hand 0.15.2): a tighter view (56 to 50 at 16:9), ring lines and the crosshair grow with the screen, far crooks keep a fair hit area */
   HIT.tf = Math.tan(VIEW.fov * Math.PI / 360); const ds = document.documentElement.style, lk = Math.max(1, innerHeight / 540); ds.setProperty('--lk', lk.toFixed(3)); ds.setProperty('--xs', (1.25 * Math.max(1, innerHeight / 1080)).toFixed(3)) }
 addEventListener('resize', fitFPS); fitFPS();
@@ -328,7 +335,8 @@ function stepView(dt, rdt) {
   /* where the camera wants to look: along the rail when moving, at the beat when stopped; it leans a little toward the aim */
   const st = G.stopNode, b = st && G.phase !== 'move' ? st.stop.beats[Math.max(0, G.beat)] : null;
   let tx, tz, ty = 1.5 + VIEW.y; const al = !b && G.amb && G.amb.look;
-  if (b) { tx = b.look[0]; tz = b.look[1]; ty = b.look[2] || 1.5 + VIEW.y } else if (al) { tx = al[0]; tz = al[1] } else if (G.vw) { tx = G.vw[0]; tz = G.vw[1]; ty = G.vw[2] || ty } else { tx = VIEW.x + VIEW.tx * 12; tz = VIEW.z + VIEW.tz * 12 }
+  if (b) { tx = b.look[0]; tz = b.look[1]; ty = b.look[2] || 1.5 + VIEW.y } else if (al) { tx = al[0]; tz = al[1] } else if (G.vw) { tx = G.vw[0]; tz = G.vw[1]; ty = G.vw[2] || ty; /* 0.17.0: walking up to the point he was looking at used to tip the view down and round to it (over the gap between the cars, at the head of a ladder): from nine metres on it stays that far ahead of him and comes level. A point set close by, a ladder's rungs, is meant */
+    if (G.vw !== VIEW.vw) { VIEW.vw = G.vw; VIEW.far = /^(line|visit|point)$/.test(LVL.id) && Math.hypot(tx - VIEW.x, tz - VIEW.z) > 6 } const ah = (tx - VIEW.x) * VIEW.tx + (tz - VIEW.z) * VIEW.tz; if (VIEW.far && ah < 9) { const q = 9 - ah, w = clamp(q / 9, 0, 1); tx += VIEW.tx * q * 0.5; tz += VIEW.tz * q; ty += (VIEW.y + 1.35 - ty) * w } } else { tx = VIEW.x + VIEW.tx * 12; tz = VIEW.z + VIEW.tz * 12 }
   if (b && HELI.on) { const p = HELI.p; tx = b.look[0] + clamp(p.x - b.look[0], -9, 9) * 0.7; tz = p.z; ty = clamp(p.y * 0.75 + 0.6, 1.2, 5) }
   /* 0.8.0: the view leans a little toward the men still standing, slowly enough that it never pulls an aim off */
   if (b || al) { let n = 0, sx2 = 0; for (const e of RX.k > 0 ? RX.seen : CR) if (e.alive && !e.D.civ && !e.D.heli && e.state !== 'wait') { n++; sx2 += Math.atan2(e.x - VIEW.x, Math.max(1, VIEW.z - e.z)) } const L = Math.max(4, VIEW.z - tz), w = n ? clamp(sx2 / n, -0.5, 0.5) * (RX.k > 0 ? 0.75 : 0.22) * L : 0; VIEW.lean = (VIEW.lean || 0) + (w - (VIEW.lean || 0)) * (1 - Math.exp(-rdt * (RX.k > 0 ? 3.5 : 1.1))); tx += VIEW.lean } else VIEW.lean = 0;
@@ -337,15 +345,17 @@ function stepView(dt, rdt) {
   const sx = s * 0.16 * (Math.sin(t * 1.3) + Math.sin(t * 2.9) * 0.5), sy = s * 0.12 * Math.cos(t * 1.7);
   const by = Math.sin(VIEW.bob * 2) * 0.035 * G.speedK, bx = Math.cos(VIEW.bob) * 0.025 * G.speedK;
   VIEW.kick *= Math.exp(-rdt * 14);
-  cam.position.set(VIEW.x + bx + sx, VIEW.y + EYE + by + sy + (P.dead ? -0.9 : 0), VIEW.z);
+  /* the last badge gone: he goes down over half a second, and gets up as smoothly */
+  VIEW.fall = clamp((VIEW.fall || 0) + (P.dead ? rdt / 0.55 : -rdt / 0.4), 0, 1); const down = VIEW.fall * VIEW.fall * (3 - 2 * VIEW.fall);
+  cam.position.set(VIEW.x + bx + sx, VIEW.y + EYE + by + sy - 0.9 * down, VIEW.z);
   if (RX.k > 0) cam.position.add(RX.off);   /* 0.10.0: down on the floor in a Reflex */
-  cam.lookAt(VIEW.lx, VIEW.ly + VIEW.kick * 0.5 + (P.dead ? -1.2 : 0), VIEW.lz);
+  cam.lookAt(VIEW.lx, VIEW.ly + VIEW.kick * 0.5 - 1.2 * down, VIEW.lz);
   /* sway toward the aim: up to about 3 degrees each way */
   const ax = clamp(AIM.x / innerWidth * 2 - 1, -1, 1), ay = clamp(AIM.y / innerHeight * 2 - 1, -1, 1); VIEW.swx = (VIEW.swx || 0) + (ax - (VIEW.swx || 0)) * k; VIEW.swy = (VIEW.swy || 0) + (ay - (VIEW.swy || 0)) * k;
   if (G.state === 'play') { cam.rotateY(-VIEW.swx * 0.05); cam.rotateX(-VIEW.swy * 0.03) }
   /* 0.8.0: he banks into a turn and rolls a touch with each step */
   { const yaw = Math.atan2(VIEW.lx - VIEW.x, VIEW.z - VIEW.lz), dy = VIEW.yaw === undefined ? 0 : (yaw - VIEW.yaw) / Math.max(rdt, 1e-3); VIEW.yaw = yaw; VIEW.bank = (VIEW.bank || 0) + (clamp(-dy * 0.05, -0.035, 0.035) - (VIEW.bank || 0)) * (1 - Math.exp(-rdt * 5)) }
-  cam.rotateZ(s * 0.03 * Math.sin(t * 2.3) + (P.dead ? 0.25 : 0) + VIEW.bank + Math.cos(VIEW.bob) * 0.004 * G.speedK + RX.roll + (LVL.id === 'line' ? sway() : 0));
+  cam.rotateZ(s * 0.03 * Math.sin(t * 2.3) + 0.07 * down + VIEW.bank + Math.cos(VIEW.bob) * 0.004 * G.speedK + RX.roll + (LVL.id === 'line' ? sway() : 0));
   if (CAM.shot > 0) { CAM.shot -= rdt; if (CAM.shot <= 0) document.documentElement.classList.remove('shot') }
   const f = VIEW.fov * (CAM.shot > 0 ? 0.86 : 1); if (Math.abs(cam.fov - f) > 0.05) { cam.fov += (f - cam.fov) * (1 - Math.exp(-rdt * 10)); cam.updateProjectionMatrix() }
   cam.updateMatrixWorld();
@@ -460,6 +470,7 @@ crookHooks({
   onSaved(e) { if (G.state !== 'play') return; addScore(500); pop('+500 Civilian Safe', 'big') },
   onThrow(p) { if (G.state === 'play') throwBottle(p, SET.easy ? 2.4 : SET.hard ? 1.35 : 1.6) },
   onHandBottle(p) { handBottle(p) },
+  onHatch(id) { openHatch(id) },
   onDoor(id) { snd('click', { vol: 0.35, gap: 0.1 }); return openDoor(id) },
   onShot(e) { loseLife(false, e) },
   onGlass(i, e) { smashSky(i, e.x, e.z); snd('skylight', { vol: 0.95, x: e.x, z: e.z, gap: 0.05 }); shake(0.1) }
@@ -474,19 +485,24 @@ roundHooks({
 });
 /* 0.8.0: what the stage pays */
 stageHooks({
-  onBlast(it, n) { if (G.state !== 'play') return; if (n > 1) { const pts = 500 * n; addScore(pts); pop('+' + pts + (it.kind === 'load' ? ' Drop' : ' Blast') + ' \u00d7' + n, 'big') } },
+  onSaucer(k) { if (G.state !== 'play') return; const pts = (k === 'down' ? 2500 : 1500) * mult(); addScore(pts); earn(2); pop('+' + pts + (k === 'down' ? ' Saucer Down' : ' Beam Broken'), 'big'); xh('kill') },
+  onScreen() { if (G.state !== 'play') return; addScore(200); pop('+200 Screen') },
+  onBlast(it, n) { if (G.state !== 'play') return; if (it.kind === 'boat') G.acts = G.acts.filter(a => Math.abs(a.to[0] - it.x) > 3); /* the men still below on a sunk boat go down with it */ if (n > 1 || n && (it.kind === 'steam' || it.kind === 'boat')) { const pts = 500 * n; addScore(pts); if (it.kind === 'steam' || it.kind === 'boat') earn(n); pop('+' + pts + (it.kind === 'load' ? ' Drop' : it.kind === 'steam' ? ' Steam' : it.kind === 'boat' ? ' Boat Sunk' : ' Blast') + ' \u00d7' + n, 'big') } },
   onBottle(n, hand) { if (G.state !== 'play') return; const pts = (hand ? 1000 : 500) * mult(); addScore(pts); earn(1); pop('+' + pts + ' Firebomb', 'big') },
   onMed() { if (G.state !== 'play') return; if (P.lives < P.max) heal('+1 Badge'); else { addScore(2000); pop('+2000 First Aid', 'big') } },
   onBurn() { loseLife(false) }
 });
 /* 0.9.0: what the gunship pays and costs */
 heliHooks({
-  onHit() { G.hpDirty = true; bossHit() },
-  onBreak(k) { if (G.state !== 'play') return; const pts = 1000 * mult(); addScore(pts); pop('+' + pts + (k === 'shut' ? ' Port Shut' : k === 'stopped' ? ' Charge Stopped' : ' Gun Jammed'), 'big'); xh('kill'); earn(3); const s = Math.random() < 0.5 ? -1 : 1; if (P.lives <= 2 && G.kitBoss !== (HELI.rage ? 2 : 1)) { const o = medKit(); if (o && dropKit(o, VIEW.x + s * 3.4, 0.6, VIEW.z - 9)) G.kitBoss = HELI.rage ? 2 : 1 } },
+  onHit(e) { G.hpDirty = true; bossHit(); const b = LVL.id === 'point' && G.stopNode && G.stopNode.stop.beats[G.beat]; if (b && b.rage && e && !e.rage && e.hp > 0 && e.hp < e.max * 0.5) { e.rage = true; for (const a of b.rage) G.acts.push(Object.assign({}, a, { t: G.beatT + a.t })); G.acts.sort((x, y) => x.t - y.t) } },
+  onBreak(k) { if (G.state !== 'play') return; const pts = 1000 * mult(); addScore(pts); pop('+' + pts + (k === 'shut' ? ' Port Shut' : k === 'stopped' ? ' Charge Stopped' : k === 'orb' ? ' Orb Broken' : k === 'case' ? ' Pulse Broken' : ' Gun Jammed'), 'big'); xh('kill'); earn(3); const s = Math.random() < 0.5 ? -1 : 1; if (P.lives <= 2 && G.kitBoss !== (HELI.rage ? 2 : 1)) { const o = medKit(); if (o && dropKit(o, VIEW.x + s * 3.4, 0.6, VIEW.z - 9)) G.kitBoss = HELI.rage ? 2 : 1 } },
   onRocket() { if (G.state !== 'play') return; const pts = 500 * mult(); addScore(pts); pop('+' + pts + ' Rocket', 'big'); earn(2) },
+  onBare(i, t = 'Shield Down', s = 'Shoot The Head') { if (G.state !== 'play') return; addScore(2000); pop('+2000 ' + t, 'big'); banner(t, s) },
+  onPart(t, s) { snd('radio', { vol: 0.6 }); banner(t, s, true); if (P.lives <= 2 && !ST.kit) { const o = medKit(); o && dropKit(o, VIEW.x + (Math.random() < 0.5 ? -3.2 : 3.2), 0.6, VIEW.z - 9) } },
+  onShield(i) { snd('radio', { vol: 0.6 }); banner(i === 2 ? 'White Shield' : 'Violet Shield', 'Find Its Lamp') },
   onRage() { snd('radio', { vol: 0.6 }); banner(HELI.e.D.truck ? 'Back Doors Open' : 'Engines Burning', HELI.e.D.truck ? 'Crew Coming Out' : 'Finish It') },
   onShot() { loseLife(false) }, onRocketHit() { loseLife(false) },
-  onDown(e) { if (G.state !== 'play') return; G.kills++; addScore(e.D.score + 10000); pop('+' + (e.D.score + 10000).toLocaleString() + (e.D.truck ? ' Truck' : ' Gunship'), 'big'); xh('kill'); G.boss = null; G.phase = 'done'; G.acts.length = 0; $('boss').classList.remove('on'); banner('Boss Down', '+' + (e.D.score + 10000).toLocaleString()) },
+  onDown(e) { if (G.state !== 'play') return; G.kills++; addScore(e.D.score + 10000); pop('+' + (e.D.score + 10000).toLocaleString() + (e.D.label ? ' ' + e.D.label : e.D.truck ? ' Truck' : ' Gunship'), 'big'); xh('kill'); G.boss = null; G.phase = 'done'; G.acts.length = 0; giveUp(); $('boss').classList.remove('on'); banner('Boss Down', '+' + (e.D.score + 10000).toLocaleString()) },
   onCrash() { if (LVL.outro) later(1.2, () => radio(LVL.outro)); later(LVL.outro ? 5.4 : 2.6, win) }
 });
 /* 0.10.0 staying alive (Jacob: "more ways to regenerate health, not too much but enough ... in proportion to hits"). Takedowns earn a lost badge back
@@ -502,7 +518,7 @@ function kitFrom(e) { if (P.lives > 2 || G.kitStop === G.stop || G.phase !== 'st
 const upMen = () => CR.filter(e => e.alive && !e.D.civ && e.state !== 'wait' && e.state !== 'gone' && e.c.spine);
 function dive(by) { if (!(RX.m >= 1) || reflexOn() || P.dead || G.phase === 'done' || LIFTS.some(l => l.t >= 0 && l.t < 90)) return false; const men = upMen(), h = HELI.on && HELI.st !== 'down'; if (!men.length && !h) return false;
   if (h) men.push(HELI.e);
-  if (!startReflex(men, cam.position, { x: VIEW.lx, z: VIEW.lz }, by, SET.easy)) return false; GS.rel = 0; GS.mag = GUN[GS.w].mag; hudAmmo(); G.dives = (G.dives || 0) + 1; if (G.dives === 1) banner('Reflex', 'Time Slows, Your Gun Does Not'); return true }
+  if (!startReflex(men, cam.position, { x: VIEW.lx, z: VIEW.lz }, by, SET.easy, LVL.id === 'line' ? roomAt : LVL.id === 'visit' ? roomAt5 : LVL.id === 'point' ? roomAt4 : null, LVL.id === 'line' && G.stop === 5 || LVL.id === 'harbor' && G.stop === 5 ? 2.05 : 0)) return false; GS.rel = 0; GS.mag = GUN[GS.w].mag; hudAmmo(); G.dives = (G.dives || 0) + 1; if (G.dives === 1) banner('Reflex', 'Time Slows, Your Gun Does Not'); return true }
 /* outnumbered: two or more in view and one of them well into his aim; or the boss about to fire */
 function stepDive() { if (RX.st === 'fp' && CLOCK.f % 6 === 0) { RX.seen = upMen().filter(seen); RX.vis = RX.seen.length > 0 || (HELI.on && HELI.st !== 'down') || bottlesUp() > 0 || !!ST.kit }
   if (RX.m < 1) RX.wait = 0; else if (G.phase === 'stop' && !reflexOn()) RX.wait = (RX.wait || 0) + (CLOCK.sd || 0);   /* the longer it has been ready, the less it takes */
@@ -521,9 +537,10 @@ function midDown(e) { G.boss = null; $('boss').classList.remove('on'); shotCam(e
 function bossDown(e) {
   G.boss = null; G.phase = 'done'; G.acts.length = 0; $('boss').classList.remove('on'); shotCam(e.x, e.z, 1.4); addScore(10000); banner('Boss Down', '+10,000');
   /* the rest of his crew give up on the spot */
-  for (const o of CR) if (o.alive && !o.D.civ) { o.alive = false; o.state = 'surrender'; o.t = 0; o.aimT = 0; play(o.c, 'hands', { once: true, fade: 0.1 }) }
+  giveUp();
   later(2.6, win);
 }
+function giveUp() { for (const o of CR) if (o.alive && !o.D.civ) { o.alive = false; o.state = 'surrender'; o.t = 0; o.aimT = 0; play(o.c, 'hands', { once: true, fade: 0.1 }) } }
 /* 0.3.0 (genre rule): the score popup is a short line in a stack under the score, about 0.9 s, never at the crook. Newest on top, four at most */
 function pop(text, cls = '') { const box = $('pops'), d = document.createElement('div'); d.className = 'pop ' + cls; d.textContent = text.replace(/^\+(\d{4,})/, (_, n) => '+' + (+n).toLocaleString()); box.prepend(d); while (box.children.length > 4) box.lastChild.remove(); setTimeout(() => d.remove(), 900) }
 let xhT = 0; function xh(c) { const el = $('xh'); el.classList.remove('hit', 'kill'); el.classList.add(c); xhT = c === 'kill' ? 0.16 : 0.07 }
@@ -553,13 +570,13 @@ function freeCivilians() { for (const e of CR) if (e.alive && e.D.civ && e.state
 /* 0.8.13 (Jacob: feels slow when moving): metres a second between fights (was 6) and pushing up during one (was 1.7) */
 const RUN = 8, PUSH = 3;
 function stepDirector(dt) {
-  const ride = LVL.id === 'tower' && stepTower(dt, VIEW.z), held = LVL.id === 'line' && stepLine(dt, VIEW.z);   /* a lift is carrying him: the rail waits */
+  const ride = LVL.id === 'tower' && stepTower(dt, VIEW.z), held = LVL.id === 'line' ? stepLine(dt, VIEW.z) : LVL.id === 'visit' ? stepVisit(dt, VIEW.z) : LVL.id === 'point' && stepPoint(dt, VIEW.z);   /* a lift is carrying him: the rail waits */
   if (ride) { const i = LIFTS.findIndex(l => l.t >= 0 && l.t < 90), k = clamp((LIFTS[i].t - 1) / 2.5, 0, 1), n = Math.round(i ? 41 + k * 7 : 1 + k * 40), t = n >= 48 ? 'Roof' : 'Floor ' + n; if ($('st').textContent !== t) { $('st').textContent = t; $('stL').textContent = 'Going Up' } }
   if (G.phase === 'move') {
     const next = ROUTE[STOPS[G.stop + 1]], split = FORKS && !G.forked && ROUTE.indexOf(next) > FORKI, goal = split ? ROUTE[FORKI].s : next ? next.s : ROUTE_LEN;
     /* 0.8.0: ambushes on the move: a route point with amb sends men out as the cop passes; he slows to a walk and holds up 1.5 m on until they're down */
-    if (G.ambI === undefined) G.ambI = 0; for (; G.ambI < ROUTE.length && ROUTE[G.ambI].s <= G.s + 0.01; G.ambI++) { const n = ROUTE[G.ambI]; if (n.amb) { G.amb = { s: n.s, look: n.look, t: 0 }; G.ambA = n.amb.slice() } G.vw = !n.amb && n.look || null }   /* 0.13.0: a point can carry its own view, for walks past a blank wall */
-    let cap = RUN; if (G.amb) { G.amb.t += dt; while (G.ambA.length && G.ambA[0].t <= G.amb.t) spawnCrook(G.ambA.shift()); if (!G.ambA.length && crooksLeft() === 0) { G.amb = null; G.moveT0 = CLOCK.t } else cap = 2.2 * clamp((G.amb.s + 1.5 - G.s) / 0.6, 0, 1) }
+    if (G.ambI === undefined) G.ambI = 0; for (; G.ambI < ROUTE.length && ROUTE[G.ambI].s <= G.s + 0.01; G.ambI++) { const n = ROUTE[G.ambI]; if (n.amb) { G.amb = { s: n.s, look: n.look, t: 0 }; G.ambA = n.amb.slice() } G.vw = !n.amb && n.look || null; G.cap = n.sp || 99; if (n.thud) { shake(n.thud === true ? 0.1 : n.thud); snd('land', { vol: 0.7, gap: 0.2 }) } }   /* 0.13.0: a point can carry its own view, for walks past a blank wall */
+    let cap = Math.min(RUN, G.cap || 99);   /* sp on a route point: how fast he goes from there (up a ladder, over a gap) */ if (G.amb) { G.amb.t += dt; while (G.ambA.length && G.ambA[0].t <= G.amb.t) spawnCrook(G.ambA.shift()); if (!G.ambA.length && crooksLeft() === 0) { G.amb = null; G.moveT0 = CLOCK.t } else cap = 2.2 * clamp((G.amb.s + 1.5 - G.s) / 0.6, 0, 1) }
     if (held) { cap = 0; G.sp = 0 }
     if (LVL.id === 'tower') { if (ride) { cap = 0; G.sp = 0 } else for (const l of LIFTS) { const d = VIEW.z - (l.zIn - 1.15); if (l.t < 0 && d > -0.1) cap = Math.min(cap, Math.max(0.8, d * 2.4)) } }   /* he slows to step into a lift */
     const left = goal - G.s, want = Math.min(cap, RUN * clamp(Math.min(left / 2, (CLOCK.t - G.moveT0) / 0.18), 0.2, 1)); G.sp = (G.sp || 0) + (want - (G.sp || 0)) * Math.min(1, dt * 9); const sp = G.sp; G.speedK = sp / 5.2;
@@ -568,10 +585,10 @@ function stepDirector(dt) {
   } else if (G.phase === 'stop') {
     /* pushing up during a fight: a steady walk to the beat's mark */
     { const l = G.goal - G.s, sp = P.dead ? 0 : Math.min(PUSH, l * 2.2 + 0.02); if (l > 0.01) { G.s = Math.min(G.goal, G.s + sp * dt); VIEW.bob += dt * sp * 1.7 } G.speedK += ((l > 0.05 ? sp / 5.2 * 1.4 : 0) - G.speedK) * Math.min(1, dt * 5); G.sp = 0 }
-    while (G.evs && G.evs.length && G.evs[0].t <= G.beatT) { const v = G.evs.shift(); if (v.k === 'van') sendMover('van'); else if (/^train2/.test(v.k)) trainEvent(v.k) }
+    while (G.evs && G.evs.length && G.evs[0].t <= G.beatT) { const v = G.evs.shift(); if (v.k === 'van') sendMover('van'); else if (/^train2/.test(v.k)) trainEvent(v.k); else if (LVL.id === 'visit') visitEvent(v.k); else if (LVL.id === 'point') pointEvent(v.k) }
     if (!P.dead) { G.beatT += dt;
       /* the acts come on cue (0.5 s after the camera settles on the beat) */
-      while (G.acts.length && G.acts[0].t + 0.5 <= G.beatT) { const a = G.acts.shift(), e = a.k === 'heli' ? startHeli(SET.easy) : a.k === 'truck' ? startTruck(SET.easy) : spawnCrook(a); if (a.k === 'boss' || a.k === 'heli' || a.k === 'truck' || a.k === 'heavy') { G.boss = e; $('boss').classList.add('on'); G.hpDirty = true } } }
+      while (G.acts.length && G.acts[0].t + 0.5 <= G.beatT) { const a = G.acts.shift(), e = a.k === 'heli' ? startHeli(SET.easy) : a.k === 'truck' ? startTruck(SET.easy) : a.k === 'overseer' ? startOverseer(SET.easy) : a.k === 'chairman' ? startChairman(SET.easy) : spawnCrook(a); if (a.k === 'boss' || a.k === 'heli' || a.k === 'truck' || a.k === 'heavy' || a.k === 'warden' || a.k === 'overseer' || a.k === 'chairman') { G.boss = e; $('boss').classList.add('on'); G.hpDirty = true } } }
     if (!G.acts.length && crooksLeft() === 0 && !G.boss && !bottlesUp()) {
       freeCivilians();
       if (G.beat + 1 < G.stopNode.stop.beats.length) { G.phase = 'gap'; G.gapT = 0.5 }
@@ -600,9 +617,9 @@ async function startLevel(li, fresh) {
     try { await lvLoad(li) } catch (e) { console.error('episode', e); toTitle(); loadFailed(() => startLevel(li, fresh)); return }
     if (G.state !== 'load') return; bar(0.75, 'Getting Ready'); await paint(slow ? 260 : 60) }
   resetStage(); resetHeli();   /* what burned in the last episode goes out before its world is put away */
-  const moved = LV.cur !== L.id; useLevel(L.id); ST.lv = L.id; resetTower(); resetLine(); dayLook(); setRoute(L);
+  const moved = LV.cur !== L.id; useLevel(L.id); ST.lv = L.id; resetTower(); resetLine(); resetVisit(); resetPoint(); dayLook(); setRoute(L);
   if (li > 0 && !L.warmed) { L.warmed = true; await warmLevel(L); bar(1, 'Ready'); await paint(180) }
-  clearCrooks(); clearFX(); clearLater(); resetDoors(); resetStage(); resetRounds(fresh); if (fresh) tintGun(null); G.amb = null; G.vw = null; G.ambA = []; G.ambI = 0; G.goal = 0; G.evs = []; G.sp = 0;
+  clearCrooks(); clearFX(); clearLater(); resetDoors(); resetStage(); if (LVL.id === 'point') resetPoint(); resetRounds(fresh); if (fresh) tintGun(null); G.amb = null; VIEW.vw = null; G.vw = null; G.ambA = []; G.ambI = 0; G.goal = 0; G.evs = []; G.sp = 0;
   Object.assign(P, { x: ROUTE[0].p[0], z: ROUTE[0].p[1], lives: P.max, inv: 1.2, dead: false }); P.heal = 0; const m0 = fresh ? 0 : RX.m; resetReflex(); RX.m = m0; G.kitStop = -1; G.kitBoss = 0; G.bossN = 0;
   if (fresh) Object.assign(G, { score: 0, maxMult: 1, shots: 0, hits: 0, hs: 0, kills: 0, disarms: 0, lost: 0, conts: 0, healed: 0, dives: 0, t0: CLOCK.t, runFrom: li });
   Object.assign(G, { state: 'play', chain: 0, chainT: 0, stop: -1, beat: -1, phase: 'move', s: 0, acts: [], beatT: 0, stopTaken: 0, boss: null, paused: false, moveT0: CLOCK.t, speedK: 0, stopNode: null, scoreDirty: true, hpDirty: true,
@@ -622,10 +639,10 @@ async function drawSlices(all, from, to, n = 16) { const mask = all.map(o => o.l
   { const p = R.info.programs, t0 = performance.now(), mid = from + (to - from) * 0.6; for (;;) { let r = 0; for (const q of p) if (q.isReady()) r++; bar(from + (mid - from) * r / Math.max(1, p.length), 'Getting Ready'); if (r >= p.length || performance.now() - t0 > 20000) break; await paint(30) } from = mid }
   for (let i = 0; i < n; i++) { const a = Math.floor(all.length * i / n), b = Math.floor(all.length * (i + 1) / n); for (let q = a; q < b; q++) all[q].layers.mask = mask[q]; R.shadowMap.needsUpdate = true; draw(); for (let q = a; q < b; q++) all[q].layers.mask = 0; bar(from + (to - from) * (i + 1) / n, 'Getting Ready'); await paint(0) }
   all.forEach((o, i) => o.layers.mask = mask[i]) }
-async function warmLevel(L) { G.warm = true; const root = LV.all[L.id].root, off = [], hid = []; steadyMats(root); if (L.id === 'tower') showAllTower(); if (L.id === 'line') showAllLine(); const rk = warmRocket(), n = L.route[0].p; rk.position.set(n[0], 1.5, n[1] - 6); S.add(rk);
+async function warmLevel(L) { G.warm = true; const root = LV.all[L.id].root, off = [], hid = []; steadyMats(root); if (L.id === 'tower') showAllTower(); if (L.id === 'line') showAllLine(); if (L.id === 'visit') showAllVisit(); if (L.id === 'point') showAllPoint(); const rk = warmRocket(), n = L.route[0].p; rk.position.set(n[0], 1.5, n[1] - 6); S.add(rk);
   root.traverse(o => { if ((o.isMesh || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; off.push(o) } if (o.isMesh && !o.visible) { o.visible = true; hid.push(o) } });
   cam.position.set(n[0], EYE, n[1]); cam.lookAt(n[0], 1.5, n[1] - 10); cam.updateMatrixWorld(); warmFX(n[0], 1.5, n[1] - 5); await drawSlices(off, 0.76, 0.98); R.shadowMap.needsUpdate = true; draw();
-  for (const o of off) o.frustumCulled = true; for (const o of hid) o.visible = false; clearFX(); FX.rings.clear(); S.remove(rk); resetTower(); resetLine(); resetHeli(); if (HELI.o) HELI.o.visible = false; else root.traverse(o => { if (o.name === 'gunship') o.visible = false }); G.warm = false }
+  for (const o of off) o.frustumCulled = true; for (const o of hid) o.visible = false; clearFX(); FX.rings.clear(); S.remove(rk); resetTower(); resetLine(); resetVisit(); resetPoint(); resetHeli(); if (HELI.o) HELI.o.visible = false; else root.traverse(o => { if (o.name === 'gunship') o.visible = false }); G.warm = false }
 function fadeTo(on, text = '', load = false) { const f = $('fade'); f.classList.toggle('on', !!on); f.classList.toggle('load', load); f.style.backgroundImage = load && LEVELS[G.lv].pic ? 'linear-gradient(rgba(13,27,46,.62),rgba(13,27,46,.82)),url(' + LEVELS[G.lv].pic + ')' : ''; if (on) $('fadeT').textContent = text }
 /* one bar, two places: the title while the game starts, and the plate between episodes */
 function bar(k, say = 'Loading') { for (const q of ['ld', 'fl']) { $(q + 'B').style.transform = `scaleX(${k})`; $(q + 'N').textContent = Math.floor(k * 100) + '%'; $(q + 'S').textContent = say } $('ld').setAttribute('aria-valuenow', Math.floor(k * 100)) }
@@ -668,7 +685,7 @@ function nextLevel() { if (G.state !== 'tally') return; G.state = 'ride'; $('tal
   fadeTo(1, 'Episode ' + (n + 1) + ' \u00b7 ' + (N.full || N.name)); setTimeout(() => startLevel(n, false), 900) }
 export function pause() { if (G.state !== 'play') return; G.paused = true; AIM.down = false; $('pause').classList.add('on'); document.body.classList.remove('play'); pauseAudio(true); document.documentElement.classList.add('paused') }
 export function resume() { G.paused = false; $('pause').classList.remove('on'); document.body.classList.add('play'); pauseAudio(false); document.documentElement.classList.remove('paused'); last = performance.now() }
-function toTitle() { resetReflex(); resetRounds(true); tintGun(null); G.state = 'title'; G.paused = false; clearCrooks(); clearFX(); clearLater(); resetStage(); resetHeli(); resetTower(); resetLine(); useLevel(LEVELS[0].id); ST.lv = LEVELS[0].id; dayLook(); setRoute(LEVELS[0]); fadeTo(0); ['pause', 'end', 'cont', 'tally'].forEach(i => $(i).classList.remove('on')); $('hud').classList.remove('on'); $('boss').classList.remove('on'); document.body.classList.remove('play'); ambience(false); music(null); pauseAudio(false); $('title').classList.add('on') }
+function toTitle() { $('fork').classList.remove('on'); resetReflex(); resetRounds(true); tintGun(null); G.state = 'title'; G.paused = false; clearCrooks(); clearFX(); clearLater(); resetStage(); resetHeli(); resetTower(); resetLine(); resetVisit(); resetPoint(); useLevel(LEVELS[0].id); ST.lv = LEVELS[0].id; dayLook(); setRoute(LEVELS[0]); fadeTo(0); ['pause', 'end', 'cont', 'tally'].forEach(i => $(i).classList.remove('on')); $('hud').classList.remove('on'); $('boss').classList.remove('on'); document.body.classList.remove('play'); ambience(false); music(null); pauseAudio(false); $('title').classList.add('on') }
 
 // ---------- daylight: warm-white sun, sky-blue fill, a hazy sky the colour of the fog; the engine's night torch stays off ----------
 function dayLook() {
@@ -677,9 +694,10 @@ function dayLook() {
   if (W.hemi) { W.hemi.color.setHex(m.sky || 0xbcd6f2); W.hemi.groundColor.setHex(m.ground || 0x8a7b62) }
   if (W.moon) { W.moon.color.setHex(0xfff0d6); const sc = W.moon.shadow.camera; Object.assign(sc, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 130 }); sc.updateProjectionMatrix(); W.moon.shadow.mapSize.setScalar(TOUCH ? 1024 : 2048); if (W.moon.shadow.map) { W.moon.shadow.map.dispose(); W.moon.shadow.map = null } }
   if (W.torch) { W.torch.visible = false; W.torch.intensity = 0 } if (W.heroL) W.heroL.intensity = 0;
+  FARP = LV.cur === 'harbor' || LV.cur === 'tower' ? 220 : 340; cam.far = FARP; cam.updateProjectionMatrix();
   S.background = new THREE.Color(m.fog); S.fog = new THREE.Fog(m.fog, m.near || (env ? 40 : 34), m.far || (env ? 230 : 120)); R.toneMappingExposure = 1.05;
   S.environment = env; W.sunOff = m.sun || undefined; if (m.sunCol && W.moon) W.moon.color.setHex(m.sunCol);
-  if (env) { S.environment = env; S.environmentIntensity = m.envK || 0.62; W.moon.color.setHex(m.sunCol || 0xffe6c0); W.moon.shadow.mapSize.setScalar(3072); W.moon.shadow.bias = -0.0003; W.moon.shadow.normalBias = 0.025; W.sunOff = m.sun || [-20, 26, 16] }
+  if (env) { S.environment = env; S.environmentIntensity = m.envK || 0.62; W.moon.color.setHex(m.sunCol || 0xffe6c0); W.moon.shadow.mapSize.setScalar(+(location.search.match(/[?&]sh=(\d+)/) || [])[1] || 3072); W.moon.shadow.bias = -0.0003; W.moon.shadow.normalBias = 0.025; W.sunOff = m.sun || [-20, 26, 16] }
 }
 
 // ---------- HUD ----------
@@ -786,7 +804,7 @@ function tick(rdt, doDraw = true) {
 /* 0.8.0: a warm lamp pool that rides ahead of the cop while he's under the warehouse roof */
 const ROOMS0 = [[-36, 6, 5.6, 0xffc27a, 11]];   /* from z, to z, height, colour, strength */
 function stepRoom(dt) { if (!W.skyEnv || !W.heroL) return; const z = cam.position.z, m = LV.all[LV.cur].mood, r = (m.rooms || ROOMS0).find(q => z > q[0] - 2 && z < q[1] + 1), l = W.heroL; l.distance = 24; l.decay = 1.5;
-  if (r) { l.color.setHex(r[3]); l.position.set(LVL.ox || 0, r[2], clamp(z - 9, r[0] + 5, r[1] - 5)) } { const ln = LV.cur === 'line', q = ln ? roomK(z) : 1; l.intensity += ((r ? r[4] * q : 0) - l.intensity) * Math.min(1, dt * (ln && q !== 1 ? 22 : 3)) } }
+  if (r) { l.color.setHex(r[3]); l.position.set((LVL.ox || 0) + (r[5] || 0), r[2], clamp(z - 9, r[0] + 5, r[1] - 5)) } { const vs = LV.cur === 'visit', ln = LV.cur === 'line' || vs, q = vs ? roomK5(z) : ln ? roomK(z) : 1; l.intensity += ((r ? r[4] * q : 0) - l.intensity) * Math.min(1, dt * (ln && q !== 1 ? 22 : 3)) } }
 /* the title screen: a slow look in through the dock gate */
 function stepTitleCam() { const t = CLOCK.t * 0.05; VIEW.x = 3 + Math.sin(t) * 1.2; VIEW.z = 44; VIEW.tx = 0; VIEW.tz = -1;
   VIEW.y = 0; cam.position.set(VIEW.x, EYE + 0.6, VIEW.z); cam.lookAt(Math.sin(t * 0.7) * 5, 2, 18); cam.updateMatrixWorld(); CAM.x = VIEW.x; CAM.z = VIEW.z; VM.visible = false }
@@ -833,7 +851,7 @@ setupBoard();
 $('bNext').onclick = nextLevel; $('bMenu').onclick = toTitle; $('bCont').onclick = doContinue;
 $('pResume').onclick = resume; $('pRestart').onclick = () => { resume(); start(G.lv || 0) }; $('pQuit').onclick = toTitle;
 /* 0.8.0: the artists whose CC BY work is in play (full list with links: CREDITS.md) */
-const CREDITS = [['Characters', 'Adobe Mixamo; DJMaesen; entropy9ine; syedabbas0815'], ['First-Person Gun', '"Cyberpunk Pistol" by asdasd1211'], ['Gunship', '"AH-1W Supercobra Attack Helicopter" by MirzaArrafiERV_45'], ['Vehicles', '"Mercedes Benz Sprinter 2006" by Max; "Range Rover Evoque" by minghauLoh; "Generic Civil Service Vehicles Pack" by Comrade1280; "BOPE Caveirao Armored Truck" by 42manako'], ['Trains', '"Subway Car" by crow; "Subway Car (R62A)" by Subin'],
+const CREDITS = [['Characters', 'Adobe Mixamo; DJMaesen; entropy9ine; syedabbas0815; "Grey Alien Idle" by ShaxerTakkuY'], ['Saucers And Ship', '"ufo" by SilkTouch; "UfoV2" and "Bob Lazar Ufo" by Batuhan13; Modular SciFi MegaKit by Quaternius'], ['First-Person Gun', '"Cyberpunk Pistol" by asdasd1211'], ['Gunship', '"AH-1W Supercobra Attack Helicopter" by MirzaArrafiERV_45'], ['Vehicles', '"Mercedes Benz Sprinter 2006" by Max; "Range Rover Evoque" by minghauLoh; "Generic Civil Service Vehicles Pack" by Comrade1280; "BOPE Caveirao Armored Truck" by 42manako'], ['Trains', '"Subway Car" by crow; "Subway Car (R62A)" by Subin'], ['Meridian Point', '"Patrol Boat PBR MK2" by Savy; "Heavy VTOL Gunship" by kirikom9000; "Tower Crane" by Chamodp'],
   ['Effects', '"Machine Gun Muzzle Flash Test Effect" by maxi.ariani; Unity Labs flipbooks (CC0); Kenney'], ['Props, Sky And Surfaces', 'Poly Haven; ambientCG; Quaternius (CC0)'], ['Sound', 'Sonniss GDC Bundles; audible-edge, Thimras, Red Library, FunWithSound (CC0)'], ['Music', 'Holst, "Mars", United States Air Force Heritage of America Band'], ['Lettering', 'Sofia Sans; IBM Plex Sans Condensed (SIL Open Font License)']];
 /* 0.9.0 sheets (Settings, How To Play, What's New, Credits) open over the title or the pause screen; Back, B or Esc closes the one on top */
 const SHEETS = ['ini', 'top', 'set', 'how', 'changes', 'cred'], lst = (h, l) => `<h4>${h}</h4><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
@@ -846,7 +864,9 @@ for (const k of ['pointerover', 'focusin']) document.addEventListener(k, e => { 
 document.addEventListener('click', e => { const b = btnOf(e); if (b) uiSnd(b.matches('[data-back],#pQuit') ? 'uiback' : 'uiok') }, true);
 document.addEventListener('click', e => { const o = e.target.closest && e.target.closest('[data-open]'); if (o) { sheet(); if (o.dataset.open === 'top') drawTop(); $(o.dataset.open).classList.add('on'); const s = $(o.dataset.open).querySelector('.scroll'); if (s) { s.scrollTop = 0; moreFor(s) } } else if (e.target.closest && e.target.closest('[data-back]')) sheet() });
 $('chgB').innerHTML = CHANGES.map(c => lst(c[0], c.slice(1))).join('');
-$('credB').innerHTML = CREDITS.map(c => lst(c[0], [c[1]])).join('') + '<p style="margin-top:1.4em">Sketchfab models by the named artists are used under CC BY 4.0 (creativecommons.org/licenses/by/4.0), resized and retextured for the game.</p>';
+/* a model is credited where it can be seen: not for an episode this build does not have */
+const hasEp = id => LEVELS.some(L => L.id === id), OWED = CREDITS.filter(c => c[0] !== 'Saucers And Ship' && c[0] !== 'Meridian Point' || hasEp(c[0] === 'Meridian Point' ? 'point' : 'visit')).map(c => c[0] === 'Characters' && !hasEp('visit') ? [c[0], c[1].replace(/; "Grey Alien Idle"[^;]*/, '')] : c);
+$('credB').innerHTML = OWED.map(c => lst(c[0], [c[1]])).join('') + '<p style="margin-top:1.4em">Sketchfab models by the named artists are used under CC BY 4.0 (creativecommons.org/licenses/by/4.0), resized and retextured for the game.</p>';
 $('pz').onclick = () => { if (G.state === 'play' && !G.paused) pause() };
 if (TOUCH) { $('bCont').textContent = 'Tap To Continue'; $('hAim').textContent = 'Tap to shoot.'; $('hRel').textContent = 'Tap the edge of the screen. Easy reloads by itself.' }
 $('ver').textContent = 'v' + VERSION; applySet();
@@ -906,7 +926,7 @@ function tips() { let i = Math.random() * TIPS.length | 0; const f = () => $('ld
   bar(0.78, 'Getting Ready'); await paint(); warmFX(0, 1.4, 30);
   { const culled = []; S.traverse(o => { if ((o.isMesh || o.isSprite || o.isLine || o.isPoints) && o.frustumCulled) { o.frustumCulled = false; culled.push(o) } });
     await drawSlices(culled, 0.78, 0.96); R.shadowMap.needsUpdate = true; draw(); for (const o of culled) o.frustumCulled = true }
-  clearCrooks(); clearFX(); FX.rings.clear(); resetDoors(); resetStage(); resetRounds(true); warmCop(false); soot.forEach(o => S.remove(o)); vmFlash.visible = false; if (VM2.on) { VM.visible = vmOn; VM2.flash.visible = false }
+  clearCrooks(); clearFX(); FX.rings.clear(); resetDoors(); resetStage(); if (LVL.id === 'point') resetPoint(); resetRounds(true); warmCop(false); soot.forEach(o => S.remove(o)); vmFlash.visible = false; if (VM2.on) { VM.visible = vmOn; VM2.flash.visible = false }
   R.shadowMap.needsUpdate = true; draw();   /* the first real shadow pass, now that everything is placed */
   bar(0.97, 'Getting Ready'); await warmHud(); bar(1, 'Ready'); await paint(260);
   clearInterval(tipT); $('ld').style.display = 'none'; $('title').classList.add('in'); $('boot').classList.add('off'); setTimeout(() => $('boot').remove(), 700);

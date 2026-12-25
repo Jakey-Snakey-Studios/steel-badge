@@ -29,13 +29,14 @@ export function hitStage(q, o, d) { const x = o.x + d.x * q.t, y = o.y + d.y * q
   const it = q.it; sparks(x, y, z, 8, [1, 0.85, 0.5], 8); strike(it.kind === 'car' ? 'car' : 'metal', x, z);
   if (it.kind === 'med') { it.on = false; it.o.visible = false; snd('ping', { vol: 0.6 }); snd('radio', { vol: 0.35, delay: 0.1 }); for (let i = 0; i < 8; i++) FX.glow.add({ x: it.c.x + rnd(-0.2, 0.2), y: it.c.y + rnd(0, 0.3), z: it.c.z + rnd(-0.2, 0.2), vy: rnd(0.8, 1.8), life: rnd(0.4, 0.7), s0: 0.3, s1: 0.05, c: [0.4, 1, 0.55], a0: 0.9, a1: 0 }); ST.hook.onMed && ST.hook.onMed(it); return }
   if (it.kind === 'pin') { it.on = false; it.o.visible = false; it.fn(); return }   /* 0.16.0: the coupling pin that holds a loose wagon */
+  if (it.kind === 'lamp') { it.fn(); return }   /* 0.17.0: a saucer or its light: the world counts its own hits */
   if (it.kind === 'load') { it.on = false; it.fall = 0; it.vy = 0; snd('hitmetal', { vol: 0.8 }); sparks(it.c.x, it.c.y + it.h.y, it.c.z, 14, [1, 0.8, 0.4], 9); return }
   if (--it.hp <= 0) boom(it) }
 function boom(it) { if (!it.on) return; it.on = false; it.hp = 0; const { x, z } = it.c;
   if (it.kind === 'car') { carBlast(x, z, 1.5); snd('carboom', { vol: 1, x, z }); char(it, true); it.fire = { x, z, y: 1.1, t: 0, acc: 0, s: 1.5, emb: 1, cool: 0 }; W.fires.push(it.fire); shake(0.35); wave(it, 5.0) }
   else { explosion(x, z, it.kind === 'drum' ? 1.15 : 0.85, { loud: false }); snd('drumboom', { vol: 1, x, z, gap: 0.05 }); snd('sub', { vol: 0.6, x, z, gap: 0.1 }); shockwave(x, z, 4.5); it.o.visible = false; if (it.box) { it.box.on = false; W.dirty = true } wave(it, it.kind === 'drum' ? 3.7 : 2.9) } }
 function wave(it, r) { ST.stats.blasts++; const n = blastCrooks(it.c.x, it.c.y, it.c.z, r); ST.hook.onBlast && ST.hook.onBlast(it, n);
-  for (const o of ST.items) if (o.on && o.lv === ST.lv && o !== it && o.kind !== 'med' && o.kind !== 'load' && o.kind !== 'pin' && o.c.distanceTo(it.c) < r + 0.4) { if (o.kind === 'car') { o.hp -= 4; if (o.hp <= 0) o.chain = 0.3 } else o.chain = rnd(0.12, 0.28) } }
+  for (const o of ST.items) if (o.on && o.lv === ST.lv && o !== it && o.kind !== 'med' && o.kind !== 'load' && o.kind !== 'pin' && o.kind !== 'lamp' && o.c.distanceTo(it.c) < r + 0.4) { if (o.kind === 'car') { o.hp -= 4; if (o.hp <= 0) o.chain = 0.3 } else o.chain = rnd(0.12, 0.28) } }
 /* burnt out: every painted surface goes to soot, and comes back on a restart */
 function char(it, on) { it.o.traverse(m => { if (!m.isMesh) return; if (on) { if (!m.userData.m0) m.userData.m0 = m.material; m.material = [].concat(m.userData.m0)[0].transparent ? SOOTG : SOOT } else if (m.userData.m0) m.material = m.userData.m0 }) }
 const SOOT = new THREE.MeshStandardMaterial({ color: 0x4b423a, roughness: 0.92, metalness: 0.25 }), SOOTG = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.9, transparent: false });
