@@ -6,6 +6,28 @@ Stage: First Playable   Current version: 0.14.1 live. The road to 1.0: docs/plan
 
 **Lead light gun game (Jacob, Dec 20, 2026).** Steel Badge is the light gun game to finish first, and it is cabinet-first: built for Jacob's 2-player arcade cabinet (two light guns, two joysticks, RTX 3050 desktop, TV), then mouse on PC and touch on iPad. Nobody Leaves Hollis Street and Erebus are paused until Steel Badge reaches 1.0. Cabinet spec: `docs/cabinet-layer.md`.
 
+## In Progress 28 Dec 2026: 0.19.0 Hard Polish (Resume Here, Unfinished)
+Jacob lifted the pause on 28 Dec 2026. Branch `claude/hard-polish`, folder `.claude/worktrees/hard-polish`. Not pushed. The test page is still 0.18.1, live 0.14.1. Full handover with commands: `~/.claude/notes/handoffs/steel-badge.md`. Method, films and speeds: `docs/hard-polish.md`.
+
+**Done 28 Dec:**
+- [x] Ship hull looked at: plain grey plates, no longer camouflage; faint mottling close up.
+- [x] Title pictures for stages 3, 4 and 5 (rail yard, refinery, mothership street).
+- [x] Meridian Point: six men moved to hidden starts, two of them routed round cover. `ep4check.mjs`: 0 problems. Not seen in the game yet.
+- [x] Three paths in Midnight Line and two in The Visitors no longer brush doors, luggage, a post or a crate. `ep3check.mjs` and `ep5check.mjs`: 0 problems. Not seen in the game yet.
+- [x] Bot shoots a grey taking aim before the Overseer's lamp. Not run yet.
+- [x] Test page build made (`next/`), with its own title pictures and `jss-pad.js`.
+
+**Next:**
+- [ ] EP=4 `entrance.mjs` and `fullrun.mjs`, both ways; `overseer.mjs`; EP=5 `fullrun.mjs`; EP=3 and EP=5 `entrance.mjs`. None has run since the changes above.
+- [ ] Watch the changed entrances move; `duo.mjs` and `touch.mjs`.
+- [ ] Publish 0.19.0 to the test page, completion review, close-ups of the men. Live only on his yes.
+
+**Not tested:** two players, touch, the cabinet, sound by ear, and the speed of stages 2 to 4 against 0.18.1.
+
+**Small open items:** roof doorway ends in a dark panel; ticket gates are plain cabinets; no solids on the wreck, the bulwark and the barrier arm; no rubble at the Chairman's wreck.
+
+**Waiting on Jacob:** is this the right cast, and should the Snakey Quest method become a studio skill?
+
 ## 1.0 Checklist (Locked Dec 20, 2026; anything new goes to 1.1)
 - [ ] Episodes 1 to 4 playable start to finish, each with its boss (Harbor Run, Tower Siege, Midnight Line, Meridian Point)
 - [ ] Cabinet layer: two players with drop-in, coin/start keys and Free Play, attract mode, top 10 with initials, calibration and gun-test screen, per-player continues

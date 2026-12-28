@@ -6,7 +6,7 @@ import { THREE, S, cam, CAM, opt, rnd, clamp, glowTex, TOUCH } from './core.js';
 import { snd } from './audio.js';
 import { FX, sparks, muzzleLight, beam } from './fx.js';
 import { rayCover3 } from './world.js';
-import { copHands, twoHands } from './crooks.js';
+import { copHands, twoHands, palmsMid } from './crooks.js';
 
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0), _a = new V3(), _b = new V3(), _c = new V3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 /* m: the meter, 0 to 1. st: off, cine (outside), fp (first person, slow), out (getting up) */
@@ -121,7 +121,7 @@ export function resetReflex(full = true) { RX.st = 'off'; RX.off.set(0, 0, 0); R
 export function stepReflex(rdt, left) { if (RX.st === 'off') { CAM.slow = 1; RX.k = 0; return } RX.t += rdt; const t = RX.t;
   if (RX.st === 'cine') { CAM.slow = 0.13; RX.k = 1; if (t >= CINE) toFP();
     /* everyone still up lets fly at where he was */
-    RX.fire -= rdt; if (RX.fire <= 0 && t < CINE - 0.25) { RX.fire = rnd(0.12, 0.2); const m = RX.men.filter(e => e.alive && !e.D.heli); const e = m[(Math.random() * m.length) | 0]; if (e && e.D.alien) { gunOf(e, _a); _b.set(RX.eye0.x + RX.side * -1.1 + rnd(-0.4, 0.4), rnd(0.9, 1.75) + RX.fy, RX.eye0.z); beam(_a.toArray(), _b.toArray(), e.D.neon, 0.22, 0.18); snd('beam', { vol: 0.5, rate: 0.6, x: e.x, z: e.z, gap: 0.08 }) } else if (e) { gunOf(e, _a); slowRound(_a, _b.set(RX.eye0.x + rnd(-0.5, 0.5), rnd(0.9, 1.75) + RX.fy, RX.eye0.z), 46); snd('cgun', { vol: 0.6, rate: 0.55, x: e.x, z: e.z, gap: 0.05 }) } } }
+    RX.fire -= rdt; if (RX.fire <= 0 && t < CINE - 0.25) { RX.fire = rnd(0.12, 0.2); const m = RX.men.filter(e => e.alive && !e.D.heli); const e = m[(Math.random() * m.length) | 0]; if (e && e.D.alien) { palmsMid(e, _a); _b.set(RX.eye0.x + RX.side * -1.1 + rnd(-0.4, 0.4), rnd(0.9, 1.75) + RX.fy, RX.eye0.z); beam(_a.toArray(), _b.toArray(), e.D.neon, 0.22, 0.18); snd('beam', { vol: 0.5, rate: 0.6, x: e.x, z: e.z, gap: 0.08 }) } else if (e) { gunOf(e, _a); slowRound(_a, _b.set(RX.eye0.x + rnd(-0.5, 0.5), rnd(0.9, 1.75) + RX.fy, RX.eye0.z), 46); snd('cgun', { vol: 0.6, rate: 0.55, x: e.x, z: e.z, gap: 0.05 }) } } }
   else if (RX.st === 'fp') { RX.sp += ((RX.vis ? 0.26 : 0.9) - RX.sp) * Math.min(1, rdt * 7); CAM.slow = RX.sp;   /* nobody in view to shoot: time picks up until there is */ RX.k = 1; const u = t / RX.dur, f = sm(0, 0.42, t); RX.off.copy(RX.right).multiplyScalar(RX.side * Math.min(RX.reach ?? 0.95, 0.55 + 0.4 * f)); RX.off.y = -(1.62 - 1.12) * (1 - f) - (1.62 - RX.low) * f; RX.roll = -RX.side * (0.08 - 0.05 * sm(0.1, 0.5, t));
     RX.dry = RX.vis ? 0 : (RX.dry || 0) + rdt; const dry = u < 1 && RX.dry > 0.8;   /* nobody left to shoot: up you get, and most of what is left goes back in the meter */
     if (u >= 1 || dry || !left && t > 0.7) { if (u < 1) RX.m = 0.7 * (1 - u); RX.dry = 0; RX.st = 'out'; RX.t = 0; RX.o0 = RX.off.clone(); RX.r0 = RX.roll; snd('rxout', { vol: 0.8, det: 0, gap: 0 }) } }

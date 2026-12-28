@@ -5,6 +5,8 @@ const a = (t, k, to, o) => ({ t, k, to, ...o }), pop = (t, k, to, o) => a(t, k, 
 
 /* round the end of the parked cars on the left, down the walkway between the rows on the right, from behind the van */
 const left = (t, k, to, o) => a(t, k, to, { from: [-9.6, -68.3], via: [[-7.2, -67.6]], run: true, ...o }), right = (t, k, to, o) => a(t, k, to, { from: [11.5, -72.6], via: [[11.2, -69.2], [6.6, -66.8]], run: true, ...o }), van = (t, k, to, o) => a(t, k, to, { from: [2.0, -75.6], via: [[0.2, -75.2]], run: true, ...o });
+/* out of a car's end door and round the grab pole that stands in the middle of the aisle just past it */
+const car1 = (t, k, to, o) => door(t, k, 'c1_f', to, { via: [[-0.36, 5.2]], ...o }), car2 = (t, k, to, o) => door(t, k, 'c2_f', to, { via: [[0.36, -11.4]], ...o });
 /* name: [x, z, way it faces]; the men start just inside */
 export const DOORS3 = {
   tk_l: [-5.6, 43.6, 'x+'], tk_r: [5.6, 42.4, 'x-'],            /* ticket office, staff room */
@@ -27,11 +29,11 @@ const ED = 0.4, C1 = 2.53, C2 = -14.1;   /* the front edges of the two cars, and
 const hatch = (t, k, id, o) => a(t, k, [...HATCH3[id]], { hatch: id, y: Y3 - HATCHDEEP, ...o }), over = (t, k, end, x, to, o) => climb(t, k, [x, end - ED], to, { fy: roofAt, y: roofY(x), ...o });
 export const COVER3 = [
   [-3.0, 45.4, 0.9, 1.6, 1.15], [0, 45.4, 0.9, 1.6, 1.15], [3.0, 45.4, 0.9, 1.6, 1.15],   /* ticket gates */
-  [-4.4, 27.6, 1.4, 0.9, 1.2], [4.2, 26.4, 1.4, 0.9, 1.2],     /* platform: luggage trolley, vending crate */
-  [-0.75, 9.3, 0.8, 0.6, 1.1], [0.75, 7.2, 0.8, 0.6, 1.1],     /* Car 1: stacked cash cases */
+  [-4.4, 27.6, 1.4, 0.9, 1.2], [4.1, 26.4, 1.2, 1.2, 1.2],     /* platform: cartons on a pallet, one big crate */
+  [-0.75, 9.3, 0.8, 0.6, 1.1], [0.75, 7.2, 0.8, 0.6, 1.1],     /* Car 1: stacked wooden cases */
   [0.75, -6.4, 0.8, 0.6, 1.1], [-0.75, -8.6, 0.8, 0.6, 1.1],   /* Car 2 */
-  [-0.8, -21.6, 1.0, 1.0, 1.2], [0.7, -24.4, 1.0, 1.0, 1.2],   /* flatcar crates */
-  [-2.3, -62.6, 2.4, 0.92, 1.15], [2.2, -64.2, 1.9, 0.5, 1.2], [1.9, -72.0, 2.0, 5.2, 2.1],   /* yard: a bundle of old ties, the relay cabinets, the crew's van */
+  [-0.9, -21.6, 1.2, 1.2, 1.2], [0.7, -24.4, 1.0, 1.0, 1.2],   /* flatcar: a crate, a banded load with a generator */
+  [-2.3, -61.81, 2.4, 2.5, 1.15], [2.2, -64.2, 1.9, 0.5, 1.2], [1.9, -72.0, 2.0, 5.2, 2.1],   /* yard: a bundle of old ties, the relay cabinets, the crew's van */
   [-6.6, -99.0, 1.9, 0.7, 1.1], [6.6, -99.0, 1.9, 0.7, 1.1]    /* depot: road barriers */
 ];
 /* what each stretch leaves a man to stand on: [x0, x1, z far, z near] */
@@ -48,31 +50,32 @@ export const EP3 = { id: 'line', name: 'Midnight Line', full: 'Episode 3 \u00b7 
   route: [
     { p: [0, 58] },
     { p: [0, 52], stop: { name: 'Ticket Hall', radio: 'Dispatch: The case is on the last train out.', beats: [
-      { look: [0, 43], acts: [pop(0.3, T, [-3.0, 44.1]), pop(0.9, T, [3.0, 44.1]), door(1.6, T, 'tk_l', [-1.5, 43.4])] },
-      { look: [0, 43], go: 1, acts: [door(0.2, T, 'tk_r', [1.5, 43.2]), pop(0.8, T, [-3.0, 44.1], { bomb: true }), door(1.7, U, 'tk_l', [-1.4, 42.6])] },
-      { look: [0, 42], go: 1.5, acts: [pop(0.2, U, [3.0, 44.1]), door(0.7, G, 'tk_l', [-1.6, 44.6]), pop(1.4, U, [0, 44.1])] },
-      { look: [0, 42], go: 1.5, surge: true, acts: [pop(0.2, T, [-3.0, 44.1]), pop(0.4, T, [3.0, 44.1]), door(0.8, T, 'tk_r', [1.5, 43.2]), door(3.4, U, 'tk_l', [-1.5, 42.6]), door(3.8, G, 'tk_r', [1.6, 45.0]), pop(4.2, U, [0, 44.1])] }] } },
+      { look: [0, 43], acts: [pop(0.3, T, [-3.2, 44.1]), pop(0.9, T, [3.2, 44.1]), door(1.6, T, 'tk_l', [-1.5, 43.4])] },
+      { look: [0, 43], go: 1, acts: [door(0.2, T, 'tk_r', [1.5, 43.2]), pop(0.8, T, [-3.2, 44.1], { bomb: true }), door(1.7, U, 'tk_l', [-1.4, 42.6])] },
+      { look: [0, 42], go: 1.5, acts: [pop(0.2, U, [3.2, 44.1]), door(0.7, G, 'tk_l', [-1.6, 44.6], { kneel: true }), pop(1.4, U, [0, 44.1])] },
+      { look: [0, 42], go: 1.5, surge: true, acts: [pop(0.2, T, [-3.2, 44.1]), pop(0.4, T, [3.2, 44.1]), door(0.8, T, 'tk_r', [1.1, 43.2]), door(3.4, U, 'tk_l', [-1.5, 42.6]), door(3.8, G, 'tk_r', [2.1, 45.0], { via: [[1.9, 43.5]] }), pop(4.2, U, [0, 44.1])] }] } },
     { p: [1.5, 45.2] }, { p: [1.5, 41] },
     { p: [0, 35], stop: { name: 'Last Platform', radio: 'Dispatch: They are boarding now. Get on that train.', beats: [
-      { look: [0, 22], acts: [door(0.2, T, 'c1_l', [-2.6, 25.4], { via: [[-2.6, 16.0]] }), door(0.8, T, 'c1_r', [2.4, 24.6], { via: [[2.6, 16.0]] }), pop(1.5, U, [-4.4, 26.6])] },
+      { look: [0, 22], acts: [door(0.2, T, 'c1_l', [-2.6, 25.4], { via: [[-2.6, 16.0]] }), door(0.8, T, 'c1_r', [2.4, 24.6], { via: [[2.6, 16.0]] }), pop(1.5, U, [-4.6, 26.6])] },
       { look: [0, 22], go: 1.5, acts: [pop(0.3, T, [4.2, 25.4], { bomb: true }), door(0.7, T, 'c1_l', [-1.8, 26.6], { via: [[-2.6, 16.0]] }), door(1.5, T, 'c1_r', [1.6, 25.6], { via: [[2.6, 16.0]] })] },
       { look: [0, 22], go: 3, acts: [door(0.2, G, 'c1_l', [-1.6, 24.4], { via: [[-2.6, 16.0]] }), pop(0.8, U, [4.2, 25.4]), door(1.4, G, 'c1_r', [1.4, 25.2], { via: [[2.6, 16.0]] })] },
-      { look: [0, 22], go: 3, surge: true, acts: [door(0.2, T, 'c1_l', [-3.2, 25.0], { via: [[-2.6, 16.0]] }), pop(0.5, T, [4.2, 25.4]), door(0.8, T, 'c1_l', [-2.2, 24.2], { via: [[-2.6, 16.0]] }), door(3.2, G, 'c1_r', [1.4, 25.2], { via: [[2.6, 16.0]] }), door(3.6, G, 'c1_l', [-0.8, 23.4], { via: [[-2.6, 16.0]] }), door(4.4, U, 'c1_r', [2.8, 23.4], { via: [[2.6, 16.0]] })] }] } },
+      { look: [0, 22], go: 3, surge: true, acts: [door(0.2, T, 'c1_l', [-3.2, 25.0], { via: [[-2.6, 16.0]] }), pop(0.5, T, [4.2, 25.4]), door(0.8, T, 'c1_l', [-2.2, 24.2], { via: [[-2.6, 16.0]] }), door(3.2, G, 'c1_r', [1.4, 25.2], { via: [[2.6, 16.0]], kneel: true }), door(3.6, G, 'c1_l', [-0.8, 23.4], { via: [[-2.6, 16.0], [-2.4, 18.9]] }), door(4.4, U, 'c1_r', [2.8, 23.4], { via: [[2.6, 16.0]] })] }] } },
     { fork: [
       { name: 'Through The Cars', sub: 'Tight, Dark And Close', nodes: [
-        { p: [0, 19] },
-        { p: [0, 15.6], stop: { name: 'Car 1', beats: [
-          { look: [0, 6], acts: [pop(0.4, T, [-0.75, 8.4]), door(1.0, T, 'c1_f', [0.5, 9.6])] },
-          { look: [0, 6], go: 1, acts: [pop(0.2, U, [0.75, 6.3]), door(0.7, T, 'c1_f', [-0.1, 7.6]), pop(1.8, U, [-0.75, 8.4])] },
-          { look: [0, 5], go: 2, acts: [door(0.2, G, 'c1_f', [0, 8.0]), pop(1.0, T, [0.75, 6.3]), pop(1.8, T, [-0.75, 8.4])] },
-          { look: [0, 5], go: 2, surge: true, acts: [pop(0.2, T, [-0.75, 8.4]), door(0.5, T, 'c1_f', [0.1, 6.8]), pop(1.2, U, [0.75, 6.3]), door(3.4, G, 'c1_f', [0.25, 8.9]), pop(4.2, U, [-0.75, 8.4])] }] } },
-        { p: [0, 2], look: [0, -8] },
-        { p: [0, 0.4], stop: { name: 'Lights Out', dark: true, beats: [
-          { look: [0, -10], acts: [pop(0.4, T, [0.75, -7.3]), door(1.0, T, 'c2_f', [-0.4, -7.0])] },
-          { look: [0, -10], go: 1, acts: [pop(0.2, U, [-0.75, -9.5]), door(1.0, U, 'c2_f', [0.1, -7.6])] },
-          { look: [0, -11], go: 2, acts: [door(0.2, G, 'c2_f', [0, -8.0]), pop(0.9, U, [0.75, -7.3]), pop(1.7, U, [-0.75, -9.5])] },
-          { look: [0, -11], go: 2, surge: true, acts: [pop(0.2, U, [0.75, -7.3]), pop(0.6, U, [-0.75, -9.5]), door(1.0, G, 'c2_f', [0, -8.4]), door(3.6, G, 'c2_f', [-0.3, -7.0])] }] } },
-        { p: [0, -14.4], look: [0, -24] }
+        /* he keeps off the centre line, where the car's grab poles stand (x 0, z 15.2, 10.2, 5.2, -1.4, -6.4, -11.4), and steps round the stacks between them; through the doorways he is back in the middle. Car 1's stop is just past the first pole */
+        { p: [0, 19], look: [0, 6] }, { p: [0, 17.5], look: [0, 6] }, { p: [0.36, 16.0], look: [0, 6] },
+        { p: [0.36, 15.0], stop: { name: 'Car 1', beats: [
+          { look: [0, 6], acts: [pop(0.4, T, [-0.88, 8.4]), car1(1.0, T, [0.5, 9.6], { via: [[-0.36, 5.2], [-0.1, 8.0]] })] },
+          { look: [0, 6], go: 0.4, acts: [pop(0.2, U, [0.88, 6.3]), car1(0.7, T, [-0.1, 7.6]), pop(1.8, U, [-0.88, 8.4])] },
+          { look: [0, 5], go: 1.4, acts: [car1(0.2, G, [0, 8.0]), pop(1.0, T, [0.88, 6.3]), pop(1.8, T, [-0.88, 8.4])] },
+          { look: [0, 5], go: 1.4, surge: true, acts: [pop(0.2, T, [-0.88, 8.4]), car1(0.5, T, [0.05, 6.8]), pop(1.2, U, [0.88, 6.3]), car1(3.4, G, [0.45, 8.9], { via: [[-0.36, 5.2], [-0.55, 6.8], [-0.1, 8.0]], kneel: true }), pop(4.2, U, [-0.88, 8.4])] }] } },
+        { p: [0.36, 9.8], look: [0, -4] }, { p: [0.02, 8.0], look: [0, -4] }, { p: [-0.34, 6.6], look: [0, -4] }, { p: [-0.34, 4.8], look: [0, -8] }, { p: [0, 3.2], look: [0, -8] }, { p: [0, 1.6], look: [0, -8] },
+        { p: [0.36, 0.4], stop: { name: 'Lights Out', dark: true, beats: [
+          { look: [0, -10], acts: [pop(0.4, T, [0.88, -7.3]), car2(1.0, T, [-0.4, -7.0], { via: [[0.36, -11.4], [0, -7.9]] })] },
+          { look: [0, -10], go: 1, acts: [pop(0.2, U, [-0.88, -9.5]), car2(1.0, U, [0.1, -7.6])] },
+          { look: [0, -11], go: 2, acts: [car2(0.2, G, [0, -8.0]), pop(0.9, U, [0.88, -7.3]), pop(1.7, U, [-0.88, -9.5])] },
+          { look: [0, -11], go: 2, surge: true, acts: [pop(0.2, U, [0.88, -7.3]), pop(0.6, U, [-0.88, -9.5]), car2(1.0, G, [0.2, -8.4]), car2(3.6, G, [-0.34, -7.2], { via: [[0.36, -11.4], [0, -7.9]], kneel: true })] }] } },
+        { p: [0.36, -2.0], look: [0, -14] }, { p: [-0.32, -5.4], look: [0, -14] }, { p: [-0.32, -6.7], look: [0, -14] }, { p: [0.3, -8.4], look: [0, -18] }, { p: [0.36, -11.8], look: [0, -22] }, { p: [0, -13.3], look: [0, -24] }, { p: [0, -14.4], look: [0, -24] }
       ] },
       { name: 'Over The Roof', sub: 'Wind, Rain And No Railing', nodes: [
         /* up the ladder on the end of Car 1, along the walkway beside the air units, over the gangway, and down the ladder at the far end onto the flatcar */
@@ -91,9 +94,9 @@ export const EP3 = { id: 'line', name: 'Midnight Line', full: 'Episode 3 \u00b7 
     ] },
     { p: [0, -16.4], stop: { name: 'Flatcar', radio: 'Dispatch: Second train on your right. The case is on it.', beats: [
       { look: [1.4, -25], ev: [{ t: 0, k: 'train2' }], acts: [door(1.8, T, 't2_a', [3.4, -21.0]), door(2.2, T, 't2_b', [3.5, -24.4]), door(2.7, T, 't2_c', [3.6, -27.8])] },
-      { look: [1.2, -25], acts: [pop(0.2, T, [-0.8, -22.6], { bomb: true }), door(0.8, U, 't2_a', [3.4, -21.0]), door(1.4, U, 't2_b', [3.5, -24.4])] },
-      { look: [0, -26], go: 1.5, ev: [{ t: 0, k: 'train2off' }], acts: [climb(0.3, G, [-2.0, -26.2], [-0.9, -26.0]), climb(1.0, G, [2.0, -22.4], [0.9, -22.4]), pop(1.8, T, [0.7, -25.4])] },
-      { look: [1.2, -25], go: 1.5, surge: true, ev: [{ t: 0, k: 'train2' }], acts: [door(1.8, T, 't2_a', [3.1, -21.8]), door(2.0, T, 't2_b', [3.5, -24.4]), door(2.3, T, 't2_c', [3.6, -27.8]), climb(4.4, G, [-2.0, -26.2], [-0.9, -26.0]), climb(4.8, G, [2.0, -23.0], [0.6, -22.4]), pop(5.4, U, [-0.8, -22.6])] }] } },
+      { look: [1.2, -25], acts: [pop(0.2, T, [-0.9, -22.6], { bomb: true }), door(0.8, U, 't2_a', [3.4, -21.0]), door(1.4, U, 't2_b', [3.5, -24.4])] },
+      { look: [0, -26], go: 1.5, ev: [{ t: 0, k: 'train2off' }], acts: [climb(0.3, G, [-2.0, -26.2], [-0.2, -26.0]), climb(1.0, G, [2.0, -22.4], [0.9, -22.4], { kneel: true }), pop(1.8, T, [0.7, -25.4])] },
+      { look: [1.2, -25], go: 1.5, surge: true, ev: [{ t: 0, k: 'train2' }], acts: [door(1.8, T, 't2_a', [3.1, -21.8]), door(2.0, T, 't2_b', [3.5, -24.4]), door(2.3, T, 't2_c', [3.6, -27.8]), climb(4.4, G, [-2.0, -26.2], [-0.2, -26.0]), climb(4.8, G, [2.0, -23.0], [0.6, -22.4]), pop(5.4, U, [-0.9, -22.6])] }] } },
     /* the tunnel: no stop, two men come at him through the strobing car */
     { p: [0, -31] },
     { p: [0, -33], look: [0, -45], amb: [door(0.1, T, 'c3_f', [-0.4, -41.0]), door(0.9, U, 'c3_f', [0.5, -42.6])] },
@@ -101,12 +104,12 @@ export const EP3 = { id: 'line', name: 'Midnight Line', full: 'Episode 3 \u00b7 
     /* 0.17.0: they come from where a man would in a yard: round the ends of the parked cars, from behind the van, out of the yard office */
     { p: [0, -55.5], stop: { name: 'Rail Yard', radio: 'Dispatch: Loose car on your right. Shoot the red lamp on its chock.', beats: [
       { look: [0, -66], acts: [pop(0.3, T, [-3.0, -63.4]), pop(0.8, T, [2.7, -64.9]), left(1.2, T, [-1.2, -65.4], { from: [-11.2, -66.0], via: [[-11.2, -68.8], [-7.4, -68.4]] })] },
-      { look: [0, -66], go: 2, acts: [right(0.2, G, [1.0, -66.6]), pop(0.8, U, [-1.6, -63.4]), door(1.6, U, 'sig', [-1.9, -67.2])] },
+      { look: [0, -66], go: 2, acts: [right(0.2, G, [1.0, -66.6], { kneel: true }), pop(0.8, U, [-1.6, -63.4]), door(1.6, U, 'sig', [-1.9, -67.2])] },
       { look: [0, -67], go: 3, ev: [{ t: 0.5, k: 'pin' }], acts: [right(0.3, T, [3.4, -67.6]), left(0.6, G, [-1.4, -65.6]), pop(1.4, T, [2.0, -64.9], { bomb: true }), van(1.8, T, [-0.2, -69.4])] },
       { look: [0, -67], go: 3, surge: true, acts: [pop(0.2, T, [-3.0, -63.4]), pop(0.5, T, [2.7, -64.9]), van(0.8, T, [-0.2, -69.4]), left(3.0, G, [-1.4, -65.4]), right(3.3, G, [1.2, -66.4]), door(4.2, U, 'sig', [-2.4, -68.0])] },
       { look: [0, -67], go: 3, mid: { name: 'The Yardmaster', sub: 'Black Meridian Night Crew' }, acts: [van(0.4, 'heavy', [0.0, -66.6], { marks: [[0.0, -66.6], [-1.8, -67.4], [0.4, -68.6]] }), pop(5, T, [-3.0, -63.4]), pop(9, U, [2.7, -64.9])], rage: [pop(0.6, T, [2.0, -64.9], { bomb: true }), left(1.4, G, [-2.6, -65.4])] }] } },
     { p: [-0.5, -68.6] }, { p: [-0.5, -75.2] }, { p: [0, -82] },
     /* the crew who pile out of the truck's back doors are the boss's own (truck.js, event 'crew') */
     { p: [0, -90], stop: { name: 'Depot Gate', radio: 'Dispatch: Truck at the gate. That is their pickup.', beats: [
-      { look: [0, -103, 1.6], boss: true, acts: [a(0.4, 'truck')], rage: [pop(0.6, T, [-6.3, -99.9], { bomb: true }), pop(1.4, U, [6.3, -99.9])] }] } }
+      { look: [0, -103, 1.6], boss: true, acts: [a(0.4, 'truck')], rage: [pop(0.6, T, [-6.5, -99.9], { bomb: true }), pop(1.4, U, [6.5, -99.9])] }] } }
   ] };

@@ -29,7 +29,7 @@ export function startOverseer(easy) { ALT.b = BOSS; build();
   B = newBoss(easy, on); orb = 0; flare = 0; shK = 0; act = ''; bang = 0; O.visible = SH.visible = true; S.add(O, SH); O.position.set(OX5, 6, CORE.z); O.rotation.set(0, 0, 0); anim('idle', { fade: 0 }); for (const l of visitLamps()) lampOn(l, false);
   Object.assign(H, { on: true, easy, st: 'enter', t: 0, n: 0, rage: false, ring: 0 }); H.rk.length = 0; H.p.set(OX5, 3, CORE.z);
   H.e = { D: { boss: true, score: 30000, heli: true, label: 'Overseer' }, hp: B.hp, max: B.max, x: OX5, y: 0, z: CORE.z, alive: true, c: { zb: {} }, heli: true }; snd('growl', { vol: 1 }); snd('vortex', { vol: 0.6 }); return H.e }
-function lampOn(l, v) { l.on = v; l.b.material.color.copy(l.c).multiplyScalar(v ? 2.6 : 0.12) }
+function lampOn(l, v) { l.on = v; l.b.material.color.copy(l.c).multiplyScalar(v ? 1.6 : 0.25) }
 function crew() { const k = B.sh === 2 ? ['greyv', 'greyv'] : ['grey', B.sh ? 'greyv' : 'grey']; [[-4.8, -114.2], [4.8, -114.8]].forEach((m, i) => spawnCrook({ k: k[i], from: [OX5 + (i ? 9 : -9), -113], to: [OX5 + m[0] * [1, 0.62, 1.34][B.sh], m[1] + [0, 0.9, -1.0][B.sh]], run: true })) }
 
 function on(name, d) { const h = H.hook, L = visitLamps();
@@ -61,6 +61,6 @@ const BOSS = {
     if (act === 'x' && B.t > 0.8 && B.st !== 'down') anim(B.st === 'open' && C.acts.kneel ? 'kneel' : 'idle', { fade: 0.4 });
     const u = SH.material.uniforms; shK += ((B.st === 'shield' || B.st === 'orb' ? 1 : 0) - shK) * Math.min(1, dt * 5); flare *= Math.exp(-dt * 5); u.k.value = shK; u.f.value = flare; u.t.value = CLOCK.t; SH.visible = shK > 0.01; SH.position.set(O.position.x, O.position.y + 2.9, O.position.z);
     /* the lamp that matters pulses, with a thread of its light running to the shield */
-    if (B.st === 'shield' || B.st === 'orb') { const l = visitLamps()[B.sh], c = COL[B.sh], k = 0.75 + 0.25 * Math.sin(CLOCK.t * 5); l.b.material.color.copy(l.c).multiplyScalar(2.0 + k); FX.glow.add({ x: l.p.x, y: l.p.y, z: l.p.z + 0.3, life: CLOCK.h, s0: 2.6 * k + 0.6, c, a0: 0.6, a1: 0.6 }); FX.lasers.add({ A: l.p.toArray(), B: [SH.position.x, SH.position.y, SH.position.z], life: CLOCK.h, w: 0.09, c, a: 0.55 }) }
+    if (B.st === 'shield' || B.st === 'orb') { const l = visitLamps()[B.sh], c = COL[B.sh], k = 0.75 + 0.25 * Math.sin(CLOCK.t * 5); l.b.material.color.copy(l.c).multiplyScalar(1.2 + 0.5 * k); FX.glow.add({ x: l.p.x, y: l.p.y, z: l.p.z - 0.7, life: CLOCK.h, s0: 2.6 * k + 0.6, c, a0: 0.6, a1: 0.6 }); FX.lasers.add({ A: l.p.toArray(), B: [SH.position.x, SH.position.y, SH.position.z], life: CLOCK.h, w: 0.09, c, a: 0.55 }) }
     if (B.st === 'orb') { place('orb', _a); const c = COL[B.sh]; orb = B.ring; FX.glow.add({ x: _a.x, y: _a.y, z: _a.z, life: CLOCK.h, s0: 0.9 + orb * 2.4, c, a0: 0.6 + orb * 0.4, a1: 0.6 }); FX.glow.add({ x: _a.x, y: _a.y, z: _a.z, life: CLOCK.h, s0: 0.4 + orb * 0.9, c: [1, 1, 1], a0: 0.9, a1: 0.9 }); if (Math.random() < CLOCK.k * 0.7) { const a = rnd(0, 6.28); FX.glow.add({ x: _a.x + Math.cos(a) * 1.4, y: _a.y + Math.sin(a) * 1.4, z: _a.z, vx: -Math.cos(a) * 3, vy: -Math.sin(a) * 3, life: 0.42, s0: 0.2, s1: 0.05, c, a0: 0.9, a1: 0.2 }) } }
     if (B.st === 'open') { place('head', _a); FX.glow.add({ x: _a.x, y: _a.y, z: _a.z + 0.5, life: CLOCK.h, s0: 1.7 + 0.3 * Math.sin(CLOCK.t * 9), c: [1, 0.8, 0.4], a0: 0.3, a1: 0.3 }) } } };

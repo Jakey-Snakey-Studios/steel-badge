@@ -1,5 +1,59 @@
 # Steel Badge Changelog
 
+## 0.19.0 (Dec 28, 2026), Hard Polish, test page
+- **New cast.** 15 Microsoft Rocketbox people in place of the Mixamo and Sketchfab crooks: seven thugs, two suits, four guards, Brick Halloran and the Chairman. They keep the bumps and shine of their own cloth and skin, black cloth stays black, and shadows fall on them.
+- **Harbor Run.** Steel deck plate, worn warehouse floor with shutters and pipework, photographed skyline, far shore buildings, burnt vehicles that look burnt, sharper dock props.
+- **Tower Siege.** Air-conditioning plant, ducts and brick buildings on the roof; chairs, clutter and three desk layouts on the trading floor; sofas in the lobby; real planting on the plaza.
+- **Midnight Line.** Brick house fronts from a real facade kit, a rebuilt depot, lit rooms behind open doors, varied cover.
+- **Meridian Point.** Brick wings round the Chairman's office and a wreck after it, sea haze, a bow on the boat, computers in the control room, numbered tanks.
+- **The Visitors.** Waterfront under the skyline, a platform and dead train in the subway, new street fronts, condensers on the roofs, plated ship core.
+- **Title pictures** on the main menu and for episodes 2 to 5.
+- **Entrances.** Five men on the train, in the subway and on the docks no longer brush doors, luggage or posts.
+- **Demo and test bot.** At the Overseer it shoots a grey who is taking aim before the lamp.
+
+## 0.18.1 (Dec 25, 2026), test page
+- **New mothership.** The Visitors now uses the studio's Dome Ship from Bunker Zero in place of a small saucer blown up to size: plated hull, lit rim and a glowing glass dome.
+- **Saucer hulls** show their plates from the street instead of reading as black shapes.
+
+## 0.18.0 (Dec 25, 2026), test page
+Episode, boss and place names are working names.
+- **Meridian Point.** Episode 4: a boat run through chase boats, a jetty, a choice of pipe yard or gantries, a flare deck and the Chairman in his office.
+- **The Visitors.** Episode 5: saucers over a blacked-out city, greys that blink from place to place and fire beams from their hands, and the Overseer behind three shields.
+- **Boss entrances.** The Collector, the Chairman and the Overseer each arrive in a short camera shot that shows the weak spot. Nothing hurts the player during it, and a trigger cuts it short.
+- **The truck** comes into the yard nose first, round the loading dock, and slides to a stop.
+- **Maker names** are off the parked cars and the van.
+- **Fixed.** The dead leave with the boat or train they fell on; a raised gas bottle explodes where it stands; High-Ex works on the gantry floor.
+- **Two players.** A second light gun or controller joins at any time, with its own badges, score, rounds and continue.
+- **Cabinet.** Coin and Start keys, Free Play or credits, gun calibration, a white border for camera guns, and a show between games: demo, top 10, title.
+- **One campaign.** The episodes are joined by a line of story on the way to the next one, a camera shot as each begins and ends, and credits after the last.
+
+## 0.17.0 (Dec 24, 2026), test page
+Midnight Line, reworked after Jacob's review.
+- **Characters.** Every man keeps his own neck, shoulders and ankles in every movement. The long necks and pointed feet came from one man's movements being copied onto bodies of another build.
+- **The roof.** Air units, crew hatches, vents, a cable run and ladders at the car ends, all sitting on the real curve of the roof. Men climb out of the hatches and over the edge, hands on the rim. The player goes up and down by ladder.
+- **Dives on the train.** The officer slides or rolls along the roof or the aisle, never sideways, and the camera stays inside the car with him. In the yard and on the pier he lands on the ground he was standing on.
+- **The rail yard.** Tracks with rails and ties, parked cars, a signal tower, buffers with red lamps, a brick crew building and the depot beyond.
+- **Cover.** Things that belong there: stacked ties, relay cabinets, a parked van, crates on the flatcar. Boxes that stood for nothing are gone.
+- **Sky.** The night sky over the city shows; it was cut off by the view distance.
+- **The tunnel.** Dark all the way ahead until the train brakes for the yard.
+- **The loose car.** A red lamp on a stand marks its wheel chock, so it can be seen and shot past the van and the cabinets.
+- **Speed.** The men use a lighter material.
+- **Camera.** The view tips far less in a dive. The officer climbs down to the flatcar looking at the floor he is heading for, steps straight across between the cars, and sinks smoothly when the last badge goes.
+- **The second train** takes its dead with it, and the truck stops short of the camera when its charge lands.
+
+## 0.16.0 (Dec 24, 2026), test page
+Episode 3, Midnight Line. A new stage at night in the rain, seven stops long.
+- **The way there.** Ticket hall, last platform, then a choice: through two train cars, one of them dark, or over the roof. After that a flatcar with a second train alongside, a tunnel and the rail yard.
+- **Set pieces.** A loose freight car that rolls through whoever stands in its way once its coupling pin is shot, a mid-boss in the yard, and The Collector, an armored truck with firing ports, a charge that can be stopped, a crew and a roof gun.
+- **Story.** Short radio messages at each stop, and a closing line that leads to the next stage.
+- **Sound.** Recorded train ride, coupling, brakes, passing train, thunder and truck engine.
+- **Title screen.** Episodes sit two to a row, with room for the next stages.
+
+## 0.15.0 (Dec 24, 2026), test page
+- **Sound pass.** 47 new recorded sounds. The player's gun has eight takes, each one a separate .44 shot with weight, a futuristic edge and its own distant tail. Crooks fire a 9 mm of their own. Heads, bodies and armor each sound different, and bodies and boots land with a real thud. Explosions have more weight and debris. The reload is a magazine out, a magazine in and the slide. Menus have move, confirm and back sounds, and the rank is stamped on. The gunship's rockets were silent; now they launch. Late and quiet takes corrected.
+- **The gun follows the crosshair.** It slides and turns so the barrel points where the shot goes.
+- **Men on ropes.** A hit swings the man and his rope together. He no longer slides off his line, crouches in mid-air or puts his hands up there, and a killed man falls all the way down.
+
 ## 0.14.1 (Dec 24, 2026), live, with 0.12.0, 0.13.0 and 0.14.0
 - **Lettering.** Jacob picked option D: Sofia Sans Extra Condensed stays on names, numbers and buttons; the small text is IBM Plex Sans Condensed.
 - **How To Play** in shorter lines, one per entry.

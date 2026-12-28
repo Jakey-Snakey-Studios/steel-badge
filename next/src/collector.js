@@ -48,7 +48,7 @@ const BOSS = {
     O.position.set(OX3 + T.x, 0, T.z); O.rotation.set(0, T.yaw, 0); O.rotateX(BOSS.p + (v > 0.5 ? Math.sin(CLOCK.t * 23) * 0.002 : Math.sin(CLOCK.t * 31) * 0.0008)); O.rotateZ(clamp(rock, -0.05, 0.05)); H.p.set(OX3 + T.x, 1.4, T.z); H.e.x = H.p.x; H.e.z = H.p.z;
     if (gun.visible) { gun.position.y += (2.62 - gun.position.y) * Math.min(1, dt * 5); gun.rotation.y = Math.atan2(cam.position.x - H.p.x, cam.position.z - H.p.z) - T.yaw }
     if (loop) loop.vol(0.35 + Math.min(0.6, v * 0.08), clamp((H.p.x - cam.position.x) / 20, -0.6, 0.6));
-    if (v > 3) for (let i = 0; i < 2; i++) if (Math.random() < CLOCK.k) FX.puff.add({ x: H.p.x + rnd(-1, 1), y: 0.2, z: H.p.z + rnd(-1, 1), vx: rnd(-.6, .6), vy: rnd(0.3, 0.9), vz: rnd(-.6, .6), life: rnd(0.5, 0.9), s0: 0.4, s1: 1.5, c: [0.6, 0.64, 0.7], a0: 0.3, a1: 0, drag: 2 });
+    if (v > 3) for (let i = 0; i < 2; i++) if (Math.random() < CLOCK.k) { /* spray off the rear wheels, dark like the wet yard */ const u = (i ? 0.95 : -0.95) + rnd(-.15, .15), c = Math.cos(T.yaw), s = Math.sin(T.yaw); FX.puff.add({ x: H.p.x + c * u - s * 1.9, y: 0.2, z: H.p.z - s * u - c * 1.9, vx: rnd(-.6, .6), vy: rnd(0.3, 0.9), vz: rnd(-.6, .6), life: rnd(0.5, 0.9), s0: 0.3, s1: 1.5, c: [0.34, 0.36, 0.4], a0: 0.3, a1: 0, drag: 2 }) }
     /* the radiator glows before the charge and all the way in */
     if (T.aim === 'radiator') { at('radiator', _b); FX.glow.add({ x: _b.x, y: _b.y, z: _b.z + 0.2, life: CLOCK.h, s0: 1.4 + T.ring * 1.6, c: [1, 0.4, 0.12], a0: 0.5 + T.ring * 0.5, a1: 0.5 }) }
     if (T.aim && T.aim !== 'radiator') { at(T.aim, _b); FX.glow.add({ x: _b.x, y: _b.y, z: _b.z + 0.15, life: CLOCK.h, s0: 0.5, c: [1, 0.7, 0.3], a0: 0.3 + T.ring * 0.6, a1: 0.3 }) }
