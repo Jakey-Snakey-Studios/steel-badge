@@ -1,6 +1,6 @@
 # Steel Badge Changelog
 
-## 0.19.0 (Dec 28, 2026), Hard Polish, test page
+## 0.19.0, Hard Polish, with 0.15.0 to 0.18.1 (live 29 Dec 2026, Jacob: "check that all of the pending versions of the apps are pushed live")
 - **New cast.** 15 Microsoft Rocketbox people in place of the Mixamo and Sketchfab crooks: seven thugs, two suits, four guards, Brick Halloran and the Chairman. They keep the bumps and shine of their own cloth and skin, black cloth stays black, and shadows fall on them.
 - **Harbor Run.** Steel deck plate, worn warehouse floor with shutters and pipework, photographed skyline, far shore buildings, burnt vehicles that look burnt, sharper dock props.
 - **Tower Siege.** Air-conditioning plant, ducts and brick buildings on the roof; chairs, clutter and three desk layouts on the trading floor; sofas in the lobby; real planting on the plaza.

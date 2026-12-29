@@ -28,17 +28,45 @@ export function hitStage(q, o, d) { const x = o.x + d.x * q.t, y = o.y + d.y * q
   if (q.kit) { const p = ST.kit.p; medGlow(p.x, p.y, p.z); S.remove(ST.kit.o); ST.kit = null; ST.hook.onMed && ST.hook.onMed(null); return }
   const it = q.it; sparks(x, y, z, 8, [1, 0.85, 0.5], 8); strike(it.kind === 'car' ? 'car' : 'metal', x, z);
   if (it.kind === 'med') { it.on = false; it.o.visible = false; snd('ping', { vol: 0.6 }); snd('radio', { vol: 0.35, delay: 0.1 }); for (let i = 0; i < 8; i++) FX.glow.add({ x: it.c.x + rnd(-0.2, 0.2), y: it.c.y + rnd(0, 0.3), z: it.c.z + rnd(-0.2, 0.2), vy: rnd(0.8, 1.8), life: rnd(0.4, 0.7), s0: 0.3, s1: 0.05, c: [0.4, 1, 0.55], a0: 0.9, a1: 0 }); ST.hook.onMed && ST.hook.onMed(it); return }
+  if (it.kind === 'pin') { it.on = false; it.o.visible = false; it.fn(); return }   /* 0.16.0: the coupling pin that holds a loose wagon */
+  if (it.kind === 'lamp') { it.fn(); return }   /* 0.17.0: a saucer or its light: the world counts its own hits */
   if (it.kind === 'load') { it.on = false; it.fall = 0; it.vy = 0; snd('hitmetal', { vol: 0.8 }); sparks(it.c.x, it.c.y + it.h.y, it.c.z, 14, [1, 0.8, 0.4], 9); return }
   if (--it.hp <= 0) boom(it) }
 function boom(it) { if (!it.on) return; it.on = false; it.hp = 0; const { x, z } = it.c;
   if (it.kind === 'car') { carBlast(x, z, 1.5); snd('carboom', { vol: 1, x, z }); char(it, true); it.fire = { x, z, y: 1.1, t: 0, acc: 0, s: 1.5, emb: 1, cool: 0 }; W.fires.push(it.fire); shake(0.35); wave(it, 5.0) }
-  else { explosion(x, z, it.kind === 'drum' ? 1.15 : 0.85, { loud: false }); snd('drumboom', { vol: 1, x, z, gap: 0.05 }); snd('sub', { vol: 0.6, x, z, gap: 0.1 }); shockwave(x, z, 4.5); it.o.visible = false; if (it.box) { it.box.on = false; W.dirty = true } wave(it, it.kind === 'drum' ? 3.7 : 2.9) } }
+  else { const y = it.c.y; if (y > 2) { fireball(x, y, z, 1.3); sparks(x, y, z, 26, [1, 0.7, 0.3], 12); flash(x, y + 1, z, 8, 0.35, 0xff8a3a, 14); shake(0.4); hitStop(0.06) } else explosion(x, z, it.kind === 'drum' ? 1.15 : 0.85, { loud: false }); snd('drumboom', { vol: 1, x, z, gap: 0.05 }); snd('sub', { vol: 0.6, x, z, gap: 0.1 }); if (y <= 2) shockwave(x, z, 4.5); it.o.visible = false; if (it.box) { it.box.on = false; W.dirty = true } wave(it, it.kind === 'drum' ? 3.7 : 2.9) } }
 function wave(it, r) { ST.stats.blasts++; const n = blastCrooks(it.c.x, it.c.y, it.c.z, r); ST.hook.onBlast && ST.hook.onBlast(it, n);
-  for (const o of ST.items) if (o.on && o.lv === ST.lv && o !== it && o.kind !== 'med' && o.kind !== 'load' && o.c.distanceTo(it.c) < r + 0.4) { if (o.kind === 'car') { o.hp -= 4; if (o.hp <= 0) o.chain = 0.3 } else o.chain = rnd(0.12, 0.28) } }
+  for (const o of ST.items) if (o.on && o.lv === ST.lv && o !== it && o.kind !== 'med' && o.kind !== 'load' && o.kind !== 'pin' && o.kind !== 'lamp' && o.c.distanceTo(it.c) < r + 0.4) { if (o.kind === 'car') { o.hp -= 4; if (o.hp <= 0) o.chain = 0.3 } else o.chain = rnd(0.12, 0.28) } }
 /* burnt out: every painted surface goes to soot, and comes back on a restart */
-function char(it, on) { it.o.traverse(m => { if (!m.isMesh) return; if (on) { if (!m.userData.m0) m.userData.m0 = m.material; m.material = [].concat(m.userData.m0)[0].transparent ? SOOTG : SOOT } else if (m.userData.m0) m.material = m.userData.m0 }) }
-const SOOT = new THREE.MeshStandardMaterial({ color: 0x4b423a, roughness: 0.92, metalness: 0.25 }), SOOTG = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.9, transparent: false });
-ST.soot = [SOOT, SOOTG];
+function char(it, on) { it.o.traverse(m => { if (!m.isMesh) return; if (on) { if (!m.userData.m0) m.userData.m0 = m.material; m.material = m.userData.soot || (m.userData.soot = burnt(m)) } else if (m.userData.m0) m.material = m.userData.m0 }) }
+/* 0.19.0: a burnt vehicle, part by part: body panels go to rust and bare ash-grey steel where the fire was hottest (roof and bonnet), black with soot round the
+   windows; trim and cabin char; tyres go black and their rims to scale; the glass is smoked over. The photo rust and steel are laid on in metres from the world's
+   three sides, so nothing depends on the maker's own picture layout. One shader for every part (bK: 0 body, 1 wheel, 2 glass, 3 trim) */
+export const BURN = { rust: { value: null }, steel: { value: null }, n: null };
+function burnt(o) { const q = [].concat(o.userData.m0 || o.material)[0], n = q.name || '', kind = q.transparent ? 2 : /tire|tyre|^material$/i.test(n) ? 1 : /carrosserie|car_?\s?body|porte_2/i.test(n) ? 0 : 3;
+  const m = new THREE.MeshStandardMaterial({ map: q.map || BURN.steel.value, normalMap: q.normalMap || BURN.n, side: q.side, roughness: 1, metalness: 1 }), bK = { value: kind };
+  m.onBeforeCompile = sh => { sh.uniforms.bR = BURN.rust; sh.uniforms.bS = BURN.steel; sh.uniforms.bK = bK;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBP=(modelMatrix*vec4(position,1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vBP;uniform sampler2D bR;uniform sampler2D bS;uniform float bK;
+float bh(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+float bn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+vec3 bt(sampler2D t,vec3 p,vec3 w){return texture2D(t,p.zy).rgb*w.x+texture2D(t,p.xz).rgb*w.y+texture2D(t,p.xy).rgb*w.z;}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float bL=dot(diffuseColor.rgb,vec3(0.3,0.59,0.11)),bRo=0.95,bMe=0.0;vec3 bN=inverseTransformDirection(normalize(vNormal),viewMatrix),bw=pow(abs(bN),vec3(4.0));bw/=bw.x+bw.y+bw.z;
+vec3 bRu=bt(bR,vBP*0.55,bw),bAsh=dot(bt(bS,vBP*0.7,bw),vec3(0.333))*vec3(3.4,3.2,3.0),bc=vec3(0.0);float bn1=bn(vBP*1.4),bn2=bn(vBP*4.1+5.0),bUp=clamp(bN.y,0.0,1.0);
+if(bK<0.5){float bare=smoothstep(0.42,0.66,bn1*0.68+bn2*0.32+bUp*0.24),wy=(vBP.y-1.4)/0.5,sm=clamp(exp(-wy*wy)*0.72*(1.0-bUp)+smoothstep(0.42,0.74,bn(vBP*vec3(1.1,0.55,1.1)+9.0))*0.85-bUp*0.25,0.0,1.0);
+bc=mix(mix(bRu*0.75,bAsh,bare*0.8),vec3(0.012,0.011,0.010),sm*0.92);bRo=mix(0.95,0.58,bare*(1.0-sm));bMe=bare*(1.0-sm)*0.5;}
+else if(bK<1.5){float rim=smoothstep(0.06,0.13,bL);bc=mix(vec3(0.010)+0.03*smoothstep(0.62,0.85,bn2),mix(bAsh,bRu*0.8,bn1)*0.55,rim);}
+else if(bK<2.5){float s2=smoothstep(0.42,0.72,bn1);bc=mix(vec3(0.005),vec3(0.055,0.050,0.045),s2*0.8);bRo=mix(0.3,0.85,s2);}
+else bc=mix(vec3(0.014,0.013,0.012),bRu*0.42,smoothstep(0.48,0.76,bn1)*0.7);
+diffuseColor.rgb=bc;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=bRo;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=bMe;') };
+  m.customProgramCacheKey = () => 'burnt'; ST.soot.push(m); return m }
+/* make a vehicle's burnt materials ahead of time: the game warms everything in ST.soot before a level starts */
+/* the warm-up draws them on a plain box, which has no tangents; a mesh that has them needs another shader, built at the blast. So the vehicle's go: three.js works them out per pixel, as for everything baked */
+export function prepBurn(o) { o.traverse(m => { if (!m.isMesh) return; m.geometry.deleteAttribute('tangent'); if (!m.userData.soot) m.userData.soot = burnt(m) }) }
+ST.soot = [];
 
 function medGlow(x, y, z) { snd('ping', { vol: 0.6 }); snd('radio', { vol: 0.35, delay: 0.1 }); for (let i = 0; i < 10; i++) FX.glow.add({ x: x + rnd(-0.2, 0.2), y: y + rnd(-0.1, 0.2), z: z + rnd(-0.2, 0.2), vy: rnd(0.8, 1.8), life: rnd(0.4, 0.7), s0: 0.3, s1: 0.05, c: [0.4, 1, 0.55], a0: 0.9, a1: 0 }) }
 /* 0.10.0: a field kit flies off a downed man, hangs in the air part of the way to the cop and is gone in five seconds: shoot it for a badge */

@@ -6,6 +6,7 @@
      back:    () => true if the game handled B itself (else the kit presses a visible Back/Close/Cancel/Resume button, then Escape)
      start:   () => {}  Start in a menu (default: same as B on a pause screen)
      anyA:    () => {}  A when the screen has no buttons (e.g. "click anywhere to continue")
+     skip:    pad => true for a pad the game reads by itself (a light gun)
      tabs:    () => [buttons] for LB/RB (default: the visible [role=tab] or .tab buttons)
      root:    () => element to search (default: document)
    JSSPAD.pad() -> the active Gamepad or null (always null in a #showcase attract demo, so game pad code that uses it stays out too).  JSSPAD.ps -> true for PlayStation glyphs.  JSSPAD.active -> a pad was used last. */
@@ -24,7 +25,7 @@
   /* Dead Aim 0.4.3 (Jacob: "I could not select anything with the controller on the menu"): the first connected pad was taken, so a lightgun
      receiver or other device in slot 0 hid the real controller. Prefer a standard-mapped pad, then the one used most recently */
   function pad() { var ps = navigator.getGamepads ? navigator.getGamepads() : [], best = null;
-    for (var i = 0; i < ps.length; i++) { var p = ps[i]; if (!p || !p.connected) continue; var sp = p.mapping === 'standard', sb = best && best.mapping === 'standard';
+    for (var i = 0; i < ps.length; i++) { var p = ps[i]; if (!p || !p.connected || (C.skip && C.skip(p))) continue; var sp = p.mapping === 'standard', sb = best && best.mapping === 'standard';
       if (!best || (sp && !sb) || (sp === sb && p.timestamp > best.timestamp)) best = p }
     return best }
   function vis(e) {
