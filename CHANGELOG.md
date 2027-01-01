@@ -1,5 +1,15 @@
 # Steel Badge Changelog
 
+## 0.20.0 Light Gun Standard (live 1 Jan 2027, Jacob: Claude Desk card 0101-1725)
+- **One Light Gun Mode**, the same in all seven shooters (`lib/jss-lightgun.js`, rules in the Showcase repo's `studio/LIGHTGUN.md`): no pointer, one crosshair from the title screen on, full screen with Esc kept for the game, a thin white border, no gun in hand, big buttons that forgive a near miss.
+- **Calibration:** five marks in Settings, Light Gun Set-Up. One correction for every shooter on the site.
+- **Generous hits:** hit areas 1.3 times the body (1.6 on Easy). A near miss takes the nearest man you can see, by head, chest, gut or hips; it used to know only the middle of the chest.
+- **Impact:** Dead Man's Hand's star on men, drums, boxes and the gunship. The old one lasted 0.06 s.
+- **Laser sight** for both players: red, or blue for player 2, with a white dot on a man.
+- **Pace:** a pistol shot each click, up to ten a second; powered rounds on whole beats of it.
+- **X-Gunner kick** (`lib/gunlink.js`, from Gun Range 0.11.0): connect once in Light Gun Set-Up.
+- **Not checked:** on a real light gun, and no sound was listened to.
+
 ## 0.19.0, Hard Polish, with 0.15.0 to 0.18.1 (live 29 Dec 2026, Jacob: "check that all of the pending versions of the apps are pushed live")
 - **New cast.** 15 Microsoft Rocketbox people in place of the Mixamo and Sketchfab crooks: seven thugs, two suits, four guards, Brick Halloran and the Chairman. They keep the bumps and shine of their own cloth and skin, black cloth stays black, and shadows fall on them.
 - **Harbor Run.** Steel deck plate, worn warehouse floor with shutters and pipework, photographed skyline, far shore buildings, burnt vehicles that look burnt, sharper dock props.

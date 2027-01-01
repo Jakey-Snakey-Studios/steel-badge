@@ -5,7 +5,7 @@
 // Built on the studio's light-gun engine (core, world, fx, audio, cast); the level is harbor.js, the episode levels.js.
 import { OFF, TOUCH, THREE, $, S, R, cam, glowTex, SHOWCASE, opt, rnd, clamp, CLOCK, CAM, LOAD, loadBegin, loadEnd, draw, stepLater, clearLater, later, shake, hitStop, shotCam, timeScale, lowerRes, fullRes, POST } from './core.js';
 import { loadSfx, setMusicOn, setMusicVol, setSfxVol, snd, uiSnd, strike as bulletHit, music, musicSpeed, unlock, pauseAudio, ambience, stepAmbience } from './audio.js';
-import { initFX, explosion, carBlast, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight, burst, armourHit, warmFX, loadShared, SHARE } from './fx.js';
+import { initFX, explosion, carBlast, stepFX, beginFX, clearFX, FX, sparks, dust, muzzleLight, burst, armourHit, warmFX, loadShared, SHARE, hitStar } from './fx.js';
 import { LEVELS } from './levels.js';
 import { openDoor, resetDoors, stepDoors, DOORS, medKit, ammoBox } from './harbor.js';
 import { PIC } from './post.js';
@@ -27,8 +27,9 @@ import { SCN, startScene, stepScene, skipScene, endScene } from './scenes.js';
 import { RX, COP, loadCop, warmCop, startReflex, stepReflex, stepCine, skipCine, resetReflex, reflexOn, charge, slowRound, wake } from './reflex.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.19.0';
+export const VERSION = '0.20.0';
 export const CHANGES = [
+  ['0.20.0 Light Gun Standard', 'One Light Gun Mode for all our shooters: a crosshair from the title on, no mouse pointer, no gun in hand, full screen and a thin border. Turn it on in Settings.', 'Calibration: shoot five marks once, and every shooter on the site uses it.', 'Near misses count: bigger hit areas on heads and bodies.', 'The same impact star on every hit as in Dead Man\u2019s Hand.', 'A laser sight.', 'One pull is one shot, up to ten a second, in step with an X-Gunner in single or rapid fire. An X-Gunner can kick with every shot.'],
   ['0.19.0', 'New crooks: 15 people with faces, cloth and shadows of their own, from the two suits to Brick Halloran and the Chairman.', 'Harbor Run: a real steel deck, a worn warehouse floor and a city across the water.', 'Tower Siege: a furnished lobby and trading floor, and a rooftop with proper plant.', 'Midnight Line: brick house fronts along the track and a real depot at the end.', 'Meridian Point: a building behind the final fight, sea haze and a bow on your boat.', 'The Visitors: a shoreline under the skyline and a dead train in the subway.', 'New title pictures on the main menu and for episodes 2 to 5.'],
   ['0.18.1', 'The Visitors has a new mothership, with a lit glass dome and plated hull.', 'Saucer hulls can be read against the night sky.'],
   ['0.18.0', 'Two new episodes: Meridian Point, a storm-bound island terminal, and The Visitors, when saucers come over the city.', 'The five episodes now join into one campaign, with a camera shot as each begins and ends, and credits.', 'Two players: a second light gun or controller joins at any time.', 'Bosses make an entrance and show you where to shoot.'],
@@ -121,7 +122,7 @@ export const G = { state: 'load', score: 0, chain: 0, chainT: 0, maxMult: 1, sho
   s: 0, acts: [], beatT: 0, stopTaken: 0, contT: 0, boss: null, bot: SHOWCASE, manual: false, paused: false, t0: 0, speedK: 0, stopNode: null, botShot: false, botCd: 0 };
 const SET = { lg: false, xh: true, easy: false, hard: false, mus: 4, sfx: 4 };
 try { for (const k of ['mus', 'sfx']) { const v = localStorage.getItem('sb_' + k); if (/^[0-4]$/.test(v || '')) SET[k] = +v } } catch (e) {}
-try { SET.lg = localStorage.getItem('sb_lg') === '1'; SET.xh = localStorage.getItem('sb_xh') !== '0'; SET.easy = localStorage.getItem('sb_easy') === '1'; SET.hard = !SET.easy && localStorage.getItem('sb_hard') === '1' } catch (e) {}
+try { SET.lg = JSSGun.on; SET.xh = localStorage.getItem('sb_xh') !== '0'; SET.easy = localStorage.getItem('sb_easy') === '1'; SET.hard = !SET.easy && localStorage.getItem('sb_hard') === '1' } catch (e) {}
 document.documentElement.classList.toggle('sc', SHOWCASE);
 if (SHOWCASE) document.documentElement.classList.add('sc-wait');
 /* the cop: five lives (badges), a short invulnerability after each hit */
@@ -145,7 +146,7 @@ function routeAt(s, out) { s = clamp(s, 0, ROUTE_LEN); for (let i = 0; i < SEGL.
   out.x = a[0] + (b[0] - a[0]) * k; out.z = a[1] + (b[1] - a[1]) * k; out.y = (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * k; { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; out.tx = (b[0] - a[0]) / l; out.tz = (b[1] - a[1]) / l } return out } } return out }
 
 // ---------- the gun: the cop's service pistol. Six rounds, one shot per pull, reload by shooting off the screen ----------
-const GUN = { pistol: { name: 'Service Pistol', mag: 6, cd: 0.08, reload: 0.55, kick: 0.9, spread: 0.0015 } };
+const GUN = { pistol: { name: 'Service Pistol', mag: 6, cd: JSSGun.gap(1), reload: 0.55, kick: 0.9, spread: 0.0015 } };
 const GSS = [0, 1].map(() => ({ w: 'pistol', mag: 6, cd: 0, rel: 0 })); let GS = GSS[0];
 function setGun(w) { GS.w = w; GS.cd = 0.2; GS.rel = 0; GS.mag = GUN[w].mag; hudAmmo() }
 
@@ -189,7 +190,7 @@ function getPad() {
 }
 /* the guns, and player 2's controller during a fight, are read by cabinet.js */
 const skipPad = p => !!CAB && (CAB.calibrating() || CAB.isGun(p) || p.index === CAB.dev[1] && (G.state === 'play' && !G.paused || G.state === 'cont' && two()));
-function padOff() { if (!PADS.on) return; PADS.on = false; if (PADS.fire) { PADS.fire = false; AIM.down = false } document.documentElement.classList.remove('padxh') }
+function padOff() { if (!PADS.on) return; PADS.on = false; JSSGun.pad(false); if (PADS.fire) { PADS.fire = false; AIM.down = false } document.documentElement.classList.remove('padxh') }
 addEventListener('pointermove', e => { if (e.isTrusted && Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 2) padOff() });
 addEventListener('pointerdown', e => { if (e.isTrusted) padOff() }, true);
 addEventListener('keydown', e => { if (e.isTrusted) padOff() }, true);
@@ -198,7 +199,7 @@ function stepPad(rdt, ate) {
   const gp = getPad(); if (!gp) { padOff(); PADS.prev = []; return }
   const held = gp.buttons.map(b => b.pressed || b.value > 0.5), edge = i => !ate && held[i] && !PADS.prev[i];
   const a = gp.axes, l = stick(a[0] || 0, a[1] || 0), r = stick(a[2] || 0, a[3] || 0);
-  if (held.some(Boolean) || l[0] || l[1] || r[0] || r[1]) { if (G.state === 'play' && !G.paused) PADS.idx = gp.index; if (!PADS.on) { PADS.on = true; document.documentElement.classList.add('padxh') } }
+  if (held.some(Boolean) || l[0] || l[1] || r[0] || r[1]) { if (G.state === 'play' && !G.paused) PADS.idx = gp.index; if (!PADS.on) { PADS.on = true; JSSGun.pad(true); document.documentElement.classList.add('padxh') } }
   if (edge(9)) {   // Start: pause and resume (the kit leaves Start to us), or start from the title
     if (sheet()) ; else if (G.state === 'play' && !G.bot) G.paused ? resume() : pause();
     else if (G.state === 'title' && $('bPlay').style.display !== 'none') { unlock(); CAB ? CAB.press(0) : start() }
@@ -400,20 +401,22 @@ function muzzleWorld(out) { if (two()) { cam.updateMatrixWorld(true); return out
 // ---------- shooting: hitscan from the camera through the cursor onto the crooks' hit zones; a light aim assist ----------
 const _o = new THREE.Vector3(), _dir = new THREE.Vector3(), _mz = new THREE.Vector3(), _sp = new THREE.Vector3(), _bw = new THREE.Vector3();
 /* the nearest armed crook's chest on screen within a small ring of the cursor (bigger in Lightgun Mode); never a civilian */
+const ASSIST = [['head', 0.13], ['chest', 0.22], ['gut', 0.2], ['hips', 0.18]];
 function assist(sx, sy) {
-  const R2 = (SET.lg ? 52 : 34) ** 2; let best = null, bd = R2;
-  for (const e of CR) { if (!e.alive || e.D.civ || e.state === 'wait' || !e.c.spine) continue; e.c.spine.getWorldPosition(_bw); _sp.copy(_bw).project(cam); if (_sp.z > 1) continue;
-    const px = (_sp.x + 1) / 2 * innerWidth, py = (1 - _sp.y) / 2 * innerHeight, q = (px - sx) ** 2 + (py - sy) ** 2; if (q < bd) { bd = q; best = _bw.clone() } }
-  return best;
+  /* 0.20.0 (Jacob: Steel Badge needs more generous hit boxes): head, chest, gut and hips all pull a near miss in, not only the middle of the chest, and only from a man the camera can see */
+  const L = []; for (const e of CR) { if (!e.alive || e.D.civ || e.state === 'wait' || !e.c.zb) continue; for (const [n, r] of ASSIST) { const b = e.c.zb[n]; if (!b) continue; b.getWorldPosition(_bw); const d = _bw.distanceTo(cam.position); _sp.copy(_bw).project(cam); if (_sp.z > 1) continue;
+      L.push([(_sp.x + 1) / 2 * innerWidth, (1 - _sp.y) / 2 * innerHeight, r / (d * HIT.tf) * innerHeight / 2, { e, p: _bw.clone() }]) } }
+  for (let i = 0; i < 4; i++) { const h = JSSGun.near(sx, sy, L); if (!h) return null; if (seen(h.e)) return h.p; for (let k = L.length - 1; k >= 0; k--) if (L[k][3].e === h.e) L.splice(k, 1) }
+  return null;
 }
 function fire() {
-  const g = GUN[GS.w]; G.shots++;
+  const g = GUN[GS.w]; G.shots++; if (!G.bot) JSSGun.shot(round() ? 'magnum' : 'pistol', CUR);
   muzzleWorld(_mz);
   aimDir(AIM.x, AIM.y, _dir); _o.copy(cam.position);
   if (g.spread) { _dir.x += rnd(-g.spread, g.spread); _dir.y += rnd(-g.spread, g.spread); _dir.z += rnd(-g.spread, g.spread); _dir.normalize() }
   if (G.phase === 'fork') { if (G.forkT > 0.4) { snd('gun', { vol: 0.7, det: 0.05 }); if (VM2.on && !two()) vm2Fire(); VIEW.kick += g.kick * 0.16; xh('hit'); G.hits++; pickWay(AIM.x < innerWidth / 2 ? 0 : 1) } else G.shots--; return }
   /* 0.12.0: a box in the air is always hit first; with a powered round loaded the shot is rounds.js's */
-  if (pickCap(_o, aimDir(AIM.x, AIM.y, _p))) { G.hits++; takeCap(); snd('gun', { vol: 0.7, det: 0.05 }); if (VM2.on && !two()) vm2Fire(); VIEW.kick += g.kick * 0.16; xh('hit'); return }
+  if (pickCap(_o, aimDir(AIM.x, AIM.y, _p))) { G.hits++; JSSGun.impact(AIM.x, AIM.y); takeCap(); snd('gun', { vol: 0.7, det: 0.05 }); if (VM2.on && !two()) vm2Fire(); VIEW.kick += g.kick * 0.16; xh('hit'); return }
   if (round()) { const K = KINDS[SP.k]; let r = scanDry(_o, _dir); if (!r) { const a = assist(AIM.x, AIM.y); if (a) _dir.copy(a).sub(cam.position).normalize() }
     if (VM2.on && !two()) { vm2Fire(); VM2.rv += 14 * K.kick; VM2.fs *= 1.5 } if (fireRound(_o, _dir, _mz)) { G.hits++; G.chain++; G.chainT = 2.6; xh('hit') }
     if (RX.k > 0.3) wake(_mz, _wk.copy(cam.position).addScaledVector(_dir, 12)); muzzleLight(_mz.x, _mz.y - 1.6, _mz.z); VIEW.kick += g.kick * 0.16 * K.kick; VMR.slideT = 0.06; ejectShell(); hudAmmo(); return }
@@ -441,9 +444,9 @@ function scan(o, d, tracerOn, strike, surfaceOnly = false) {
   if (d.y < 0) { const tg = -o.y / d.y; if (tg < stopT) { stopT = tg; prop = null } }
   const h = surfaceOnly ? null : crookRay(o, d, stopT);
   /* 0.8.0: a drum, a firebomb, the hoist or a first-aid box, if it's nearer than the man behind it */
-  if (!surfaceOnly) { const q = pickStage(o, d, h ? h.t : stopT); if (q) { hitStage(q, o, d); if (tracerOn && Math.random() < 0.5) tracer(o, d, q.t); return { e: { D: {} }, stage: true } } }
+  if (!surfaceOnly) { const q = pickStage(o, d, h ? h.t : stopT); if (q) { hitStar(o.x + d.x * q.t, o.y + d.y * q.t, o.z + d.z * q.t); hitStage(q, o, d); if (tracerOn && Math.random() < 0.5) tracer(o, d, q.t); return { e: { D: {} }, stage: true } } }
   /* 0.9.0: the gunship, or a rocket on its way in */
-  if (!surfaceOnly && HELI.on) { const q = pickHeli(o, d, h ? h.t : stopT, HIT.k); if (q) { hitHeli(q, o, d); if (tracerOn && Math.random() < 0.5) tracer(o, d, q.t); return { e: { D: {} }, stage: true } } }
+  if (!surfaceOnly && HELI.on) { const q = pickHeli(o, d, h ? h.t : stopT, HIT.k); if (q) { hitStar(o.x + d.x * q.t, o.y + d.y * q.t, o.z + d.z * q.t); hitHeli(q, o, d); if (tracerOn && Math.random() < 0.5) tracer(o, d, q.t); return { e: { D: {} }, stage: true } } }
   if (h) { hitCrook(h, d, 1, 1); if (tracerOn && Math.random() < 0.5) tracer(o, d, h.t); return h }
   if (strike && stopT < 120) {  /* the round reached a surface: a debris kick off cover, dust off the ground */
     const x = o.x + d.x * stopT, y = o.y + d.y * stopT, z = o.z + d.z * stopT;
@@ -453,6 +456,13 @@ function scan(o, d, tracerOn, strike, surfaceOnly = false) {
   return null;
 }
 function tracer(o, d, t) { t = Math.min(t, 60); FX.lines.add({ A: [_mz.x, _mz.y, _mz.z], B: [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t], life: 0.05, w: 0.018, c: [1, 0.88, 0.6], slide: true }) }
+/* 0.20.0 a laser sight: a red beam from the gun to what the shot would hit, with a dot on it that turns white on a man. With two players each has his own colour */
+const _lo = new THREE.Vector3(), _ld = new THREE.Vector3(), _lm = new THREE.Vector3();
+function laserSight() { if (G.state !== 'play' || G.paused || P.dead || AIM.out || SCN.on || RX.st === 'cine' || G.fin) return; aimDir(AIM.x, AIM.y, _ld); _lo.copy(cam.position);
+  const c = rayCover3(_lo, _ld, 90); let t = c ? c.t : 90; if (_ld.y < 0) t = Math.min(t, -_lo.y / _ld.y); const h = crookRay(_lo, _ld, t); if (h) t = h.t;
+  if (showGun()) muzzleWorld(_lm); else _lm.set(two() ? (CUR ? 0.62 : -0.62) : 0.12, -1.02, 0.5).unproject(cam).sub(cam.position).normalize().multiplyScalar(1.3).add(cam.position);
+  const x = _lo.x + _ld.x * t, y = _lo.y + _ld.y * t, z = _lo.z + _ld.z * t, col = CUR ? [0.25, 0.5, 1] : [1, 0.14, 0.08];
+  FX.lasers.add({ A: [_lm.x, _lm.y, _lm.z], B: [x, y, z], life: CLOCK.h, w: 0.012 + t * 0.0009, c: col, a: 1 }); FX.glow.add({ x: x - _ld.x * 0.1, y: y - _ld.y * 0.1, z: z - _ld.z * 0.1, life: CLOCK.h, s0: 0.1 + t * 0.014, s1: 0.1 + t * 0.014, c: h ? [1, 1, 1] : col, a0: 1, a1: 1 }) }
 function startReload() { if (round() || GS.rel > 0 || GS.mag === GUN[GS.w].mag || P.dead) return; GS.rel = GUN[GS.w].reload; if (!two()) vm2Reload(GS.rel); snd('magout', { vol: 0.7 }); snd('magin', { vol: 0.8, delay: GS.rel * 0.55 }); hudAmmo() }
 const shotBy = () => { SHOT = CUR; try { fire() } finally { SHOT = -1 } };
 function stepGun(dt) {
@@ -834,7 +844,7 @@ function tick(rdt, doDraw = true) {
   CLOCK.sd = sdt; CLOCK.t += sdt; CLOCK.k = Math.min(1, sdt * 60); CLOCK.h = Math.min(0.03, sdt * 1.8); stepLater(); beginFX();
   if (G.state === 'play') {
     stepDirector(sdt);
-    stepView(sdt, rdt); stepScene(rdt, cam, VIEW.fov); if (G.bot) stepBot(rdt); stepGun(rdt); if (two()) as(1, () => stepGun(rdt)); stepDuo(rdt); stepDive();   /* 0.8.1: the gun runs on real time: the little freeze on each hit used to hold the trigger too */
+    stepView(sdt, rdt); stepScene(rdt, cam, VIEW.fov); if (G.bot) stepBot(rdt); stepGun(rdt); if (two()) as(1, () => { stepGun(rdt); laserSight() }); laserSight(); stepDuo(rdt); stepDive();   /* 0.8.1: the gun runs on real time: the little freeze on each hit used to hold the trigger too */
    
     stepCrooks(sdt, VIEWK); stepHeli(sdt); if ((CLOCK.f & 15) === 0) watchCrooks();
     if ((G.chainT -= sdt) <= 0) { G.chainT = 0; G.chain = 0 }
@@ -879,16 +889,17 @@ const STAT = /\/next\/|[?&]stats/.test(location.href) && (() => { let t = 0, n =
 
 // ---------- title buttons and settings ----------
 function applySet() { document.documentElement.classList.toggle('lg', SET.lg); document.documentElement.classList.toggle('noxh', !SET.xh);
-  $('bLG').textContent = SET.lg ? 'On' : 'Off'; $('bXH').textContent = SET.xh ? 'On' : 'Off';
+  $('bXH').textContent = SET.xh ? 'On' : 'Off';
   for (const [k, b] of [['mus', 'bMus'], ['sfx', 'bSfx']]) { $(b).textContent = SET[k] ? SET[k] * 25 + '%' : 'Off'; try { localStorage.setItem('sb_' + k, SET[k]) } catch (e) {} }
   setMusicOn(SET.mus > 0); setMusicVol(0.05 * SET.mus); setSfxVol(SET.sfx / 4); if (window.JSS_CFG) JSS_CFG.uiVol = 0;   /* 0.15.0: the game plays its own menu sounds (uiSnd) */
-  /* 0.4.1 Easy mode (from Dead Man's Hand, for Jakey): lock-on rings take two thirds longer, one crook aims at a time, hit areas 30% bigger,
+  /* 0.4.1 Easy mode (from Dead Man's Hand, for Jakey): lock-on rings take two thirds longer, one crook aims at a time, hit areas bigger still,
      2 s safe after a hit, and the gun reloads itself when empty. Normal is unchanged */
   if (/[?&]easy\b/.test(location.search)) { SET.easy = true; SET.hard = false } else if (/[?&]normal\b/.test(location.search)) SET.easy = SET.hard = false; else if (/[?&]hard\b/.test(location.search)) { SET.hard = true; SET.easy = false }
   /* 0.13.0 Hard: rings close a third quicker, three may aim at once, bottles come sooner and badges take longer to earn back */
-  VIEWK.tellK = SET.easy ? 0.6 : SET.hard ? 1.35 : 1; VIEWK.maxAim = SET.easy ? 1 : SET.hard ? 3 : 2; HIT.k = SET.easy ? 1.3 : 1; for (const b of $('bEZ').children) { const on = b.dataset.ez === (SET.easy ? '1' : SET.hard ? '2' : '0'); b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on) }
-  try { localStorage.setItem('sb_lg', SET.lg ? '1' : '0'); localStorage.setItem('sb_xh', SET.xh ? '1' : '0'); localStorage.setItem('sb_easy', SET.easy ? '1' : '0'); localStorage.setItem('sb_hard', SET.hard ? '1' : '0') } catch (e) {} }
-$('bLG').onclick = () => { SET.lg = !SET.lg; SET.xh = !SET.lg; applySet() };
+  VIEWK.tellK = SET.easy ? 0.6 : SET.hard ? 1.35 : 1; VIEWK.maxAim = SET.easy ? 1 : SET.hard ? 3 : 2; HIT.k = SET.easy ? 1.6 : 1.3; for (const b of $('bEZ').children) { const on = b.dataset.ez === (SET.easy ? '1' : SET.hard ? '2' : '0'); b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on) }
+  try { localStorage.setItem('sb_xh', SET.xh ? '1' : '0'); localStorage.setItem('sb_easy', SET.easy ? '1' : '0'); localStorage.setItem('sb_hard', SET.hard ? '1' : '0') } catch (e) {} }
+/* 0.20.0 the studio's one light gun mode (lib/jss-lightgun.js): no gun in hand, the shared crosshair, pace, impact and calibration */
+JSSGun.hook({ playing: () => G.state === 'play' && !G.paused && !G.bot, changed: on => { SET.lg = on; applySet() }, own: '#xh', grow: '.btn,.seg button,#iniG button' });
 for (const [k, b] of [['mus', 'bMus'], ['sfx', 'bSfx']]) $(b).onclick = () => { SET[k] = (SET[k] + 4) % 5; applySet() };
 /* 0.18.0 the cabinet: guns, coins, Start buttons and the show between games (cabinet.js) */
 /* player 1's controller, also after he has touched the mouse: the one he last played this game with */
@@ -901,7 +912,7 @@ function setupCab() { CAB = createCabinet({ key: 'sb', state: () => G.state === 
     /* the same moment of grace the mouse has: a man still firing as he goes down does not spend his continue. Nobody joins once the episode is won */
     held: i => G.state === 'cont' ? G.contT >= 9.2 : G.state === 'play' && (G.fin || allDown() || PL[i].on && PL[i].dead && PL[i].cont >= 9.2), busy: () => TOUCH || $('err').classList.contains('on') || G.warm || document.hidden || !!SHEETS.find(i => $(i).classList.contains('on')) && !document.body.classList.contains('demo'), p1pad: p1idx,
     start(i) { unlock(); G.duo = i === 1; start(0) }, join(i) { unlock(); joinIn(i) }, pause() { if (sheet()) return; if (G.state === 'play') G.paused ? resume() : pause() },
-    aim(i, x, y, out) { const a = AIMS[i]; a.x = x; a.y = y; a.out = out }, fire(i) { unlock(); if (G.paused) return; as(i, () => { AIM.fresh = true; AIM.at = performance.now(); if (!G.manual) stepGun(0) }) }, reload(i) { if (G.state === 'play' && !G.paused && up(i)) as(i, startReload) },
+    aim(i, x, y, out) { const a = AIMS[i]; if (Math.hypot(x - a.x, y - a.y) > 3) JSSGun.pad(true); a.x = x; a.y = y; a.out = out }, fire(i) { unlock(); if (G.paused) return; as(i, () => { AIM.fresh = true; AIM.at = performance.now(); if (!G.manual) stepGun(0) }) }, reload(i) { if (G.state === 'play' && !G.paused && up(i)) as(i, startReload) },
     attract: showTime, sound: () => uiSnd('uiok'), notice(t) { if (G.state === 'play' && !G.paused) banner(t); else { const el = $('cabN'); el.textContent = t; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on') } }, lost(i) { if (G.state === 'play' && !G.paused && up(i)) { pause(); const el = $('cabN'); el.textContent = 'Player ' + (i + 1) + ' Is Unplugged'; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on') } }, calibrated: applyCab });
   /* automated tests and touch screens never fall into the demo; ?show=5 brings it on after 5 s */
   const q = +(new URLSearchParams(location.search).get('show') || 0); if (q) CAB.idle = q; else if (navigator.webdriver || TOUCH) CAB.idle = 0; applyCab() }

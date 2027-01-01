@@ -7,4 +7,5 @@ for (const f of fs.readdirSync(R + '/src').filter(f => f.endsWith('.js'))) map['
 let h = fs.readFileSync(R + '/index.html', 'utf8');
 h = h.replace(/<script type="importmap">.*?<\/script>/, '<script type="importmap">' + JSON.stringify({ imports: map }) + '</script>');
 h = h.replace(/<script type="module" src="src\/game\.js[^"]*"><\/script>/, `<script type="module" src="src/game.js?v=${v}"></script>`);
+h = h.replace(/jss-lightgun\.js\?v=[^"]*/, 'jss-lightgun.js?v=' + v);
 fs.writeFileSync(R + '/index.html', h); console.log('stamped', v);

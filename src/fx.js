@@ -225,9 +225,11 @@ function impactTex() { const N = 256, C = 512, c = document.createElement('canva
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }
 /* the hit: full size at once (the hit-stop holds it two frames), then it snaps shut in three; long white-hot sparks shoot out and fall
    (Crisis Zone), with a few red flecks. No smoke and no halo: those made it read as an explosion. */
+/* 0.20.0 the studio's impact (lib/jss-lightgun.js), the same star in every shooter: it was a tenth of a second too short to see here. Drawn over the picture where the round struck */
+const _st = new THREE.Vector3(); export function hitStar(x, y, z, head = false) { _st.set(x, y, z).project(cam); if (_st.z < 1) JSSGun.impact((_st.x + 1) / 2 * innerWidth, (1 - _st.y) / 2 * innerHeight, { head }) }
 export function impactHit(x, y, z, dist, head = false, dx = 0, dz = 0) {
   const s = Math.min(1.6, Math.max(1.0, dist * 0.15)) * (head ? 1.12 : 1), r = rnd(0, 6.28), f0 = (Math.random() * 4) | 0;
-  FX.impact.add({ x, y, z, life: 0.06, s0: s, s1: s * 0.4, a0: 1, a1: 1, r, f0, vr: 6 });
+  hitStar(x, y, z, head);
   const fleck = (n, col, sp, life, w, len, up) => { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), u = rnd(0.5, 1) * sp; FX.lines.add({ p: [x - dx * 0.2, y, z - dz * 0.2], v: [Math.cos(a) * u - dx * u * 0.4, rnd(-1, up) * sp * 0.8, Math.sin(a) * u - dz * u * 0.4], len: len * rnd(0.6, 1), grav: 14, life: rnd(0.6, 1) * life, w, c: col }) } };
   fleck(head ? 12 : 8, [1, 0.1, 0.06], 4.6, 0.32, 0.03, 0.1, 1.2); fleck(head ? 11 : 9, [1, 0.95, 0.78], 8.5, 0.2, 0.024, 0.62, 0.7);
 }
@@ -274,7 +276,7 @@ class Needles {
 }
 /* 0.11.0 (Jacob: "seems like these shots missed"): the needles alone were too thin to read on a man half behind cover, so every round that lands on armour also shows the hit star everyone else gets, smaller and white-hot, and knocks chips off the plate */
 const CHIP = new THREE.Color(0x8d949c);
-export function plateHit(x, y, z, dist) { const s = Math.min(1.35, Math.max(0.85, dist * 0.12)); FX.impact.add({ x, y, z, life: 0.075, s0: s, s1: s * 0.45, a0: 1, a1: 1, r: rnd(0, 6.28), f0: (Math.random() * 4) | 0, vr: 6 }); FX.flashS.add({ x, y, z, life: 0.05, s0: s * 0.9, s1: s * 0.5, c: [1, 1, 1], a0: 0.9, a1: 0 });
+export function plateHit(x, y, z, dist) { const s = Math.min(1.35, Math.max(0.85, dist * 0.12)); hitStar(x, y, z); FX.flashS.add({ x, y, z, life: 0.05, s0: s * 0.9, s1: s * 0.5, c: [1, 1, 1], a0: 0.9, a1: 0 });
   for (let i = 0; i < 4; i++) FX.chunks.add({ x, y, z, vx: rnd(-2.4, 2.4), vy: rnd(1.5, 4), vz: rnd(0.4, 2.6), s: [rnd(0.03, 0.07), 0.012, rnd(0.03, 0.06)], col: CHIP, life: rnd(1, 1.6) }) }
 /* returns the heat (0 to 1), for the light on his body */
 export function armourHit(key, x, y, z, dist, head = false) { return FX.needles.hit(key, x, y, z, Math.min(1.6, Math.max(1, dist * 0.15)), head) }

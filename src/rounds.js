@@ -11,12 +11,12 @@ const V3 = THREE.Vector3;
 
 /* n: shots in a box, cd: seconds between shots, c: its colour (gun lights, muzzle flash, ammo row, box). Names are Jacob's call */
 export const KINDS = {
-  hex: { name: 'High-Ex', n: 6, cd: 0.26, c: [1, 0.48, 0.1], kick: 1.8, say: 'Everything Near It Goes Down' },
-  inc: { name: 'Incendiary', n: 8, cd: 0.18, c: [1, 0.2, 0.12], kick: 1.2, say: 'Fire Spreads Man To Man' },
-  ap: { name: 'Armor Piercing', n: 8, cd: 0.2, c: [0.92, 0.95, 1], kick: 2.0, say: 'Straight Through Cover' },
-  ric: { name: 'Ricochet', n: 8, cd: 0.14, c: [0.3, 1, 0.42], kick: 1.1, say: 'One Round, Four Men' },
-  arc: { name: 'Stun Arc', n: 8, cd: 0.2, c: [0.3, 0.68, 1], kick: 1.0, say: 'Stops Them Cold' },
-  tri: { name: 'Triple Shot', n: 10, cd: 0.16, c: [1, 0.82, 0.18], kick: 1.5, say: 'Three Rounds Find Three Men' }
+  hex: { name: 'High-Ex', n: 6, cd: JSSGun.gap(3), c: [1, 0.48, 0.1], kick: 1.8, say: 'Everything Near It Goes Down' },
+  inc: { name: 'Incendiary', n: 8, cd: JSSGun.gap(2), c: [1, 0.2, 0.12], kick: 1.2, say: 'Fire Spreads Man To Man' },
+  ap: { name: 'Armor Piercing', n: 8, cd: JSSGun.gap(2), c: [0.92, 0.95, 1], kick: 2.0, say: 'Straight Through Cover' },
+  ric: { name: 'Ricochet', n: 8, cd: JSSGun.gap(1), c: [0.3, 1, 0.42], kick: 1.1, say: 'One Round, Four Men' },
+  arc: { name: 'Stun Arc', n: 8, cd: JSSGun.gap(2), c: [0.3, 0.68, 1], kick: 1.0, say: 'Stops Them Cold' },
+  tri: { name: 'Triple Shot', n: 10, cd: JSSGun.gap(2), c: [1, 0.82, 0.18], kick: 1.5, say: 'Three Rounds Find Three Men' }
 };
 export const css = k => 'rgb(' + KINDS[k].c.map(v => Math.round(v * 255)).join(',') + ')';
 /* k, n: what's loaded; bag: the shuffled order (all six before any repeats); left: takedowns to the next box; cap: the box in the air */
