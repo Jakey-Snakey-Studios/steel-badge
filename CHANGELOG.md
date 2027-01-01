@@ -1,5 +1,12 @@
 # Steel Badge Changelog
 
+## 0.20.2 Menus That Fit (live 1 Jan 2027, small fix; Jacob: "Steel badge menu is too big and goes off the screen fix it")
+- **The title fits** at all 11 sizes checked, from 844x390 to 3440x1440, with Light Gun Mode on and off. The logo started up to 119 px above the screen. Episodes, difficulty and the small buttons share one width, the small buttons stand three in a row, and the logo is a little smaller. The big light gun buttons keep their size.
+- **The gold plate is the button the shot presses.** With a saved calibration, `:hover` followed the uncorrected gun and lit a neighbour.
+- **Slow Graphics note** sits at the right, out of the button column.
+- **Checks:** `tools/qa/menus.mjs` and `tools/qa/gunpress.mjs`.
+- **Not checked:** on a real light gun.
+
 ## 0.20.1 Gun Kick (live 1 Jan 2027, Jacob: Claude Desk card 0101-0a2b)
 - **Gun Kick row in Settings** (Connect, On or Off, and Try It with this game's weapons). It was only inside Light Gun Set-Up before. Shared code: `lib/jss-lightgun.js` v1.1.
 - Connecting works in Light Gun Mode: the same press used to ask for full screen, and the browser then refused its list of guns. The row says what is wrong (`lib/gunlink.js` v1.1, from Dead Man's Hand 0.30.1).
