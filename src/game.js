@@ -27,8 +27,9 @@ import { SCN, startScene, stepScene, skipScene, endScene } from './scenes.js';
 import { RX, COP, loadCop, warmCop, startReflex, stepReflex, stepCine, skipCine, resetReflex, reflexOn, charge, slowRound, wake } from './reflex.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.20.0';
+export const VERSION = '0.20.1';
 export const CHANGES = [
+  ['0.20.1 Gun Kick', 'Gun Kick has its own row in Settings: connect an X-Gunner, turn the kick on or off, and try each weapon.', 'High-Ex and Triple Shot kick twice. With two players, only your own gun kicks for your shots.'],
   ['0.20.0 Light Gun Standard', 'One Light Gun Mode for all our shooters: a crosshair from the title on, no mouse pointer, no gun in hand, full screen and a thin border. Turn it on in Settings.', 'Calibration: shoot five marks once, and every shooter on the site uses it.', 'Near misses count: bigger hit areas on heads and bodies.', 'The same impact star on every hit as in Dead Man\u2019s Hand.', 'A laser sight.', 'One pull is one shot, up to ten a second, in step with an X-Gunner in single or rapid fire. An X-Gunner can kick with every shot.'],
   ['0.19.0', 'New crooks: 15 people with faces, cloth and shadows of their own, from the two suits to Brick Halloran and the Chairman.', 'Harbor Run: a real steel deck, a worn warehouse floor and a city across the water.', 'Tower Siege: a furnished lobby and trading floor, and a rooftop with proper plant.', 'Midnight Line: brick house fronts along the track and a real depot at the end.', 'Meridian Point: a building behind the final fight, sea haze and a bow on your boat.', 'The Visitors: a shoreline under the skyline and a dead train in the subway.', 'New title pictures on the main menu and for episodes 2 to 5.'],
   ['0.18.1', 'The Visitors has a new mothership, with a lit glass dome and plated hull.', 'Saucer hulls can be read against the night sky.'],
@@ -409,8 +410,10 @@ function assist(sx, sy) {
   for (let i = 0; i < 4; i++) { const h = JSSGun.near(sx, sy, L); if (!h) return null; if (seen(h.e)) return h.p; for (let k = L.length - 1; k >= 0; k--) if (L[k][3].e === h.e) L.splice(k, 1) }
   return null;
 }
+/* 0.20.1 what an X-Gunner feels: one thump for the service pistol, a heavier one for a powered round, a double one for the two biggest */
+const KICK = () => { const r = round(); return !r ? 'pistol' : r === 'hex' || r === 'tri' ? 'shotgun' : 'magnum' };
 function fire() {
-  const g = GUN[GS.w]; G.shots++; if (!G.bot) JSSGun.shot(round() ? 'magnum' : 'pistol', CUR);
+  const g = GUN[GS.w]; G.shots++; if (!G.bot) JSSGun.shot(KICK(), CUR);
   muzzleWorld(_mz);
   aimDir(AIM.x, AIM.y, _dir); _o.copy(cam.position);
   if (g.spread) { _dir.x += rnd(-g.spread, g.spread); _dir.y += rnd(-g.spread, g.spread); _dir.z += rnd(-g.spread, g.spread); _dir.normalize() }

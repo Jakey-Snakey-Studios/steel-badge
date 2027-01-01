@@ -1,5 +1,12 @@
 # Steel Badge Changelog
 
+## 0.20.1 Gun Kick (live 1 Jan 2027, Jacob: Claude Desk card 0101-0a2b)
+- **Gun Kick row in Settings** (Connect, On or Off, and Try It with this game's weapons). It was only inside Light Gun Set-Up before. Shared code: `lib/jss-lightgun.js` v1.1.
+- Connecting works in Light Gun Mode: the same press used to ask for full screen, and the browser then refused its list of guns. The row says what is wrong (`lib/gunlink.js` v1.1, from Dead Man's Hand 0.30.1).
+- High-Ex and Triple Shot give a double kick; the other powered rounds kick like a magnum, the service pistol once.
+- Fixed: with one X-Gunner connected, player 2's shots kicked player 1's gun. **Add Gun** connects a second one.
+- Tested with a simulated X-Gunner. **Not checked:** the real gun.
+
 ## 0.20.0 Light Gun Standard (live 1 Jan 2027, Jacob: Claude Desk card 0101-1725)
 - **One Light Gun Mode**, the same in all seven shooters (`lib/jss-lightgun.js`, rules in the Showcase repo's `studio/LIGHTGUN.md`): no pointer, one crosshair from the title screen on, full screen with Esc kept for the game, a thin white border, no gun in hand, big buttons that forgive a near miss.
 - **Calibration:** five marks in Settings, Light Gun Set-Up. One correction for every shooter on the site.
