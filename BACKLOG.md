@@ -6,6 +6,11 @@ Stage: First Playable   Current version: 0.19.0 live (29 Dec 2026; the bot finis
 
 **Lead light gun game (Jacob, Dec 20, 2026).** Steel Badge is the light gun game to finish first, and it is cabinet-first: built for Jacob's 2-player arcade cabinet (two light guns, two joysticks, RTX 3050 desktop, TV), then mouse on PC and touch on iPad. Nobody Leaves Hollis Street and Erebus are paused until Steel Badge reaches 1.0. Cabinet spec: `docs/cabinet-layer.md`.
 
+## Heavy Hits (0.21.0, 1 Jan 2027, Jacob's list)
+- [x] Hit box and aim, laser out, heavier reactions, four rounds, pickups, van and truck
+- [ ] Jacob's ears: Magnum, Buckshot and the body blows. His call: the four round names
+- [ ] Try the near-miss size with the real X-Gunner
+
 ## Light Gun Standard (0.20.0, 1 Jan 2027)
 - [x] Shared Light Gun Mode, calibration, impact, pace and near misses (Jacob, card 0101-1725)
 - [ ] Try it with the real X-Gunner: calibration, kick, and how the pace feels

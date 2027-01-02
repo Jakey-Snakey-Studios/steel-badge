@@ -300,6 +300,10 @@ export function hitFX(x, y, z, dx, dz, alien, big = false) {
   for (let i = 0; i < (big ? 9 : 4); i++) FX.puff.add({ x, y, z, vx: dx * rnd(1, 4) + rnd(-1, 1), vy: rnd(0.5, 2.5), vz: dz * rnd(1, 4) + rnd(-1, 1), life: rnd(0.25, 0.5), s0: rnd(0.25, 0.45), s1: rnd(0.6, 1), c, a0: 0.95, a1: 0, grav: 6, drag: 3 });
   if (Math.random() < (big ? 1 : 0.35)) (alien ? FX.ichor : FX.blood).add(x + dx * rnd(0.6, 1.6), z + dz * rnd(0.6, 1.6), rnd(0.6, big ? 1.8 : 1.1));
 }
+/* 0.21.0: what a round does to a body: a short dark spray that leaves with the shot, out of his far side, and a few drops that fall. No flash, nothing toward the lens. Green for the visitors */
+export function mist(x, y, z, dx, dy, dz, alien, k = 1) { const c = alien ? [0.16, 0.62, 0.42] : [0.36, 0.025, 0.02]; x += dx * 0.18; y += dy * 0.18; z += dz * 0.18;
+  for (let i = 0; i < 5; i++) { const u = rnd(1.2, 4.2) * k; FX.puff.add({ x, y, z, vx: dx * u + rnd(-.5, .5), vy: dy * u + rnd(-.1, .8), vz: dz * u + rnd(-.5, .5), life: rnd(0.2, 0.42), s0: 0.1 * k, s1: rnd(0.32, 0.6) * k, c, a0: 0.72, a1: 0, grav: 3, drag: 4, vr: rnd(-2, 2) }) }
+  for (let i = 0; i < 9; i++) { const u = rnd(2, 6.5) * k; FX.lines.add({ p: [x, y, z], v: [dx * u + rnd(-1.5, 1.5), dy * u + rnd(-.4, 2.4), dz * u + rnd(-1.5, 1.5)], len: 0.07, grav: 13, life: rnd(0.25, 0.5), w: 0.022, c: alien ? [0.3, 1, 0.65] : [0.55, 0.03, 0.02] }) } }
 export function dust(x, z, dx = 0, dz = 0) {
   FX.puff.add({ x, y: 0.2, z, vx: -dx * 1.5 + rnd(-.5, .5), vy: rnd(0.6, 1.4), vz: -dz * 1.5 + rnd(-.5, .5), life: 0.5, s0: 0.3, s1: 0.9, c: [0.55, 0.52, 0.48], a0: 0.6, a1: 0, drag: 2 });
   sparks(x, 0.2, z, 2, [1, 0.8, 0.5], 4);

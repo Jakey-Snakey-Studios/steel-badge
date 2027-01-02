@@ -6,6 +6,7 @@ import { FX, airBlast, SHARE, explosion, carBlast, sparks, flash, shockwave } fr
 import { snd, impact, strike } from './audio.js';
 import { blastCrooks, HIT } from './crooks.js';
 import { W, rayCover3 } from './world.js';
+import { sway, roll, still } from './drive.js';
 
 const V3 = THREE.Vector3;
 /* lv: the episode in play; each item belongs to the one it was built in */
@@ -71,8 +72,12 @@ ST.soot = [];
 function medGlow(x, y, z) { snd('ping', { vol: 0.6 }); snd('radio', { vol: 0.35, delay: 0.1 }); for (let i = 0; i < 10; i++) FX.glow.add({ x: x + rnd(-0.2, 0.2), y: y + rnd(-0.1, 0.2), z: z + rnd(-0.2, 0.2), vy: rnd(0.8, 1.8), life: rnd(0.4, 0.7), s0: 0.3, s1: 0.05, c: [0.4, 1, 0.55], a0: 0.9, a1: 0 }) }
 /* 0.10.0: a field kit flies off a downed man, hangs in the air part of the way to the cop and is gone in five seconds: shoot it for a badge */
 export function dropKit(o, x, y, z) { if (!o || ST.kit) return false; S.add(o); const k = 0.3; ST.kit = { o, p: new V3(x, y, z), a: new V3(x, y, z), b: new V3(x + (cam.position.x - x) * k, Math.max(1.75, cam.position.y + 0.13), z + (cam.position.z - z) * k), t: 0, T: 5 }; o.position.copy(ST.kit.p); return true }
-function stepKit(dt) { const k = ST.kit; if (!k) return; k.t += dt; if (k.t > k.T) { S.remove(k.o); ST.kit = null; return } const u = clamp(k.t / 0.7, 0, 1), e = 1 - (1 - u) ** 2; k.p.lerpVectors(k.a, k.b, e); k.p.y += Math.sin(u * Math.PI) * 0.6 + Math.sin(k.t * 3) * 0.04 * u; k.o.position.copy(k.p); k.o.rotation.set(0.25, k.t * 2.4, 0);
-  k.o.visible = k.t < k.T - 1.2 || (k.t * 9 | 0) % 2 === 0; if (k.o.visible) FX.glow.add({ x: k.p.x, y: k.p.y, z: k.p.z, life: CLOCK.h, s0: 1.5, c: [0.3, 1, 0.5], a0: 0.3, a1: 0.3 }) }
+/* 0.21.0: how a thing in the air shows itself: it tumbles as it is thrown, then faces the cop and rocks gently side to side, instead of spinning like a coin */
+export function present(o, t) { const u = clamp(t / 0.75, 0, 1), w = (1 - u) ** 2, yaw = Math.atan2(cam.position.x - o.position.x, cam.position.z - o.position.z); o.rotation.order = 'YXZ'; o.rotation.set(0.12 + w * 7.5, yaw + 0.42 * Math.sin(t * 1.5) * u + w * 3, 0.1 * Math.sin(t * 1.9) * u) }
+/* a soft light behind it, so it stands off a dark wall; it never washes over the thing itself */
+const _bg = new V3(); export function backGlow(p, c, k = 1) { _bg.subVectors(p, cam.position).normalize().multiplyScalar(0.5).add(p); FX.glow.add({ x: _bg.x, y: _bg.y, z: _bg.z, life: CLOCK.h, s0: 1.7 * k, c, a0: 0.2, a1: 0.2 }) }
+function stepKit(dt) { const k = ST.kit; if (!k) return; k.t += dt; if (k.t > k.T) { S.remove(k.o); ST.kit = null; return } const u = clamp(k.t / 0.7, 0, 1), e = 1 - (1 - u) ** 2; k.p.lerpVectors(k.a, k.b, e); k.p.y += Math.sin(u * Math.PI) * 0.6 + Math.sin(k.t * 2.2) * 0.035 * u; k.o.position.copy(k.p); present(k.o, k.t);
+  k.o.visible = k.t < k.T - 1.2 || (k.t * 9 | 0) % 2 === 0; if (k.o.visible) backGlow(k.p, [0.3, 1, 0.5]) }
 
 // ---------- firebombs ----------
 /* thrown from p at the cop: a slow, high arc (T seconds) that always drops toward the lens, so there is time to shoot it */
@@ -101,19 +106,22 @@ export function stepStage(dt) {
     if (it.kind === 'car' && it.on && it.hp < it.max * 0.6) { it.sm = (it.sm || 0) + dt; if (it.sm > 0.09) { it.sm = 0; FX.smoke.add({ x: it.c.x + (it.nose ? it.nose[0] : 0), y: 1.3, z: it.c.z + (it.nose ? it.nose[1] : 0), vx: rnd(-.2, .2), vy: rnd(1, 1.8), vz: rnd(-.2, .2), life: rnd(1.2, 2), s0: 0.5, s1: 2, c: [0.25, 0.24, 0.24], a0: 0.45, a1: 0, vr: rnd(-.3, .3) }) } }
     if (it.kind === 'load') { if (it.fall !== undefined && it.fall !== null) { if (!it.down) { it.vy += 16 * dt; it.o.position.y -= it.vy * dt; if (it.o.position.y <= it.floor) { it.o.position.y = it.floor; it.down = true; crash(it) } } }
       else { it.o.rotation.z = Math.sin(CLOCK.t * 0.9) * 0.025; it.o.rotation.x = Math.sin(CLOCK.t * 0.7 + 1) * 0.02 } } }
-  for (const m of Object.values(ST.movers)) if (m.t >= 0 && m.t < m.T) { const t0 = m.t; m.t = Math.min(m.T, m.t + dt); const k = m.t / m.T, e = 1 - (1 - k) ** 2.2;   /* in fast, hard on the brakes, the tail stepping out */
-      const u = 1 - e; m.o.position.set(m.to[0] * e + m.from[0] * u, 0, m.to[1] * e + m.from[1] * u); m.o.rotation.y = m.ry0 + (m.ry1 - m.ry0) * clamp((k - 0.35) / 0.65, 0, 1) ** 1.6;
-      m.o.rotation.x = Math.sin(clamp((k - 0.5) * 2, 0, 1) * Math.PI) * 0.035;
-      if (k > 0.35) for (let i = 0; i < 2; i++) if (Math.random() < CLOCK.k) FX.puff.add({ x: m.o.position.x + rnd(-1, 1), y: 0.2, z: m.o.position.z + rnd(-2, 2), vx: rnd(-.6, .6), vy: rnd(0.3, 0.9), vz: rnd(-.6, .6), life: rnd(0.5, 0.9), s0: 0.4, s1: 1.5, c: [0.75, 0.74, 0.72], a0: 0.32, a1: 0, drag: 2 });
-      if (t0 < m.T * 0.3 && m.t >= m.T * 0.3) snd('skid', { vol: 0.75, x: m.to[0], z: m.to[1] });
-      if (m.t >= m.T) { for (const b of m.boxes) b.on = true; m.it.on = true; W.dirty = true; snd('vandoor', { vol: 0.9, x: m.to[0], z: m.to[1] }) } }
+  for (const m of Object.values(ST.movers)) if (m.t >= 0 && m.t < m.T + 1.8) driveIn(m, dt);
   if (ST.lv === 'harbor') for (const o of ST.lights || []) { const ph = (CLOCK.t * 1.7) % 1, red = ph < 0.5, on = (ph % 0.5) < 0.3; if (on) { const c = red ? [1, 0.12, 0.08] : [0.15, 0.35, 1], x = o.x + (red ? -1 : 1) * o.dx, z = o.z + (red ? -1 : 1) * o.dz; FX.glow.add({ x, y: o.y, z, life: CLOCK.h, s0: 1.1, c, a0: 0.9, a1: 0.9 }); FX.glow.add({ x, y: o.y, z, life: CLOCK.h, s0: 3.6, c, a0: 0.16, a1: 0.16 }) } } }
 function crash(it) { const { x, z } = it.c; snd('woodcrash', { vol: 1, x, z }); snd('sub', { vol: 0.6, x, z }); shake(0.4); hitStop(0.06); it.o.rotation.set(0.05, it.r0.y, -0.07);
   for (let i = 0; i < 22; i++) { const a = rnd(0, 6.28), sp = rnd(2, 6); FX.chunks.add({ x: x + rnd(-.5, .5), y: rnd(0.3, 1.3), z: z + rnd(-.5, .5), vx: Math.cos(a) * sp, vy: rnd(2, 6), vz: Math.sin(a) * sp, s: [rnd(0.05, 0.1), rnd(0.02, 0.04), rnd(0.25, 0.6)], col: WOOD, life: rnd(2.5, 4) }) }
   for (let i = 0; i < 16; i++) { const a = rnd(0, 6.28); FX.puff.add({ x, y: 0.3, z, vx: Math.cos(a) * rnd(2, 5), vy: rnd(0.3, 1.2), vz: Math.sin(a) * rnd(2, 5), life: rnd(0.8, 1.5), s0: 0.8, s1: 2.8, c: [0.62, 0.56, 0.48], a0: 0.6, a1: 0, drag: 2.5, fade: 0.1 }) }
   ST.stats.blasts++; const n = blastCrooks(x, 0.8, z, 2.5); ST.hook.onBlast && ST.hook.onBlast(it, n) }
 const WOOD = new THREE.Color(0x9a7346);
-export function sendMover(id) { const m = ST.movers[id]; if (!m || m.t >= 0) return; m.t = 0; m.o.visible = true; m.o.position.set(m.from[0], 0, m.from[1]); m.o.rotation.set(0, m.ry0, 0) }
+/* 0.21.0 (Jacob: "the truck driving out looks bad"): it used to slide along a straight line with its tail swinging round on its own. Now it is driven: in at speed along a curve, nose first,
+   then hard on the brakes, wheels turning until they lock, the nose diving, the body leaning out of the bend and rocking back on its springs once it has stopped */
+function driveIn(m, dt) { const t0 = m.t, D = m.dr, end = m.T - m.v0 / m.a; m.t += dt; const t = Math.min(m.t, m.T), braking = t > end && t < m.T, v = t >= m.T ? 0 : t < end ? m.v0 : m.a * (m.T - t), s = t < end ? m.v0 * t : m.path.L - 0.5 * m.a * (m.T - t) ** 2, w = m.path.at(s), w0 = m.yaw;
+  const dy = v > 0.3 ? (w.yaw - w0) / Math.max(dt, 1e-3) : 0; m.yaw = w.yaw; m.o.position.set(w.x, 0, w.z); m.o.rotation.set(0, w.yaw, 0); m.lat = (m.lat || 0) + (v * dy - (m.lat || 0)) * Math.min(1, dt * 12);
+  sway(D, braking ? -m.a : 0, m.lat, dt); const bite = braking ? clamp(1 - (t - end) * 2.2, 0.12, 1) : 1; roll(D, v * dt * bite, v > 1 ? Math.atan(3.6 * dy / Math.max(v, 3)) : D.wheels.length ? D.wheels[D.wheels.length - 1].o.rotation.y : 0, m.k);
+  if (v > 2) { const c = Math.cos(w.yaw), q = Math.sin(w.yaw); for (const z of braking ? [-2.1, 2.1] : [-2.1]) for (const x of [-0.85, 0.85]) if (Math.random() < CLOCK.k * (braking ? 0.9 : 0.3)) FX.puff.add({ x: w.x + c * x + q * z + rnd(-.15, .15), y: 0.15, z: w.z - q * x + c * z + rnd(-.15, .15), vx: q * v * 0.18 + rnd(-.5, .5), vy: rnd(0.3, 0.9), vz: c * v * 0.18 + rnd(-.5, .5), life: rnd(0.6, 1.2), s0: 0.3, s1: braking ? 1.9 : 1.1, c: [0.78, 0.77, 0.75], a0: braking ? 0.36 : 0.16, a1: 0, drag: 2, fade: 0.1 }) }
+  if (t0 < end && m.t >= end) snd('skid', { vol: 0.85, x: m.to[0], z: m.to[1] });
+  if (t0 < m.T && m.t >= m.T) { for (const b of m.boxes) b.on = true; m.it.on = true; W.dirty = true; snd('land', { vol: 0.5, rate: 0.7, x: m.to[0], z: m.to[1] }); snd('vandoor', { vol: 0.9, x: m.to[0], z: m.to[1], delay: 0.15 }) } }
+export function sendMover(id) { const m = ST.movers[id]; if (!m || m.t >= 0) return; m.t = 0; m.lat = 0; still(m.dr); const w = m.path.at(0); m.yaw = w.yaw; m.o.visible = true; m.o.position.set(w.x, 0, w.z); m.o.rotation.set(0, w.yaw, 0) }
 export function resetStage() { for (const b of ST.bottles) S.remove(b.o); ST.bottles.length = 0; if (ST.kit) { S.remove(ST.kit.o); ST.kit = null } ST.stats.blasts = 0;
   for (const it of ST.items) { if (it.fire) { const i = W.fires.indexOf(it.fire); if (i >= 0) W.fires.splice(i, 1); it.fire = null } if (it.kind === 'car') char(it, false);
     it.on = true; it.hp = it.max; it.chain = 0; it.o.visible = true; it.fall = null; it.down = false; it.o.position.copy(it.p0); it.o.rotation.copy(it.r0); if (it.box) it.box.on = true }

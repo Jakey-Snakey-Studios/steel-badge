@@ -6,9 +6,10 @@ import { FX, airBlast, explosion, carBlast, sparks, flash, shockwave } from './f
 import { entering, weakShown } from './scenes.js';
 import { snd, strike, loopSnd, duck } from './audio.js';
 import { H, ALT } from './heli.js';
-import { newTruck, stepTruck, hitTruck, PARTS3 } from './truck.js';
+import { newTruck, stepTruck, hitTruck, PARTS3, COME } from './truck.js';
 import { lineTruck, OX3 } from './line.js';
 import { spawnCrook, crooksLeft } from './crooks.js';
+import { rigWheels, sway, roll, still } from './drive.js';
 
 const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), _c = new V3(), SC = 1.18, UP = new V3(0, 1, 0);
 let T = null, O = null, loop = null, muz = 0, burst = 0, from = 'portF', sm = 0, fall = 0, lz = 0, lx = 0, rock = 0, rv = 0, gun = null;
@@ -17,9 +18,9 @@ const at = (k, out) => { const p = PARTS3[k] || PARTS3.side; return out.set(p[0]
 function roofGun() { const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x3a4048, roughness: 0.45, metalness: 0.7 }), d = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.4, metalness: 0.8 }), add = (geo, mat, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o) };
   add(new THREE.CylinderGeometry(0.42, 0.46, 0.16, 28), m, 0, 0.08, 0); add(new THREE.BoxGeometry(0.9, 0.5, 0.05), m, 0, 0.45, 0.28, -0.18); add(new THREE.BoxGeometry(0.3, 0.26, 0.6), m, 0, 0.42, -0.05); for (const x of [-0.11, 0.11]) add(new THREE.CylinderGeometry(0.035, 0.035, 1.05, 14), d, x, 0.45, 0.72, Math.PI / 2); return g }
 
-export function startTruck(easy) { O = lineTruck(); if (!O) return null; ALT.b = BOSS; fall = 0; rock = rv = 0; burst = 0; T = newTruck(easy, on); O.visible = true; O.scale.setScalar(SC); lx = T.x; lz = T.z; if (!gun) { gun = roofGun(); O.add(gun) } gun.visible = false; gun.position.set(0, 2.62 - 0.6, -0.3); restore();
+export function startTruck(easy) { O = lineTruck(); if (!O) return null; ALT.b = BOSS; fall = 0; rock = rv = 0; burst = 0; T = newTruck(easy, on); O.visible = true; O.scale.setScalar(SC); lx = T.x; lz = T.z; const D = O.userData.drive || (O.userData.drive = rigWheels(O, /^Wheel.?back/)); still(D); BOSS.v = BOSS.lat = 0; BOSS.yw = T.yaw; if (!gun) { gun = roofGun(); D.body.add(gun) } gun.visible = false; gun.position.set(0, 2.62 - 0.6, -0.3); restore();
   Object.assign(H, { on: true, easy, st: 'enter', t: 0, n: 0, rage: false, ring: 0 }); H.rk.length = 0; H.p.set(OX3 + T.x, 1.4, T.z); H.e = { D: { boss: true, score: 25000, heli: true, truck: true }, hp: T.hp, max: T.max, x: H.p.x, y: 0, z: H.p.z, alive: true, c: { zb: {} }, heli: true };
-  if (!loop) loop = loopSnd('trkloop', 0); snd('skid', { vol: 0.8, delay: 1.6 }); return H.e }
+  if (!loop) loop = loopSnd('trkloop', 0); snd('skid', { vol: 0.9, delay: Math.max(0, COME - 1.7) }); return H.e }
 /* burnt paint on the wreck, clean again for the next run */
 const SOOT = new THREE.MeshStandardMaterial({ color: 0x3a342e, roughness: 0.95, metalness: 0.2 });
 function burn() { O.traverse(o => { if (o.isMesh && !o.userData.m0 && !o.userData.keep) { o.userData.m0 = o.material; o.material = SOOT } }) } function restore() { O.traverse(o => { if (o.userData.m0) { o.material = o.userData.m0; o.userData.m0 = null } }) }
@@ -36,16 +37,24 @@ function on(name, d) { const h = H.hook;
   else if (name === 'crash') { fall = 1; burn(); const x = OX3 + T.x, z = T.z; carBlast(x, z, 2); explosion(x - 1.5, z + 1, 1.4, { loud: true }); shockwave(x, z, 9); snd('carboom', { vol: 1, gap: 0 }); snd('sub', { vol: 1, gap: 0 }); shake(0.8); duck(0.3, 1.6); for (let i = 0; i < 22; i++) { const a = rnd(0, 6.28), s = rnd(3, 10); FX.chunks.add({ x, y: 1.4, z, vx: Math.cos(a) * s, vy: rnd(4, 9), vz: Math.sin(a) * s, s: [rnd(0.08, 0.25), rnd(0.02, 0.06), rnd(0.3, 0.9)], col: DARK, life: rnd(3, 5) }) } h.onCrash && h.onCrash() } }
 const DARK = new THREE.Color(0x26282a);
 
+/* the hull in the model's own metres: half width, then bottom, top, tail and nose: the armoured body, and the lower bonnet */
+const HULL = [[1.3, 0.35, 2.66, -3.1, 1.75], [1.15, 0.45, 1.95, 1.75, 3.05]];
+function slab(o, d, x, y0, y1, z0, z1) { let a = 0, b = 1e9; for (const [p, v, l, h] of [[o.x, d.x, -x, x], [o.y, d.y, y0, y1], [o.z, d.z, z0, z1]]) { if (Math.abs(v) < 1e-7) { if (p < l || p > h) return 1e9; continue } let s = (l - p) / v, e = (h - p) / v; if (s > e) [s, e] = [e, s]; a = Math.max(a, s); b = Math.min(b, e); if (a > b) return 1e9 } return a }
 const BOSS = {
   part(k, out) { return at(k === 'gun' ? T.aim || 'side' : k === 'engL' || k === 'engR' ? 'engine' : k, out) },
-  pick(o, d, maxT, k = 1) { if (!H.on || H.st === 'down' || !T) return null; let best = null; for (const n in PARTS3) { if (n === 'roof' && !gun.visible) continue; at(n, _a).sub(o); const t = _a.dot(d); if (t < 1 || t > maxT + 3) continue; const r = PARTS3[n][3] * SC * k * (n === T.aim ? 1.25 : 1), m = _a.lengthSq() - t * t; if (m > r * r) continue; const s = Math.max(0.5, t - Math.sqrt(r * r - m)), w = s - (n === T.aim ? 6 : n === 'engine' ? 2 : 0); if (!best || w < best.w) best = { t: s, w, heli: true, part: [n] } } return best },
+  /* 0.21.0: the hull is the truck's own box, turned with it (two big spheres stood well out into the air beside it); the weak spots stay round and a little generous */
+  pick(o, d, maxT, k = 1) { if (!H.on || H.st === 'down' || !T) return null; let best = null; const put = (n, s) => { const w = s - (n === T.aim ? 6 : n === 'engine' ? 2 : 0); if (!best || w < best.w) best = { t: s, w, heli: true, part: [n] } };
+    for (const n in PARTS3) { if (n === 'side' || n === 'cab' || n === 'roof' && !gun.visible) continue; at(n, _a).sub(o); const t = _a.dot(d); if (t < 1 || t > maxT + 3) continue; const r = PARTS3[n][3] * SC * k * (n === T.aim ? 1.15 : 1), m = _a.lengthSq() - t * t; if (m <= r * r) put(n, Math.max(0.5, t - Math.sqrt(r * r - m))) }
+    _a.copy(o).sub(_c.set(OX3 + T.x, 0, T.z)).applyAxisAngle(UP, -T.yaw).divideScalar(SC); _b.copy(d).applyAxisAngle(UP, -T.yaw); let t = 1e9; for (const [x, y0, y1, z0, z1] of HULL) t = Math.min(t, slab(_a, _b, x, y0, y1, z0, z1) * SC); if (t > 1 && t < maxT + 3) put('side', t); return best },
   hit(q, o, d) { const x = o.x + d.x * q.t, y = o.y + d.y * q.t, z = o.z + d.z * q.t, n = q.part[0], eng = n === 'engine'; sparks(x, y, z, eng ? 16 : 9, eng ? [1, 0.6, 0.25] : [1, 0.85, 0.5], 9); strike('metal', x, z); if (eng) snd('hitcar', { vol: 0.5, x, z, gap: 0.05 }); rv += rnd(-0.03, 0.03); hitTruck(T, n, 1, q.stall || 0); H.e.hp = T.hp; H.hook.onHit && H.hook.onHit(H.e) },
   calm() { if (H.on && T.st !== 'down' && T.st !== 'enter' && T.st !== 'crew') { T.st = 'idle'; T.t = -1; T.fx = T.x; T.fz = T.z; T.fy = T.yaw; T.ring = 0; T.aim = null; H.ring = 0 } },
   reset() { ALT.b = null; T = null; if (O) { restore(); O.visible = false } if (loop) { loop.stop(); loop = null } },
   step(dt) { if (!T) return; H.t = T.t; if (T.done) { smoke(dt); return } at('side', _b).project(cam); const seen = _b.z < 1 && Math.abs(_b.x) < 0.9; T.hold = entering(); if (weakShown()) { at('engine', _a); FX.glow.add({ x: _a.x, y: _a.y, z: _a.z + 0.15, life: CLOCK.h, s0: 1.1 + 0.35 * Math.sin(CLOCK.t * 9), c: [1, 0.8, 0.35], a0: 0.9, a1: 0.5 }) } stepTruck(T, dt, seen, crooksLeft()); H.n = T.n; H.e.hp = T.hp; H.ring = T.aim ? T.ring : 0; H.st = T.st === 'down' ? 'down' : T.st === 'enter' ? 'enter' : T.aim ? 'gun' : 'hover';
     /* weight: it leans back as it pulls away and dips its nose as it brakes, and rocks on its springs when something heavy lands */
-    const v = Math.hypot(T.x - lx, T.z - lz) / Math.max(dt, 1e-3); lx = T.x; lz = T.z; const acc = clamp((v - (BOSS.v || 0)) / Math.max(dt, 1e-3), -14, 14); BOSS.v = v; BOSS.p = (BOSS.p || 0) + (-acc * 0.0035 - (BOSS.p || 0)) * Math.min(1, dt * 6); rv += (-rock * 60 - rv * 5) * dt; rock += rv * dt;
-    O.position.set(OX3 + T.x, 0, T.z); O.rotation.set(0, T.yaw, 0); O.rotateX(BOSS.p + (v > 0.5 ? Math.sin(CLOCK.t * 23) * 0.002 : Math.sin(CLOCK.t * 31) * 0.0008)); O.rotateZ(clamp(rock, -0.05, 0.05)); H.p.set(OX3 + T.x, 1.4, T.z); H.e.x = H.p.x; H.e.z = H.p.z;
+    /* 0.21.0: forward and sideways pull worked out from how it really moved, fed to the body's springs (drive.js); the wheels turn and steer with it */
+    const D = O.userData.drive, mx = T.x - lx, mz = T.z - lz, q = Math.max(dt, 1e-3), go = (mx * Math.sin(T.yaw) + mz * Math.cos(T.yaw)) / q, v = Math.hypot(mx, mz) / q; lx = T.x; lz = T.z; const dy = clamp((T.yaw - BOSS.yw) / q, -4, 4), e = Math.min(1, dt * 10); BOSS.yw = T.yaw;
+    const acc = clamp((go - BOSS.v) / q, -15, 15); BOSS.v = go; BOSS.acc = (BOSS.acc || 0) + (acc - (BOSS.acc || 0)) * e; BOSS.lat = (BOSS.lat || 0) + (clamp(go * dy, -15, 15) - (BOSS.lat || 0)) * e; rv += (-rock * 60 - rv * 5) * dt; rock += rv * dt; sway(D, BOSS.acc, BOSS.lat, dt); roll(D, go * dt, v > 1 ? Math.atan(4.4 * dy / Math.max(Math.abs(go), 4)) * Math.sign(go || 1) : 0, SC);
+    D.body.rotation.x += v > 0.5 ? Math.sin(CLOCK.t * 23) * 0.002 : Math.sin(CLOCK.t * 31) * 0.0008; D.body.rotation.z += clamp(rock, -0.05, 0.05); O.position.set(OX3 + T.x, 0, T.z); O.rotation.set(0, T.yaw, 0); H.p.set(OX3 + T.x, 1.4, T.z); H.e.x = H.p.x; H.e.z = H.p.z;
     if (gun.visible) { gun.position.y += (2.62 - gun.position.y) * Math.min(1, dt * 5); gun.rotation.y = Math.atan2(cam.position.x - H.p.x, cam.position.z - H.p.z) - T.yaw }
     if (loop) loop.vol(0.35 + Math.min(0.6, v * 0.08), clamp((H.p.x - cam.position.x) / 20, -0.6, 0.6));
     if (v > 3) for (let i = 0; i < 2; i++) if (Math.random() < CLOCK.k) { /* spray off the rear wheels, dark like the wet yard */ const u = (i ? 0.95 : -0.95) + rnd(-.15, .15), c = Math.cos(T.yaw), s = Math.sin(T.yaw); FX.puff.add({ x: H.p.x + c * u - s * 1.9, y: 0.2, z: H.p.z - s * u - c * 1.9, vx: rnd(-.6, .6), vy: rnd(0.3, 0.9), vz: rnd(-.6, .6), life: rnd(0.5, 0.9), s0: 0.3, s1: 1.5, c: [0.34, 0.36, 0.4], a0: 0.3, a1: 0, drag: 2 }) }

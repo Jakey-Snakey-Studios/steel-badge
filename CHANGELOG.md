@@ -1,5 +1,14 @@
 # Steel Badge Changelog
 
+## 0.21.0 Heavy Hits (1 Jan 2027, Jacob: "hit box feels off, did we mess with the aim mechanic here? ... more impact, heavier body reactions to shots")
+- **Aim:** 0.20.0 had blown the hit areas up 1.3 times and bent near misses onto the middle of a bone. Now a shot is tested against the man's own drawn triangles in his current pose (`src/body.js`). An arm held in front no longer saves the head or chest behind it. The pistol's small random spread is gone. A miss by 1.8% of the screen's height still counts (3.2% on Easy, 1.8% more in Light Gun Mode) and lands on the edge it passed.
+- **Laser sight removed**, for both players.
+- **Reactions:** the whole body is knocked back, tipped and turned, bones swing further and settle slower, kills are carried back along the ground, and the landing jars the body and lifts dust. Recorded body blows and a short dark spray sit under each hit.
+- **Ammo (working names):** Magnum, Buckshot, High-Ex, Incendiary. Ricochet, Stun Arc, Triple Shot and Armor Piercing are gone.
+- **Pickups:** a real model for each round, in its own paint, thrown with a tumble. No tint, no coin spin.
+- **Van (The Gate) and armored truck (Midnight Line):** driven along a curve with turning wheels, braking, body lean and tyre smoke (`src/drive.js`). The truck's hull is now its own box to a shot, not two big balls.
+- **Checks:** `tools/qa/heavy.mjs`, `tools/qa/rounds.mjs`.
+
 ## 0.20.2 Menus That Fit (live 1 Jan 2027, small fix; Jacob: "Steel badge menu is too big and goes off the screen fix it")
 - **The title fits** at all 11 sizes checked, from 844x390 to 3440x1440, with Light Gun Mode on and off. The logo started up to 119 px above the screen. Episodes, difficulty and the small buttons share one width, the small buttons stand three in a row, and the logo is a little smaller. The big light gun buttons keep their size.
 - **The gold plate is the button the shot presses.** With a saved calibration, `:hover` followed the uncorrected gun and lit a neighbour.

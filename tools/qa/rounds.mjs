@@ -15,17 +15,17 @@ try { const pg = await br.newPage({ viewport: SW ? { width: 480, height: 270 } :
     window.aim = v => { const p = v.clone().project(D.cam); D.AIM.x = (p.x + 1) / 2 * innerWidth; D.AIM.y = (1 - p.y) / 2 * innerHeight };
     window.at = e => { const v = new V(); e.c.spine.getWorldPosition(v); aim(v) };
     window.st = () => M.map(e => e.alive ? 'up' : e.state === 'surrender' ? 'gave up' : 'down') });
-  const row = [['thug', -2.6], ['suit', -1.0], ['thug', 0.9], ['guard', 2.4]], want = { hex: 3, inc: 2, ap: 1, ric: 3, arc: 4, tri: 3 };
+  const row = [['thug', -2.6], ['suit', -1.0], ['thug', 0.9], ['guard', 2.4]], want = { hex: 3, inc: 2, ap: 1, tri: 1 };
   for (const k of Object.keys(want)) { await pg.evaluate(([k, row]) => { window.row(row); __da.loadRound(k); run(1); at(M[1]); __da.fire() }, [k, row]);
     if (!SW) for (const [i, n] of [[0, 1], [1, 3], [2, 6], [3, 14], [4, 60]]) { await pg.evaluate(n => run(n, true), n); await pg.screenshot({ path: `${OUT}/${k}${i}.jpg`, type: 'jpeg', quality: 86 }) } else await pg.evaluate(() => run(90));
     const s = await pg.evaluate(() => ({ s: st(), n: __da.SP.n })); ok(s.s.filter(x => x !== 'up').length >= want[k], k, s.s.join(', '), '| shots left', s.n) }
-  /* armour piercing: three men in a line behind one another, and through cover */
+  /* the magnum: three men in a line behind one another, and through cover */
   let s = await pg.evaluate(() => { row([['thug', 0], ['suit', 0.05, 2], ['guard', -0.05, 4]]); __da.loadRound('ap'); at(M[0]); __da.fire(); run(30); const a = st(); return a }); ok(s.filter(x => x !== 'up').length >= 3, 'ap in line', s.join(', '));
   /* a civilian next to the target is never hurt by the spread */
   for (const k of Object.keys(want)) { s = await pg.evaluate(k => { row([['thug', 0], ['thug', 1.0]]); M[1].D = Object.assign({}, M[1].D, { civ: true }); const l = __da.P.lives; __da.loadRound(k); at(M[0]); __da.fire(); run(80); return [st(), __da.P.lives - l] }, k); ok(s[0][1] === 'up' && s[1] === 0, 'civilian beside', k, s[0].join(', '), 'lives', s[1]) }
   /* a whole box at the boss (40 points) */
   for (const k of Object.keys(want)) { s = await pg.evaluate(k => { row([['boss', 0]]); const b = M[0], h = b.hp; __da.loadRound(k); let n = 0; while (__da.SP.k && b.alive && n++ < 20) { at(b); __da.fire(); run(20) } run(60); return [h, +b.hp.toFixed(1), n] }, k); ok(s[1] > 0 && s[0] - s[1] >= 6 && s[0] - s[1] <= 26, 'boss', k, 'takes', (s[0] - s[1]).toFixed(1), 'in', s[2], 'shots') }
-  /* the box: drops, is shot, loads; the magazine under it is full when it runs dry; all six before a repeat; the gap between boxes */
-  s = await pg.evaluate(() => { const D = __da; row([['thug', 0]]); D.SP.k = null; D.SP.n = 0; D.GS.mag = 1; D.dropCap(M[0].x + 1, 1.2, M[0].z, 'arc'); run(60); const lab = document.getElementById('capl').textContent; aim(D.SP.cap.p); D.fire(); const k = D.SP.k; for (let i = 0; i < 20 && D.SP.k; i++) { D.AIM.y = innerHeight * 0.95; D.fire(); run(12) } return [lab, k, D.GS.mag, D.SP.k, document.getElementById('wn').textContent] }); ok(s[1] === 'arc' && s[2] === 6 && !s[3], 'box', JSON.stringify(s));
-  s = await pg.evaluate(() => { const D = __da; D.SP.bag = []; const l = []; for (let i = 0; i < 12; i++) { D.SP.k = null; D.dropCap(M[0].x, 1.2, M[0].z); l.push(D.SP.cap.k); run(400) } return l }); ok(new Set(s.slice(0, 6)).size === 6 && new Set(s.slice(6)).size === 6 && s[5] !== s[6], 'order', s.join(' '));
+  /* the box: drops, is shot, loads; the magazine under it is full when it runs dry; all four before a repeat; the gap between boxes */
+  s = await pg.evaluate(() => { const D = __da; row([['thug', 0]]); D.SP.k = null; D.SP.n = 0; D.GS.mag = 1; D.dropCap(M[0].x + 1, 1.2, M[0].z, 'ap'); run(60); const lab = document.getElementById('capl').textContent; aim(D.SP.cap.p); D.fire(); const k = D.SP.k; for (let i = 0; i < 20 && D.SP.k; i++) { D.AIM.y = innerHeight * 0.95; D.fire(); run(12) } return [lab, k, D.GS.mag, D.SP.k, document.getElementById('wn').textContent] }); ok(s[1] === 'ap' && s[2] === 6 && !s[3], 'box', JSON.stringify(s));
+  s = await pg.evaluate(() => { const D = __da; D.SP.bag = []; const l = []; for (let i = 0; i < 12; i++) { D.SP.k = null; D.dropCap(M[0].x, 1.2, M[0].z); l.push(D.SP.cap.k); run(400) } return l }); ok([0, 4, 8].every(i => new Set(s.slice(i, i + 4)).size === 4) && s[3] !== s[4] && s[7] !== s[8], 'order', s.join(' '));
   console.log(bad ? bad + ' FAILED' : 'all ok', 'errors', errs.slice(0, 4)) } finally { await br.close(); srv.close() } process.exit(bad || errs.length ? 1 : 0);

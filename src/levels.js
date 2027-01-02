@@ -42,7 +42,7 @@ export const LEVELS = [
           { t: 1.6, k: 'thug', to: [3.9, 29.6], door: 'hut' },
           { t: 2.6, k: 'thug', from: [-4.2, 22.4], to: [-4.0, 24.2], y: 2.6, climb: true }] },
         { look: [0.8, 20], ev: [{ t: 0.1, k: 'van' }], acts: [
-          { t: 2.0, k: 'thug', from: [-1.5, 25.0], via: [[1.0, 26.2]], to: [2.9, 28.4], run: true },
+          { t: 2.4, k: 'thug', from: [-1.5, 25.0], via: [[1.0, 26.2]], to: [2.9, 28.4], run: true },
           { t: 2.6, k: 'thug', to: [4.2, 30.4], door: 'hut' },
           { t: 3.3, k: 'suit', from: [5.2, 19.8], via: [[2.6, 20.0]], to: [2.2, 25.4], run: true },
           { t: 4.2, k: 'guard', from: [-1.5, 25.0], via: [[0.8, 26.3]], to: [2.7, 26.4], run: true }] },   /* 0.21.0: in the gap between the other two, not behind one of them */

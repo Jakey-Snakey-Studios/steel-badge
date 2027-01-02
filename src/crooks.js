@@ -7,7 +7,8 @@ import { THREE, S, cam, rnd, clamp, opt, hitStop, shake, CLOCK } from './core.js
 import { template, rig, play, TPL, strideTs, clipLen, HITLIGHT, lend } from './cast.js';
 import { snd, impact } from './audio.js';
 import { W } from './world.js';
-import { sparks, FX, muzzleLight, burst, impactHit, armourHit, plateHit, aimBeam, beam, flash } from './fx.js';
+import { rayBody, nearBody } from './body.js';
+import { sparks, FX, mist, muzzleLight, burst, impactHit, armourHit, plateHit, aimBeam, beam, flash } from './fx.js';
 
 const V3 = THREE.Vector3;
 /* who is who: model variants, hits to drop, lock-on time (s; 0.3.0: all inside the genre's measured 1.2-1.7 s), score. armour halves torso damage. tint: clothing colour variants */
@@ -170,7 +171,7 @@ export function spawnCrook(a) {
   /* the retro rig has one torso bone and no neck: chest and gut both ride the Spine, the neck is the head's base */
   if (!c.bn.Spine2 && c.bn.Spine) { c.bn.Spine1 = c.bn.Spine2 = c.bn.Spine; if (!c.bn.Neck) c.bn.Neck = c.bn.Head }
   const named = re => c.bn[re.source.replace(/[\^$]/g, '')];
-  /* hit zones: a marker at the middle of each zone's bone, so the ray, the rings and the aim assist all aim at flesh */
+  /* hit zones: a marker at the middle of each zone's bone, for the rings, the labels and the powered rounds */
   c.zb = {}; c.zbone = {};
   for (const [n, re, cre] of ZONES) { const b = named(re); if (!b) continue; c.zbone[n] = b;
     const mk = new THREE.Object3D(); b.add(mk);
@@ -255,25 +256,24 @@ const _gu = new V3(0, -1, 0), _gf = new V3();
 function gripEdge(e, x, z, wr, wl, up, y = 0) { const bn = e.c.bn, fx = e.gx, fz = e.gz; if (wr < 0.02 && wl < 0.02) return; e.c.root.updateMatrixWorld(true); _gf.set(fx, up ? 0.05 : -0.15, fz);
   for (const [sd, k, w] of [['Right', -0.25, wr], ['Left', 0.25, wl]]) { if (w < 0.02) continue; ik2(bn[sd + 'Arm'], bn[sd + 'ForeArm'], bn[sd + 'Hand'], _ht.set(x + fz * k - fx * 0.06, e.y + y + 0.07, z - fx * k - fz * 0.06), _hp.set(fz * k * 4 - (up ? fx : 0), up ? 0.9 : -0.5, -fx * k * 4 - (up ? fz : 0)), w); if (e.c.hands && e.c.hands[sd]) turnHand(e, sd, _gf, _gu, w) } }
 
-// ---------- the ray: nearest zone of any crook along o + d t ----------
+// ---------- the ray: the nearest man along o + d t, on his own drawn shape (body.js) ----------
 const _b = new V3(), _w = new V3();
-/* 0.4.1: hit areas scale (Easy mode makes them 30% bigger; the gun hand stays the same so body shots still land on the body) */
-export const HIT = { k: 1, tf: 0 };   /* tf: tan of half the view angle, set by the game: far crooks' body zones never shrink below about 2.2% of the screen height */
-export function crookRay(o, d, maxT, not = null) {   /* not: men a piercing round has already been through */
-  let best = null;
-  for (const e of CR) { if (e.state === 'gone' || e.state === 'wait' || (e.state === 'rope' && e.t <= 0.3) || (!e.alive && !e.fall) || (not && not.has(e))) continue; if (e.fall && e.lift < -0.05) continue;
-    const sc = e.D.h ? e.D.h / 1.8 : 1;
-    for (const [n, , , r0] of ZONES) { const b = e.c.zb[n]; if (!b) continue; if (n === 'fist' && (!e.gun || !e.gun.visible)) continue;
-      b.getWorldPosition(_b); const r1 = r0 * sc * (e.fall ? 1.25 : 1) * (n === 'fist' ? (e.bomb ? 1.7 : 1) : HIT.k); _w.subVectors(_b, o); const t = _w.dot(d); if (t < 0.3 || t > maxT) continue;
-      let r = r1; if (HIT.tf && (n === 'chest' || n === 'gut' || n === 'hips' || n === 'head')) r = Math.max(r, t * HIT.tf * 2 * 0.022 * (n === 'head' ? 0.7 : 1));
-      const q = _w.lengthSq() - t * t; if (q > r * r) continue; const tin = t - Math.sqrt(r * r - q);
-      /* the fist wins only on a near-direct hit, so a body shot past the hand still lands on the body */
-      const score = tin - (n === 'fist' ? 0.05 : 0); if (!best || score < best.s) best = { e, zone: n, t: tin, s: score, p: o.clone().addScaledVector(d, tin) } } }
-  return best;
-}
+/* k: how much bigger than they look the things that are not men are to a shot (bottles, kits, ammo, the big bosses' weak spots). m: how near a miss still counts on a man, as a share of the screen's height.
+   tf: tan of half the view angle, set by the game */
+export const HIT = { k: 1, m: 0.02, tf: 0 };
+const shootableMan = (e, not) => !(e.state === 'gone' || e.state === 'wait' || (e.state === 'rope' && e.t <= 0.3) || (!e.alive && !e.fall) || (not && not.has(e)) || (e.fall && e.lift < -0.05));
+export function crookRay(o, d, maxT, not = null) {   /* not: men a round has already been through */
+  let best = null; for (const e of CR) { if (!shootableMan(e, not)) continue; const h = rayBody(e, o, d, best ? best.t : maxT); if (h && (!best || h.t < best.t)) best = { e, zone: h.zone, t: h.t, p: o.clone().addScaledVector(d, h.t) } }
+  return best }
+/* the man whose outline the shot passed closest to, if it is close enough; see(p): can the camera see that point? Never a civilian, never a man already down */
+export function crookNear(o, d, maxT, see) { const L = [], m = HIT.m * 2 * HIT.tf; for (const e of CR) { if (!e.alive || e.D.civ || !shootableMan(e)) continue; const h = nearBody(e, o, d, maxT, m); if (h) L.push({ e, ...h }) }
+  return L.sort((a, b) => a.r - b.r).find(h => see(h.p)) || null }
 
 // ---------- impacts: a directional reaction clip, a spring on the struck bone, a shove on the body, a stop in time, a strike at the hit point ----------
 const UP = new V3(0, 1, 0), _ax = new V3(), _q = new THREE.Quaternion();
+/* 0.21.0 (Jacob: "more impact, heavier body reactions to shots"): bones swing further and come back slower, and the whole man is knocked: lean tips him away from the round and turns him round the shoulder it struck */
+function lean(e, dir, v, twist = 0) { const l = local(e, dir), q = e.lean || (e.lean = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0 }); q.vx += l.z * v; q.vz -= l.x * v; q.vy += twist }
+function stepLean(e, dt) { const q = e.lean; if (!q) return; for (let t = dt; t > 1e-5; t -= 0.01) { const h = Math.min(t, 0.01); for (const [a, v] of [['x', 'vx'], ['z', 'vz'], ['y', 'vy']]) { q[v] += (-70 * q[a] - 9.5 * q[v]) * h; q[a] += q[v] * h } } const k = Math.hypot(q.x, q.z); if (k > 0.34) { q.x *= 0.34 / k; q.z *= 0.34 / k } q.y = clamp(q.y, -0.6, 0.6) }
 function kick(e, b, worldAxis, v) { if (!b) return; b.getWorldQuaternion(_q); const ax = worldAxis.clone().applyQuaternion(_q.invert()).normalize(); e.kicks.push({ b, ax, a: 0, v }) }
 /* the shove in the body's own frame: x = his left, z = the way he faces */
 function local(e, dir) { const c = Math.cos(e.face), s = Math.sin(e.face); return { x: dir.x * c - dir.z * s, z: dir.x * s + dir.z * c } }
@@ -290,8 +290,8 @@ function deathClip(e, dir, z) {
   return best || 'die_f' }
 function jolt(e, dir, side, z, power, p) { const f = e.fall; if (!f) return;
   /* every round on a falling or fallen body: a shove, springs on the struck bone, chest and head, the lying clock reset, a juggle */
-  if (e.y < 0.5) { f.vx += dir.x * 0.9 * power; f.vz += dir.z * 0.9 * power }   /* a shove along the ground only: no upward launch (0.3.0) */
-  const zb = e.c.zbone; kick(e, zb[z] || zb.chest, side, 18); kick(e, zb.chest, side, 10); kick(e, zb.head, side, 13); kick(e, zb.hips, UP, rnd(-6, 6));
+  if (e.y < 0.5) { f.vx += dir.x * 1.3 * power; f.vz += dir.z * 1.3 * power }   /* a shove along the ground only: no upward launch (0.3.0) */
+  const zb = e.c.zbone; kick(e, zb[z] || zb.chest, side, 17); kick(e, zb.chest, side, 9); kick(e, zb.head, side, 13); kick(e, zb.hips, UP, rnd(-6, 6));
   f.rest = 0; f.vt = 0; e.melt = e.sink = 0; if (e.noSh) { e.noSh = false; e.c.root.traverse(o => { o.castShadow = !!o.isMesh }) } e.c.root.visible = true; e.juggle++; hitStop(0.02); HOOK.onJuggle && HOOK.onJuggle(e, e.juggle, p) }
 let hlFade = 9;
 export function hitCrook(h, d, dmg = 1, power = 1) {
@@ -302,10 +302,12 @@ export function hitCrook(h, d, dmg = 1, power = 1) {
   if (e.D.armour) { glow = 0.85 + 0.55 * armourHit(e, p.x, p.y, p.z, far, z === 'head'); hlFade = 6; plateHit(p.x, p.y, p.z, far) }   /* 0.8.8: SWAT and the boss: needles and a glow that build up under fire */
   else impactHit(p.x, p.y, p.z, far, z === 'head', dir.x, dir.z);
   HITLIGHT.value.set(p.x, p.y, p.z, glow);
+  if (z !== 'fist' && !(e.D.armour && z !== 'head')) mist(p.x, p.y, p.z, d.x, d.y, d.z, !!e.D.alien, z === 'head' ? 1.25 : 1);
   // the strike at the hit point
   if (z === 'fist') { sparks(p.x, p.y, p.z, 8, [1, 0.85, 0.45], 7); snd('bric', { vol: 0.5, x: p.x, z: p.z }); impact('metal', p.x, p.z) }
   else { const o = { x: p.x, z: p.z, gap: 0.03, max: 4 };   /* 0.15.0: the sound tells you what you hit: armour rings, a head cracks, a body thumps */
-    if (e.D.armour && z !== 'head') snd('plate', { ...o, vol: 0.75 }); else if (z === 'head') snd('head', { ...o, vol: 0.95 }); else { snd('body', { ...o, vol: 0.8 }); impact('flesh', p.x, p.z) } }
+    if (e.D.armour && z !== 'head') snd('plate', { ...o, vol: 0.75 }); else if (z === 'head') snd('head', { ...o, vol: 0.95 }); else { snd('body', { ...o, vol: 0.95 }); impact('flesh', p.x, p.z) }
+    if (e.alive) snd('thump', { x: p.x, z: p.z, gap: 0.05, max: 3, vol: 0.75 }) }   /* 0.21.0: the weight under it: recorded body blows */
   if (e.D.civ) { if (e.alive) { e.alive = false; die(e, dir, side, z); HOOK.onCivilian && HOOK.onCivilian(e) } else jolt(e, dir, side, z, power, p); return }
   // already falling or lying: every round jolts the body again and scores a juggle
   if (!e.alive) { jolt(e, dir, side, z, power, p); return }
@@ -320,19 +322,20 @@ export function hitCrook(h, d, dmg = 1, power = 1) {
      Now man and rope swing together; his grip and legs stay as they are */
   if (e.state === 'rope') { const q = e.sw; q.vx += dir.x * 1.5 * power; q.vz += dir.z * 1.5 * power; kick(e, z === 'head' ? zb.head : zb.gut, side, z === 'head' ? 12 : 5); hitStop(0.035); shake(0.06);
     if (e.hp <= 0) { e.alive = false; die(e, dir, side, z); HOOK.onKill && HOOK.onKill(e, z, p) } else { e.slip = true; HOOK.onHit && HOOK.onHit(e, z, p) } return }
-  if (!march) e.kb.addScaledVector(dir, (boss ? 0.5 : 1.3) * power);
-  // the reaction lives on the bone that was hit, on top of the clip
-  if (z === 'head') { kick(e, zb.head, side, 18); kick(e, zb.chest, side, 5) }
-  else if (z === 'chest') { kick(e, zb.chest, side, 11); kick(e, zb.gut, UP, (Math.random() < 0.5 ? -1 : 1) * 7) }
-  else if (z === 'gut' || z === 'hips') { kick(e, zb.gut, side, -11); kick(e, zb.head, side, -6) }   /* doubles over */
-  else if (/arm/.test(z)) { kick(e, zb[z], side, 22); kick(e, zb.chest, UP, (z.endsWith('R') ? 1 : -1) * 9) }
-  else { kick(e, zb[z], side, 15); if (e.state !== 'climb' && e.state !== 'hatch') e.knee = 0.7; kick(e, zb.hips, side, -4) }   /* a leg buckles */
+  const heavy = Math.min(2, power), up = e.state !== 'climb' && e.state !== 'hatch', bk = boss ? 0.3 : 1, K = (b, ax, v) => kick(e, b, ax, v * (0.75 + 0.25 * heavy)), sg = Math.random() < 0.5 ? -1 : 1;
+  if (!march) e.kb.addScaledVector(dir, (boss ? 0.5 : z === 'head' ? 1.3 : /chest|gut|hips/.test(z) ? 1.9 : 1.0) * heavy);
+  // the reaction lives on the bone that was hit, on top of the clip, and the whole body goes with it
+  if (z === 'head') { K(zb.head, side, 20); K(zb.chest, side, 9); K(zb.head, UP, sg * 7); if (up) lean(e, dir, 2.6 * heavy * bk) }
+  else if (z === 'chest') { K(zb.chest, side, 12); K(zb.gut, UP, sg * 8); K(zb.head, side, -9); K(zb.uarmL, side, -12); K(zb.uarmR, side, -8); if (up) lean(e, dir, 3.2 * heavy * bk, sg * 2.2 * bk) }   /* the trunk goes back, the chin drops, the arms are left behind */
+  else if (z === 'gut' || z === 'hips') { K(zb.gut, side, -12); K(zb.chest, side, -6); K(zb.head, side, -8); if (up) lean(e, dir, 1.4 * heavy * bk) }   /* doubles over */
+  else if (/arm/.test(z)) { const r = z.endsWith('R') ? 1 : -1; K(zb[z], side, 20); K(zb.chest, UP, r * 9); K(zb.head, UP, -r * 5); if (up) lean(e, dir, 1.5 * heavy * bk, r * 4.5 * bk) }   /* spun round by the shoulder */
+  else { K(zb[z], side, 15); if (up) { e.knee = 0.7; lean(e, dir, -1.6 * bk) } K(zb.hips, side, -5); K(zb.chest, side, -6) }   /* a leg goes from under him */
   if (march) { for (const k of e.kicks) k.v *= 0.25;   /* 0.8.6: he shrugs rounds off as he struts; at 0.55 rapid fire had him bobbing */
-    shake(0.03) } else { hitStop(boss ? 0.02 : 0.035); shake(boss ? 0.04 : 0.06) }
-  if (e.hp <= 0) { e.alive = false; die(e, dir, side, z); HOOK.onKill && HOOK.onKill(e, z, p); return }
+    shake(0.03) } else { hitStop(boss ? 0.02 : e.hp <= 0 ? 0.05 : 0.04); shake(boss ? 0.04 : e.hp <= 0 ? 0.09 : 0.06) }
+  if (e.hp <= 0) { e.alive = false; die(e, dir, side, z, power); HOOK.onKill && HOOK.onKill(e, z, p); return }
   // a hit always breaks the aim (the genre's rule): the ring resets and he staggers through a directional reaction
-  if (boss ? e.arrived && Math.random() < 0.35 : e.state !== 'climb' && e.state !== 'hatch') {   /* 0.8.2: nothing stops the boss on his way out: he can't be pinned in the doorway */ const nm = hitClip(e, dir, z), ts = boss ? 1.5 : 1.25; e.state = 'stagger'; e.t = 0; e.aimT = 0;
-    e.stag = clamp(clipLen(e.c, nm) / ts * 0.72, 0.4, 1.1) + (e.knee ? 0.25 : 0); play(e.c, nm, { once: true, fade: 0.06, ts }) }
+  if (boss ? e.arrived && Math.random() < 0.35 : e.state !== 'climb' && e.state !== 'hatch') {   /* 0.8.2: nothing stops the boss on his way out: he can't be pinned in the doorway */ const nm = hitClip(e, dir, z), ts = boss ? 1.5 : 1.05; e.state = 'stagger'; e.t = 0; e.aimT = 0;
+    e.stag = clamp(clipLen(e.c, nm) / ts * (boss ? 0.72 : 0.82), 0.45, 1.3) + (e.knee ? 0.25 : 0); play(e.c, nm, { once: true, fade: 0.045, ts }) }
   HOOK.onHit && HOOK.onHit(e, z, p);
 }
 /* 0.8.0: a blast throws down every man inside r (no line of sight needed: it goes round cover). The boss takes a heavy hit and staggers. Returns how many fell */
@@ -345,12 +348,9 @@ export function blastCrooks(x, y, z, r, bossDmg = 9) { let n = 0;
     e.alive = false; die(e, dir, side, 'chest'); if (e.y < 0.5) { e.fall.vx = dir.x * 3.4 * pw; e.fall.vz = dir.z * 3.4 * pw } n++; kick(e, e.c.zbone.head, side, 20); kick(e, e.c.zbone.armL, side, 24); kick(e, e.c.zbone.armR, side, 24);
     HOOK.onKill && HOOK.onKill(e, 'blast') }
   return n }
-/* 0.12.0, for the powered rounds: put a man down, stun him (he drops his gun and gives up; a boss only reels), or hold him in a stagger */
+/* 0.12.0, for the powered rounds: put a man down, or hold him in a stagger */
 export function fellCrook(e, dir, why) { if (!e.alive) return; e.alive = false; e.hp = 0; die(e, dir, _bl.crossVectors(UP, dir).normalize().clone(), 'chest'); HOOK.onKill && HOOK.onKill(e, why) }
 export function stagCrook(e, t) { if (!e.alive || e.D.boss || e.state === 'rope' || e.state === 'climb' || e.state === 'hatch') return; e.state = 'stagger'; e.t = 0; e.aimT = 0; e.stag = t; play(e.c, hitClip(e, new V3(0, 0, -1), 'chest'), { once: true, fade: 0.08, ts: 0.9 }) }
-export function stunCrook(e, dir) { if (!e.alive || e.D.civ) return;
-  if (e.D.boss) { e.hp -= 3; e.aimT = 0; if (e.hp <= 0) { fellCrook(e, dir, 'arc'); return } if (e.arrived) { e.state = 'stagger'; e.t = 0; e.stag = 0.9; play(e.c, hitClip(e, dir, 'chest'), { once: true, fade: 0.06, ts: 1.2 }) } HOOK.onHit && HOOK.onHit(e, 'chest'); return }
-  if (e.bomb || e.state === 'rope' || e.state === 'climb' || e.state === 'hatch') { fellCrook(e, dir, 'arc'); return } for (const n of ['armL', 'armR', 'head', 'chest']) kick(e, e.c.zbone[n], UP, rnd(-20, 20)); disarm(e, dir) }
 function disarm(e, dir) {
   if (e.bomb) { if (e.gun && e.gun.visible) { e.gun.getWorldPosition(_cp); e.gun.visible = false; HOOK.onHandBottle && HOOK.onHandBottle(_cp.clone()); return } }
   if (e.D.boss) { e.aimT = 0; if (e.arrived) { e.state = 'stagger'; e.t = 0; e.stag = 0.55; play(e.c, hitClip(e, dir, 'chest'), { once: true, fade: 0.06, ts: 1.5 }) }   /* 0.19.0: he reels like from any other hit (his free hand used to hang cupped in the air), and nothing stops him on his way out */
@@ -363,15 +363,16 @@ function disarm(e, dir) {
 }
 export const FLY = [];
 /* the death: a directional (or head-shot) death clip with its own fall and travel, carried a little further by the shove */
-function die(e, dir, side, z) {
+function die(e, dir, side, z, power = 1) {
   const nm = deathClip(e, dir, z), head = z === 'head', ts = head ? 1.2 : 1.1;
-  const roped = e.state === 'rope'; if (roped) letGo(e);
+  const roped = e.state === 'rope', push = (head ? 1.5 : /chest|gut|hips/.test(z) ? 1.9 : 1.2) * Math.min(2.2, power) * (e.D.boss ? 0.6 : 1); if (roped) letGo(e);   /* 0.21.0: carried off his feet by the round, along the ground, never up */
   e.state = 'fall'; e.t = 0; e.aimT = 0; e.aw = 0;
-  e.fall = { nm, dur: clipLen(e.c, nm) / ts, t: 0, vx: dir.x * (head ? 1.1 : 0.7), vz: dir.z * (head ? 1.1 : 0.7), rest: 0, thud: false };
+  e.fall = { nm, dur: clipLen(e.c, nm) / ts, t: 0, vx: dir.x * push, vz: dir.z * push, rest: 0, thud: false };
   if (roped) { e.fall.vx = dir.x * 0.5 + e.sw.vx * 0.5; e.fall.vz = dir.z * 0.5 + e.sw.vz * 0.5; if (e.lift > 0.15) e.fall.air = clamp(0.4 * e.fall.dur / Math.sqrt(2 * e.lift / 15), 0.2, 1) }   /* air: the clip runs slower while he drops, so he is only half way down in it when he lands */
   if (e.y > 0.5) { e.fall.vx = 0; e.fall.vz = 0 }   /* up on a container or the deck: no sliding off into thin air */
   play(e.c, nm, { once: true, fade: 0.07, ts });
-  if (head) kick(e, e.c.zbone.head, side, 22);
+  /* 0.21.0: nothing holds him up any more: the head whips, the arms are thrown out and trail behind the body */
+  { const b = e.c.zbone, k = 0.7 + 0.3 * Math.min(2, power); kick(e, b.head, side, (head ? 23 : -11) * k); kick(e, b.chest, side, 9 * k); kick(e, b.uarmL, side, rnd(-20, -12) * k); kick(e, b.uarmR, side, rnd(-20, -12) * k); kick(e, b.armL, UP, rnd(8, 16)); kick(e, b.armR, UP, rnd(-16, -8)); if (!roped && e.state !== 'hatch') lean(e, dir, (head ? 2 : 2.6) * k, rnd(-2, 2)) }
   if (e.gun) { const g = e.gun; e.gun = null; S.attach(g); FLY.push({ m: g, vx: rnd(-1, 1) + dir.x, vy: 2.5, vz: rnd(-1, 1) + dir.z, w: rnd(6, 12), t: 0 }) }
 }
 
@@ -564,7 +565,7 @@ export function stepCrooks(dt, view) {
     if (a.hatch) { e.x = a.to[0]; e.z = a.to[1]; e.kb.set(0, 0, 0); if (e.fall) { e.lv += 14 * dt; e.lift -= e.lv * dt; if (e.lift < -3) e.state = 'gone' } }
     else if (a.fy) e.y = a.fy(e.x, e.z);   /* a floor that is not flat: the train's curved roof */
     c.root.position.set(e.x, e.y + e.lift - (e.knee ? 0.22 : 0) - (e.sink || 0), e.z);
-    c.root.rotation.order = 'YXZ'; c.root.rotation.set(e.state === 'climb' ? e.ln || 0 : 0, e.face, 0);
+    c.root.rotation.order = 'YXZ'; stepLean(e, dt); { const q = e.state !== 'rope' && e.lean, w = e.fall ? clamp(1 - e.fall.t / 0.45, 0, 1) : 1; c.root.rotation.set((e.state === 'climb' ? e.ln || 0 : 0) + (q ? q.x * w : 0), e.face + (q ? q.y * w : 0), q ? q.z * w : 0) }
     if (e.state === 'rope' && c.acts.rope) c.acts.rope.time = 0.13 + 0.11 * Math.sin(e.t * 3.2);
     if (c.mx) c.mx.update(e.fall && e.fall.air ? dt * e.fall.air : dt);
     headBack(e);
@@ -586,7 +587,7 @@ export function stepCrooks(dt, view) {
       const wt = e.state === 'stagger' ? 0.25 : e.state === 'enter' || e.state === 'leave' ? (c.acts.swagger ? 0 : 0.6) : 1, wm = e.wm = e.wm === undefined || !c.acts.swagger ? wt : e.wm + (wt - e.wm) * Math.min(1, dt * 7);
       _tg.set(e.x + Math.sin(e.face) * 1.6 * s, e.y + 0.15, e.z + Math.cos(e.face) * 1.6 * s);
       const free = c.acts.swagger ? 0 : 1; e.hl = e.hl === undefined ? 1 : e.hl + ((e.state === 'stagger' ? 0 : 1) - e.hl) * Math.min(1, dt * 9);   /* 0.8.9: a hit knocks the support hand off the gun */
-      const hw = free ? (e.state === 'stagger' ? 0.35 : 1) : wm; e.hw = e.hw === undefined ? hw : e.hw + (hw - e.hw) * Math.min(1, dt * 9);
+      const hw = free ? (e.state === 'stagger' ? 0.16 : 1) : wm; e.hw = e.hw === undefined ? hw : e.hw + (hw - e.hw) * Math.min(1, dt * 9);
       hold(e, k, e.hw, e.hw * e.hl, dt); grasp(e, 'Right', 1); grasp(e, 'Left', e.hw * e.hl) }
     else if (e.D.alien && e.alive) { const t = LOOKS[e.state] ? 1 : e.state === 'stagger' ? 0.15 : 0; e.hw = e.hw === undefined ? t : e.hw + (t - e.hw) * Math.min(1, dt * (t ? 9 : 14)); channel(e, e.aw * e.aw * (3 - 2 * e.aw), e.hw, dt);
       if (e.state === 'aim' && (e.trT = (e.trT || 0) + dt) > 0.04) { e.trT = 0; const g = clamp(e.aimT / e.D.tell, 0, 1), [A] = beamEnds(e), z = (0.16 + 0.42 * g) * e.D.h / 1.95; FX.glow.add({ x: A[0], y: A[1], z: A[2], life: 0.1, s0: z, s1: z * 0.8, c: e.D.neon, a0: 0.25 + 0.55 * g, a1: 0 }) } }   /* the light gathers between his palms as he aims */
@@ -594,7 +595,7 @@ export function stepCrooks(dt, view) {
     else if (e.state === 'hatch' && c.root.visible) { const u = e.cp / HATCHT, o = 1 - s01((u - 0.72) / 0.25); gripEdge(e, e.x + e.gx * 0.34, e.z + e.gz * 0.34, s01((u - 0.1) / 0.15) * o, s01((u - 0.25) / 0.15) * o, false, 0.95) }
     aimHead(e, dt);
     // the springs on the struck bones (after the clip has posed them)
-    for (let j = e.kicks.length - 1; j >= 0; j--) { const k = e.kicks[j]; k.v += (-190 * k.a - 15 * k.v) * dt; k.a += k.v * dt;
+    for (let j = e.kicks.length - 1; j >= 0; j--) { const k = e.kicks[j]; for (let t = dt; t > 1e-5; t -= 0.01) { const h = Math.min(t, 0.01); k.v += (-135 * k.a - 12 * k.v) * h; k.a += k.v * h }
       if (Math.abs(k.a) < 0.002 && Math.abs(k.v) < 0.05) { e.kicks.splice(j, 1); continue } k.b.quaternion.multiply(_fq.setFromAxisAngle(k.ax, clamp(k.a, -1.1, 1.1))) }
     headKeep(e);
     // gone: off the list once out of sight or faded
@@ -614,7 +615,8 @@ function turn(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; wh
 function stepFall(e, dt) { const f = e.fall, c = e.c; f.t += f.air ? dt * f.air : dt;
   e.x += f.vx * dt; e.z += f.vz * dt; const fr = f.thud ? 6 : 1.5; f.vx *= Math.max(0, 1 - dt * fr); f.vz *= Math.max(0, 1 - dt * fr);
   if (e.y < 0.5 && !(e.lift < -0.02) && f.rest < 1) clearBody(e, dt);
-  if (!f.thud && !f.air && c.hips && f.t > 0.25) { c.hips.getWorldPosition(_cp); if (_cp.y - e.y < 0.32 || f.t > f.dur * 0.8) { f.thud = true; snd('drop', { vol: 0.9, x: e.x, z: e.z }); shake(0.03); FX.blood && e.y < 0.5 && !LOOSE.some(f => f(_cp.x, _cp.z)) && FX.blood.add(_cp.x, _cp.z, rnd(0.8, 1.2)) } }
+  if (!f.thud && !f.air && c.hips && f.t > 0.25) { c.hips.getWorldPosition(_cp); if (_cp.y - e.y < 0.32 || f.t > f.dur * 0.8) { f.thud = true; snd('drop', { vol: 1, x: e.x, z: e.z }); snd('land', { vol: 0.6, rate: 0.72, x: e.x, z: e.z, gap: 0.05 }); shake(0.05); { const b = c.zbone, r = new V3(Math.cos(e.face), 0, -Math.sin(e.face)), s = rnd(5, 8); kick(e, b.chest, r, s); kick(e, b.head, r, -s); kick(e, b.armL, r, s * 1.4); kick(e, b.armR, r, -s * 1.4) }   /* the jar of landing runs through him */
+    for (let j = 0; j < 9; j++) { const q = rnd(0, 6.28), u = rnd(0.5, 1.8); FX.puff.add({ x: _cp.x + Math.cos(q) * 0.35, y: e.y + 0.08, z: _cp.z + Math.sin(q) * 0.35, vx: Math.cos(q) * u + f.vx * 0.4, vy: rnd(0.1, 0.5), vz: Math.sin(q) * u + f.vz * 0.4, life: rnd(0.45, 0.95), s0: 0.25, s1: rnd(0.9, 1.5), c: [0.6, 0.58, 0.54], a0: 0.34, a1: 0, drag: 3.2, fade: 0.08 }) } FX.blood && e.y < 0.5 && !LOOSE.some(f => f(_cp.x, _cp.z)) && FX.blood.add(_cp.x, _cp.z, rnd(0.8, 1.2)) } }
   if (f.t >= f.dur && Math.hypot(f.vx, f.vz) < 0.05) { f.rest += dt; if (f.rest > 3.0) vanish(e, f.vt = (f.vt || 0) + dt) }
 }
 

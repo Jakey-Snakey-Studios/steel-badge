@@ -7,9 +7,12 @@
 export const PARTS3 = {   /* metres from the truck's centre on the ground, nose +z: [x, y, z, radius]. Measured on the real model (0.16.0). */
   portF: [-1.18, 2.2, 0.95, 0.42], portB: [-1.18, 2.15, -1.3, 0.42], radiator: [0, 1.3, 3.05, 0.6], engine: [-1.0, 1.2, 2.3, 0.6], roof: [0, 3.0, -0.3, 0.5], side: [-1.15, 1.5, -0.4, 1.3], cab: [0, 1.9, 1.9, 0.9] };
 const SPOT = { x: 0, z: -103 }, BACK = { x: 0, z: -110 }, RAMZ = -95.0, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = k => k * k * (3 - 2 * k);
-/* how he arrives: along the lane behind the right-hand dock, nose first, then the nose sweeps past the cop and he slides to a stop side on. He used to back in, straight through the dock */
-const WAY = [[30, -111.4], [12, -111.4], [-6, -111.2], [0, -103]], COME = 2.6;
-export function arrive(t) { const u = clamp(t / COME, 0, 1), k = 1 - (1 - u) ** 1.7, q = 1 - k, b = i => q * q * q * WAY[0][i] + 3 * q * q * k * WAY[1][i] + 3 * q * k * k * WAY[2][i] + k * k * k * WAY[3][i]; return { x: b(0), z: b(1), yaw: -Math.PI / 2 + Math.PI * ease(clamp((k - 0.5) / 0.5, 0, 1)), done: u >= 1 } }
+/* how he arrives: along the lane behind the right-hand dock, nose first, then a hard left that brings him round side on. 0.21.0: driven, not eased: full speed down the lane, then the brakes,
+   the nose following the curve and the tail stepping out only over the last stretch (it used to turn on the spot while it floated to its mark). len and yaw are walked by distance */
+const WAY = [[30, -111.4], [14, -111.4], [-6, -110], [0, -103]], VIN = 17, BRK = 9, TAB = []; { let L = 0, x0 = 0, z0 = 0, y0 = -Math.PI / 2; for (let i = 0; i <= 120; i++) { const k = i / 120, q = 1 - k, b = j => q * q * q * WAY[0][j] + 3 * q * q * k * WAY[1][j] + 3 * q * k * k * WAY[2][j] + k * k * k * WAY[3][j], x = b(0), z = b(1); if (i) { L += Math.hypot(x - x0, z - z0); let y = Math.atan2(x - x0, z - z0); while (y < y0 - 0.5) y += 2 * Math.PI; while (y > y0 + Math.PI) y -= 2 * Math.PI; y0 = y } x0 = x; z0 = z; TAB.push([L, x, z, y0]) } }
+const WAYL = TAB[120][0], TBRK = (WAYL - VIN * VIN / (2 * BRK)) / VIN; export const COME = TBRK + VIN / BRK;
+export function arrive(t) { const u = clamp(t, 0, COME), s = u < TBRK ? VIN * u : WAYL - 0.5 * BRK * (COME - u) ** 2; let i = 1; while (i < 120 && TAB[i][0] < s) i++; const a = TAB[i - 1], b = TAB[i], k = clamp((s - a[0]) / Math.max(1e-6, b[0] - a[0]), 0, 1), m = j => a[j] + (b[j] - a[j]) * k, slide = ease(clamp((s / WAYL - 0.58) / 0.42, 0, 1));
+  return { x: m(1), z: m(2), yaw: m(3) + (Math.PI / 2 - TAB[120][3]) * slide, done: t >= COME } }
 export function newTruck(easy, on = () => {}) { return { easy, on, hp: easy ? 66 : 100, max: easy ? 66 : 100, st: 'enter', t: 0, n: 0, rage: false, ring: 0, aim: null, need: 0, x: WAY[0][0], z: WAY[0][1], yaw: -Math.PI / 2, crew: 0, fx: 0, fz: 0 } }
 const go = (T, st) => { T.st = st; T.t = 0; T.ring = 0; T.aim = null; T.fx = T.x; T.fz = T.z; T.fy = T.yaw; T.shot = false };
 /* side on: nose to the cop's right, so both ports face him; nose on for the ram */

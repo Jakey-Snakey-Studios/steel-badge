@@ -10,6 +10,7 @@ import { W, addBox, levelBuild, regLevel, bake } from './world.js';
 import { ST, shootable, BURN, prepBurn } from './stage.js';
 import { setBottle } from './crooks.js';
 import { FXL } from './post.js';
+import { rigWheels, curve } from './drive.js';
 
 /* 0.8.0: under a roof the open sky doesn't reach: inside the warehouse the sky's light falls away from the two big doors (every lit material, by
    position; walls are asked from the side they face), so the skylight shafts and the lamps do the lighting there */
@@ -46,7 +47,7 @@ async function loadAll() {
     ...['b', 'c'].flatMap(k => ['', '_n', '_r'].filter(e => !e || !TOUCH).map(e => TL.loadAsync('assets/tower/tex/fac_' + k + e + '.webp').then(t => { if (!e) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; TX['far_' + k + e] = t }, () => null))),
     opt('assets/harbor/props/ship.glb', !TOUCH).then(g => { M.h_ship = g }),   /* the ship's funnel, mast and hook block, cut from one real ship (tools/harbor_assets.mjs) */
     /* 0.8.0: these keep their relief maps */
-    ...['armscrate', 'toolcrate', 'medbox', 'ammobox', 'bottle'].map(k => opt('assets/harbor/props/' + k + '.glb', true).then(g => { M[k] = g })), ...['van', 'suv', 'police'].map(k => opt('assets/harbor/cars/' + k + '.glb', true).then(g => { M[k] = g; if (k === 'van' && g) debadge(g.scene); if (k === 'suv' && g) { const w = []; g.scene.traverse(o => { if (/^Text002/.test(o.name)) w.push(o) }); w.forEach(o => o.removeFromParent()) } /* the maker's name across the hood and tail */ }))]);
+    ...['armscrate', 'toolcrate', 'medbox', 'ammobox', 'mag44', 'mag12', 'bottle'].map(k => opt('assets/harbor/props/' + k + '.glb', true).then(g => { M[k] = g })), ...['van', 'suv', 'police'].map(k => opt('assets/harbor/cars/' + k + '.glb', true).then(g => { M[k] = g; if (k === 'van' && g) debadge(g.scene); if (k === 'suv' && g) { const w = []; g.scene.traverse(o => { if (/^Text002/.test(o.name)) w.push(o) }); w.forEach(o => o.removeFromParent()) } /* the maker's name across the hood and tail */ }))]);
 }
 /* 0.8.0: the yard was hosed down this morning: broad damp patches, darker, with standing water in the lowest spots that mirrors the sky. Worked out
    from the ground's own position in metres, so nothing repeats with the tile */
@@ -213,8 +214,11 @@ function car(k, x, z, ry, len, o = {}) { const w = norm(k, true); if (!w) return
 const SUVP = [[-2.35, -2.1, 1.2], [-2.1, 0.45, 1.6], [0.45, 0.8, 1.44], [0.8, 1.7, 1.24], [1.7, 2.2, 1.05]];
 function profile(x, z, ry, hw, P) { return P.map(([a, b, h]) => addBox(x + Math.sin(ry) * (a + b) / 2, z + Math.cos(ry) * (a + b) / 2, hw, (b - a) / 2, ry, h)).map(b => (b.m = 'car', b)) }
 /* 0.10.0: a field kit a downed man drops (stage.js throws it) */
-/* 0.12.0: the box a powered round comes in, twice life size so it reads across a stop */
-export function ammoBox() { const w = norm('ammobox'); if (!w) return null; const o = new THREE.Group(); w.scale.setScalar(2.1); w.position.y = -0.19; o.add(w); o.traverse(m => { if (m.isMesh) { m.castShadow = true; const q = m.material = m.material.clone(); q.metalness = Math.min(q.metalness, 0.25); q.emissive = new THREE.Color(0x303030) } }); return o }
+/* 0.21.0: what a downed man throws up, a different real thing for each round, in its own paint: a magazine with the big round on top, a shotgun magazine, a steel ammo can, a fuel can.
+   Bigger than life so they read across a stop. Its own picture lights it a little, so it reads in the dark levels without being tinted */
+export function roundModels() { const one = (k, h, metal, lit) => { const w = norm(k, true); if (!w) return null; const s = w.userData.size, q = h / s.y, o = new THREE.Group(); w.scale.setScalar(q); w.position.y = -h / 2; o.add(w);
+    o.traverse(m => { if (!m.isMesh) return; m.castShadow = true; const t = m.material = m.material.clone(); t.metalness = Math.min(t.metalness, metal); t.envMapIntensity = 1.5; if (t.map) { t.emissiveMap = t.map; t.emissive = new THREE.Color(lit, lit, lit) } }); return o };
+  return { ap: one('mag44', 0.62, 0.7, 0.3), tri: one('mag12', 0.6, 0.35, 0.5), hex: one('ammobox', 0.42, 0.4, 0.3), inc: one(M.jerry_hd ? 'jerry_hd' : 'jerry', 0.6, 0.35, 0.3) } }
 export function medKit() { const w = norm('medbox'); if (!w) return null; const o = new THREE.Group(); w.rotation.x = Math.PI / 2; w.position.y = 0.1; o.add(w); o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.material = m.material.clone(); m.material.metalness = Math.min(m.material.metalness, 0.3); if (!m.material.emissiveMap) m.material.emissive = new THREE.Color(0x2a2a2a) } }); return o }
 /* lean: how far it tips back, for one that rests on something; 0 hangs flat, its back on z */
 function firstAid(x, y, z, ry = 0, lean = 0.25) { const w = norm('medbox'); if (!w) return; const o = new THREE.Group(); w.rotation.x = Math.PI / 2 - lean; w.scale.setScalar(0.95); w.position.y = 0.24; o.add(w); o.position.set(x, y, z); o.rotation.y = ry; o.traverse(m => { if (m.isMesh) m.castShadow = true }); ROOT.add(dyn(o));
@@ -569,8 +573,8 @@ mapN.xy*=normalScale*mix(1.0,0.35,smoothstep(20.0,90.0,length(vViewPosition)));n
     // ---------- 0.8.0: the set pieces ----------
     BURN.rust.value = TX.rust; BURN.steel.value = TX.steel; BURN.n = TX.steel_n || null;
     /* the van that comes for the cop at the gate; its cover box switches on when it stops */
-    { const w = car('van', 0, 0, 0, VANLEN); if (w) { dyn(w); const to = [-1.2, 28.7], boxes = profile(to[0], to[1], VANRY, 0.95, [[-2.42, 1.75, 2.5], [1.75, 2.05, 2.1], [2.05, 2.35, 1.72], [2.35, 2.7, 1.43], [2.7, 3.05, 1.3], [3.05, 3.4, 1.1]]); for (const b of boxes) b.on = false; w.visible = false;
-      const it = shootable('car', w, new V3(to[0], 1.25, to[1]), new V3(1.9, 1.2, 2.4), 9, { boxes, nose: [1.0, 1.8] }); it.on = false; ST.movers.van = { o: w, from: [0.8, 4], to, ry0: VANF, ry1: VANF + VANRY, t: -1, T: 1.7, boxes, it } } }
+    { const w = car('van', 0, 0, 0, VANLEN); if (w) { const k = w.scale.x; w.scale.setScalar(1); const dr = rigWheels(w, /^Cylinder/); w.scale.setScalar(k); dyn(w); const to = [-1.2, 28.7], boxes = profile(to[0], to[1], VANRY, 0.95, [[-2.42, 1.75, 2.5], [1.75, 2.05, 2.1], [2.05, 2.35, 1.72], [2.35, 2.7, 1.43], [2.7, 3.05, 1.3], [3.05, 3.4, 1.1]]); for (const b of boxes) b.on = false; w.visible = false;
+      const it = shootable('car', w, new V3(to[0], 1.25, to[1]), new V3(1.9, 1.2, 2.4), 9, { boxes, nose: [1.0, 1.8] }); it.on = false; const sx = Math.sin(VANRY), sz = Math.cos(VANRY), path = curve([[0.05, 4], [0, 10], [to[0] - sx * 8, to[1] - sz * 8], to]), v0 = 18, a = 13; ST.movers.van = { o: w, dr, k, path, v0, a, to, t: -1, T: (path.L - v0 * v0 / (2 * a)) / v0 + v0 / a, boxes, it } } }
     /* the gang's car: one in the yard, one across the end of the pier that the boss fights from */
     { const w = car('suv', 5.9, -1.2, SUVF + 0.25, 4.4); if (w) profile(5.9, -1.2, SUVF + 0.25, 0.95, SUVP) }
     { const w = car('suv', 1.5, -71.4, SUVF + 1.25, 4.4); if (w) { dyn(w); const boxes = profile(1.5, -71.4, SUVF + 1.25, 0.95, SUVP); shootable('car', w, new V3(1.5, 0.8, -71.4), new V3(2.2, 0.8, 1.5), 12, { boxes, nose: [-1.4, 0.4], pier: true }) } }
