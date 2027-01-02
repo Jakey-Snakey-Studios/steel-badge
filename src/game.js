@@ -406,6 +406,8 @@ const _o = new THREE.Vector3(), _dir = new THREE.Vector3(), _mz = new THREE.Vect
 /* 0.21.0 (Jacob: "hit box feels off, did we mess with the aim mechanic here?"): 0.20.0 pulled a miss up to 4.5% of the screen away onto the middle of a bone, so the star landed beside the crosshair.
    Now the round goes exactly where the crosshair is. A shot that passes within a finger's width of a man still counts, and it lands on the edge of him that it passed */
 function grazed(d) { return crookNear(cam.position, d, 120, p => { _bw.subVectors(p, cam.position); const L = _bw.length(), c = rayCover3(cam.position, _bw.multiplyScalar(1 / L), L); return !c || c.t > L - 0.06 }) }
+/* a near miss, when the round meets nothing else first. A parked car or the truck's side behind him does not take it from him; a drum or a bottle that was really hit does */
+function brushed(d) { const q = scanDry(cam.position, d); if (q && !(q.it && q.it.kind === 'car')) return null; const a = grazed(d); return a && (!q || a.t < q.t) ? a : null }
 /* 0.20.1 what an X-Gunner feels: one thump for the service pistol, a heavier one for a powered round, a double one for the two biggest */
 const KICK = () => { const r = round(); return !r ? 'pistol' : r === 'inc' ? 'magnum' : 'shotgun' };
 function fire() {
@@ -415,11 +417,10 @@ function fire() {
   if (G.phase === 'fork') { if (G.forkT > 0.4) { snd('gun', { vol: 0.7, det: 0.05 }); if (VM2.on && !two()) vm2Fire(); VIEW.kick += g.kick * 0.16; xh('hit'); G.hits++; pickWay(AIM.x < innerWidth / 2 ? 0 : 1) } else G.shots--; return }
   /* 0.12.0: a box in the air is always hit first; with a powered round loaded the shot is rounds.js's */
   if (pickCap(_o, aimDir(AIM.x, AIM.y, _p))) { G.hits++; JSSGun.impact(AIM.x, AIM.y); takeCap(); snd('gun', { vol: 0.7, det: 0.05 }); if (VM2.on && !two()) vm2Fire(); VIEW.kick += g.kick * 0.16; xh('hit'); return }
-  if (round()) { const K = KINDS[SP.k]; if (!scanDry(_o, _dir)) { const a = grazed(_dir); if (a) { const d = a.p.clone().addScaledVector(_bw.copy(a.e.c.spine.getWorldPosition(_sp)).sub(a.p).normalize(), 0.03).sub(cam.position).normalize(), h = crookRay(_o, d, 120); if (h && h.e === a.e) _dir.copy(d) } }   /* only if it really reaches that man and nobody in front of him */
+  if (round()) { const K = KINDS[SP.k]; { const a = brushed(_dir); if (a) { const d = a.p.clone().addScaledVector(_bw.copy(a.e.c.spine.getWorldPosition(_sp)).sub(a.p).normalize(), 0.03).sub(cam.position).normalize(), h = crookRay(_o, d, 120); if (h && h.e === a.e) _dir.copy(d) } }   /* only if it really reaches that man and nobody in front of him */
     if (VM2.on && !two()) { vm2Fire(); VM2.rv += 14 * K.kick; VM2.fs *= 1.5 } if (fireRound(_o, _dir, _mz)) { G.hits++; G.chain++; G.chainT = 2.6; xh('hit') }
     if (RX.k > 0.3) wake(_mz, _wk.copy(cam.position).addScaledVector(_dir, 12)); muzzleLight(_mz.x, _mz.y - 1.6, _mz.z); VIEW.kick += g.kick * 0.16 * K.kick; VMR.slideT = 0.06; ejectShell(); hudAmmo(); return }
-  let h = scan(_o, _dir, true, false);
-  if (!h && (h = grazed(_dir))) { hitCrook(h, _dir, 1, 1); if (Math.random() < 0.5) tracer(_o, _dir, h.t) }
+  let h = brushed(_dir); if (!h) h = scan(_o, _dir, true, false); else { hitCrook(h, _dir, 1, 1); if (Math.random() < 0.5) tracer(_o, _dir, h.t) }
   if (!h) scan(_o, _dir, true, true, true);  /* a miss: the strike lands on what was under the cursor */
   if (h && !h.e.D.civ) { G.hits++; G.chain++; G.chainT = 2.6; xh('hit') }
   if (RX.k > 0.3) wake(_mz, _wk.copy(cam.position).addScaledVector(_dir, 12));
