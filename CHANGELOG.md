@@ -1,5 +1,10 @@
 # Steel Badge Changelog
 
+## 0.20.3 Bottom Buttons (live 1 Jan 2027, small fix; Jacob: "the bottom buttons on all the games are unselectable by the gun")
+- **The bottom buttons can be shot in Light Gun Mode.** A gun that reads a little low, or whose reading stops at the screen's edge, lands below the last row, and that shot was thrown away. In menus it now presses the nearest button above it (`lib/jss-lightgun.js`).
+- While playing, a shot off the screen counts as before.
+- **Checked** with a simulated gun that reads 8% low. **Not checked:** on a real light gun. An uncalibrated gun can still press a button one row down, so calibrate in Light Gun Set-Up.
+
 ## 0.20.2 Menus That Fit (live 1 Jan 2027, small fix; Jacob: "Steel badge menu is too big and goes off the screen fix it")
 - **The title fits** at all 11 sizes checked, from 844x390 to 3440x1440, with Light Gun Mode on and off. The logo started up to 119 px above the screen. Episodes, difficulty and the small buttons share one width, the small buttons stand three in a row, and the logo is a little smaller. The big light gun buttons keep their size.
 - **The gold plate is the button the shot presses.** With a saved calibration, `:hover` followed the uncorrected gun and lit a neighbour.
