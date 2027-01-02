@@ -75,7 +75,7 @@ export function dropKit(o, x, y, z) { if (!o || ST.kit) return false; S.add(o); 
 /* 0.21.0: how a thing in the air shows itself: it tumbles as it is thrown, then faces the cop and rocks gently side to side, instead of spinning like a coin */
 export function present(o, t) { const u = clamp(t / 0.75, 0, 1), w = (1 - u) ** 2, yaw = Math.atan2(cam.position.x - o.position.x, cam.position.z - o.position.z); o.rotation.order = 'YXZ'; o.rotation.set(0.12 + w * 7.5, yaw + 0.42 * Math.sin(t * 1.5) * u + w * 3, 0.1 * Math.sin(t * 1.9) * u) }
 /* a soft light behind it, so it stands off a dark wall; it never washes over the thing itself */
-const _bg = new V3(); export function backGlow(p, c, k = 1) { _bg.subVectors(p, cam.position).normalize().multiplyScalar(0.5).add(p); FX.glow.add({ x: _bg.x, y: _bg.y, z: _bg.z, life: CLOCK.h, s0: 1.7 * k, c, a0: 0.2, a1: 0.2 }) }
+const _bg = new V3(); export function backGlow(p, c, k = 1) { _bg.subVectors(p, cam.position).normalize().multiplyScalar(0.5).add(p); FX.glow.add({ x: _bg.x, y: _bg.y, z: _bg.z, life: CLOCK.h, s0: 2.1 * k, c, a0: 0.5, a1: 0.5 }) }
 function stepKit(dt) { const k = ST.kit; if (!k) return; k.t += dt; if (k.t > k.T) { S.remove(k.o); ST.kit = null; return } const u = clamp(k.t / 0.7, 0, 1), e = 1 - (1 - u) ** 2; k.p.lerpVectors(k.a, k.b, e); k.p.y += Math.sin(u * Math.PI) * 0.6 + Math.sin(k.t * 2.2) * 0.035 * u; k.o.position.copy(k.p); present(k.o, k.t);
   k.o.visible = k.t < k.T - 1.2 || (k.t * 9 | 0) % 2 === 0; if (k.o.visible) backGlow(k.p, [0.3, 1, 0.5]) }
 

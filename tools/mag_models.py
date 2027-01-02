@@ -29,8 +29,11 @@ def build(f, keep, upper, name):
             if any(k in n['name'] for k in upper): ref.append(P)
             if any(k in n['name'] for k in keep):
                 N = acc(j, B, p['attributes']['NORMAL']).astype(float) @ np.linalg.inv(W[i][:3, :3]); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
-                parts.append([P, N, acc(j, B, p['attributes']['TEXCOORD_0']).astype(np.float32), acc(j, B, p['indices']).ravel().astype(np.uint32), p['material']])
-    A = np.vstack([p[0] for p in parts]); lo, hi = A.min(0), A.max(0); o = np.argsort(hi - lo); up = np.zeros(3); c = (lo + hi) / 2; d = np.vstack(ref).mean(0) - c; up[o[2]] = np.sign(d[o[2]]) or 1; wide = np.zeros(3); wide[o[1]] = 1; R = np.array([wide, up, np.cross(wide, up)]); k = 0.55 / (hi - lo)[o[2]]
+                parts.append([P, N, acc(j, B, p['attributes']['TEXCOORD_0']).astype(np.float32), acc(j, B, p['indices']).ravel().astype(np.uint32), p['material'], 'Bullet' in n['name']])
+    # stand it along the magazine's own length (not the gun's axes), feed end up; a loose round is moved from the chamber to lie on the lips
+    B0 = np.vstack([p[0] for p in parts if not p[5]]); c = B0.mean(0); w, E = np.linalg.eigh(np.cov((B0 - c).T)); up = E[:, 2] * (np.sign(E[:, 2] @ (np.vstack(ref).mean(0) - c)) or 1); wide = E[:, 1]; R = np.array([wide, up, np.cross(wide, up)])
+    Q = (B0 - c) @ R.T; lo, hi = Q.min(0), Q.max(0); c = c + (lo + hi) / 2 @ R; k = 0.55 / (hi - lo)[1]; L = [p for p in parts if p[5]]
+    if L: l = np.vstack([p[0] for p in L]); m = (l.min(0) + l.max(0)) / 2; r = np.ptp((l - m) @ R.T, axis=0)[1]; t = c + R[1] * ((hi - lo)[1] / 2 + r * 0.25); [p.__setitem__(0, p[0] - m + t) for p in L]
     bin_, views, accs, prims, mats, texs, imgs, cache = bytearray(), [], [], [], [], [], [], {}
     def view(b, target=None):
         while len(bin_) % 4: bin_.append(0)
@@ -46,7 +49,7 @@ def build(f, keep, upper, name):
         r = dict(name=s.get('name', 'm'), pbrMetallicRoughness=e)
         if 'normalTexture' in s: r['normalTexture'] = tex(s['normalTexture'])
         mats.append(r); cache[m] = len(mats) - 1; return cache[m]
-    for P, N, U, I, m in parts:
+    for P, N, U, I, m, _ in parts:
         P = ((P - c) @ R.T * k).astype(np.float32); N = (N @ R.T).astype(np.float32); at = {}
         for nm, X, t in (('POSITION', P, 'VEC3'), ('NORMAL', N, 'VEC3'), ('TEXCOORD_0', U, 'VEC2')):
             accs.append(dict(bufferView=view(X.tobytes(), 34962), componentType=5126, count=len(X), type=t, **(dict(min=X.min(0).tolist(), max=X.max(0).tolist()) if nm == 'POSITION' else {}))); at[nm] = len(accs) - 1

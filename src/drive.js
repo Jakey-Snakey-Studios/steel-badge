@@ -16,7 +16,7 @@ export function sway(D, ahead, side, dt) { const P = clamp(-ahead * 0.0042, -0.0
   for (let t = dt; t > 1e-5; t -= 0.008) { const h = Math.min(t, 0.008); D.pv += ((P - D.p) * 95 - D.pv * 4.6) * h; D.p += D.pv * h; D.rv += ((Q - D.r) * 80 - D.rv * 4.4) * h; D.r += D.rv * h; D.yv += ((Y - D.y) * 120 - D.yv * 6) * h; D.y += D.yv * h }
   D.body.rotation.set(D.p, 0, D.r); D.body.position.y = D.y }
 /* ds: metres rolled (nose first is +), steer: front wheel angle, k: world size of one unit of the model */
-export function roll(D, ds, steer, k = 1) { for (const w of D.wheels) { w.o.rotation.x += ds / (w.r * k); if (w.front) w.o.rotation.y += (clamp(steer, -0.55, 0.55) - w.o.rotation.y) * 0.3 } }
+export function roll(D, ds, steer, k = 1, lim = 0.55) { for (const w of D.wheels) { w.o.rotation.x += ds / (w.r * k); if (w.front) w.o.rotation.y += (clamp(steer, -lim, lim) - w.o.rotation.y) * 0.3 } }
 export function still(D) { D.p = D.pv = D.r = D.rv = D.y = D.yv = 0; D.body.rotation.set(0, 0, 0); D.body.position.y = 0; for (const w of D.wheels) w.o.rotation.set(0, 0, 0) }
 /* a curve from four points, walked by distance: at(s) gives x, z and the way it points */
 export function curve(P) { const N = 96, T = [], q = []; let L = 0; for (let i = 0; i <= N; i++) { const t = i / N, u = 1 - t, b = k => u * u * u * P[0][k] + 3 * u * u * t * P[1][k] + 3 * u * t * t * P[2][k] + t * t * t * P[3][k], x = b(0), z = b(1); if (i) L += Math.hypot(x - q[0], z - q[1]); q[0] = x; q[1] = z; T.push([L, x, z]) }

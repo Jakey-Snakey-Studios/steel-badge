@@ -12,7 +12,7 @@ const V3 = THREE.Vector3;
 /* 0.21.0 (Jacob: "the ammo types aren't good"): six rounds, most of them a coloured streak, became four real ones that feel different from each other and from the pistol.
    n: shots in a pickup, cd: seconds between shots, c: its colour (the tag, the ammo row, a touch of light on the gun). Names are Jacob's call (working names) */
 export const KINDS = {
-  ap: { name: 'Magnum', n: 6, cd: JSSGun.gap(3), c: [1, 0.86, 0.62], kick: 2.6, say: 'One Shot, One Man, Cover Or Not' },
+  ap: { name: 'Magnum', n: 6, cd: JSSGun.gap(3), c: [1, 0.86, 0.62], kick: 2.6, say: 'Straight Through Cover' },
   tri: { name: 'Buckshot', n: 6, cd: JSSGun.gap(3), c: [0.95, 0.3, 0.16], kick: 2.4, say: 'Close And Wide' },
   hex: { name: 'High-Ex', n: 5, cd: JSSGun.gap(3), c: [1, 0.55, 0.12], kick: 2.0, say: 'Everything Near It Goes Down' },
   inc: { name: 'Incendiary', n: 8, cd: JSSGun.gap(2), c: [1, 0.4, 0.1], kick: 1.3, say: 'Fire Spreads Man To Man' }
@@ -30,7 +30,9 @@ function label() { if (!lab) { lab = document.createElement('div'); lab.id = 'ca
 /* thrown from x, y, z (a man going down) to a spot part of the way to the cop, inside the picture */
 /* src: one real model for each round (game.js builds them from harbor.js) */
 export function dropCap(x, y, z, k = nextKind()) { const src = SP.src[k]; if (SP.cap || !src) return false; const o = src.clone(true); S.add(o);
-  const b = new V3(x + (cam.position.x - x) * 0.35, Math.max(1.95, cam.position.y + 0.3), z + (cam.position.z - z) * 0.35); SP.cap = { o, k, p: new V3(x, y, z), a: new V3(x, y, z), b, t: 0, T: 6.5 }; o.position.copy(SP.cap.p);
+  /* it comes to rest beside the men, not in front of them: the clearest of four spots to either side, at chest height */
+  const mx = x + (cam.position.x - x) * 0.4, mz = z + (cam.position.z - z) * 0.4, dx = cam.position.x - x, dz = cam.position.z - z, L = Math.hypot(dx, dz) || 1, b = new V3(); let top = -9; const sc = (v, w) => { _s.set(v, 1.5, w).project(cam); return _s.x };
+  for (const s of [-1.9, -1.2, 1.2, 1.9]) { const bx = mx - dz / L * s, bz = mz + dx / L * s, u = sc(bx, bz); let clear = 0.45; for (const e of CR) if (e.alive && e.state !== 'wait') clear = Math.min(clear, Math.abs(sc(e.x, e.z) - u)); const v = clear - Math.max(0, Math.abs(u) - 0.55) * 3; if (v > top) { top = v; b.set(bx, Math.max(1.2, cam.position.y - 0.15), bz) } } SP.cap = { o, k, p: new V3(x, y, z), a: new V3(x, y, z), b, t: 0, T: 6.5 }; o.position.copy(SP.cap.p);
   const l = label(); l.textContent = KINDS[k].name; l.style.setProperty('--c', css(k)); SP.stats.boxes++; snd('swish', { vol: 0.5, rate: 0.8, x, z }); snd('rack', { vol: 0.5, x, z, delay: 0.1 }); return true }
 function endCap() { if (!SP.cap) return; S.remove(SP.cap.o); SP.cap = null; label().style.display = 'none' }
 /* open: there is still something to shoot at this stop */
@@ -100,6 +102,6 @@ export function stepRounds(dt) {
   cam.getWorldDirection(_c); const ahead = _a.subVectors(c.b, cam.position).dot(_c); if (ahead < 4) c.b.addScaledVector(_c.setY(0).normalize(), 4 - ahead);
   const u = clamp(c.t / 0.7, 0, 1), e = 1 - (1 - u) ** 2, q = KINDS[c.k].c; c.p.lerpVectors(c.a, c.b, e); c.p.y += Math.sin(u * Math.PI) * 0.7 + Math.sin(c.t * 2.2) * 0.04 * u; c.o.position.copy(c.p); present(c.o, c.t); c.o.visible = c.t < c.T - 1.3 || (c.t * 9 | 0) % 2 === 0;
   if (c.o.visible) backGlow(c.p, q);
-  _s.copy(c.p); _s.y -= 0.36; _s.project(cam); const l = label(), on = c.o.visible && c.t > 0.35 && _s.z < 1; l.style.display = on ? 'block' : 'none'; if (on) l.style.transform = `translate(${((_s.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - _s.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,0)` }
+  _s.copy(c.p); _s.y -= 0.46; _s.project(cam); const l = label(), on = c.o.visible && c.t > 0.35 && _s.z < 1; l.style.display = on ? 'block' : 'none'; if (on) l.style.transform = `translate(${((_s.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - _s.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,0)` }
 /* all: a new run (what's loaded goes too); otherwise only what's in the air */
 export function resetRounds(all) { endCap(); fires.length = 0; SP.boss = 0; if (all) { SP.k = null; SP.n = 0; SP.left = 4; SP.bag = []; SP.last = null; SP.stats.boxes = SP.stats.taken = 0 } }

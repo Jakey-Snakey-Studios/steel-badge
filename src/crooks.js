@@ -363,14 +363,19 @@ function disarm(e, dir) {
 }
 export const FLY = [];
 /* the death: a directional (or head-shot) death clip with its own fall and travel, carried a little further by the shove */
+/* 0.21.0: when the hips of a recorded fall start to go and when they are down (seconds into the clip), read once from its own hip track */
+const DROP = new WeakMap(); function dropOf(clip) { let d = DROP.get(clip); if (d) return d; const k = clip.tracks.find(t => /Hips\.position$/.test(t.name)); d = { a: 0, b: clip.duration * 0.7 };
+  if (k) { const T = k.times, V = k.values, n = T.length, h = i => V[i * 3 + 1], top = h(0), fall = top - h(n - 1); if (fall > Math.abs(top) * 0.3) { let i = 0; while (i < n - 1 && top - h(i) < fall * 0.15) i++; d.a = T[i]; while (i < n - 1 && top - h(i) < fall * 0.85) i++; d.b = T[i] } } DROP.set(clip, d); return d }
 function die(e, dir, side, z, power = 1) {
-  const nm = deathClip(e, dir, z), head = z === 'head', ts = head ? 1.2 : 1.1;
+  const nm = deathClip(e, dir, z), head = z === 'head';
+  /* the recorded falls sway on their feet for a second first. He goes down now: most of that is skipped, and the fall runs so he is on the ground in about half a second, sooner from a heavy round */
+  const act = e.c.acts[nm], dr = act && e.state !== 'rope' && !e.D.boss ? dropOf(act.getClip()) : null, heavy = power > 1.4, from = dr ? Math.max(0, dr.a - (heavy ? 0.12 : 0.3)) : 0, ts = dr ? clamp((dr.b - from) / (heavy ? 0.45 : 0.62), 1.1, 1.9) : head ? 1.2 : 1.1;
   const roped = e.state === 'rope', push = (head ? 1.5 : /chest|gut|hips/.test(z) ? 1.9 : 1.2) * Math.min(2.2, power) * (e.D.boss ? 0.6 : 1); if (roped) letGo(e);   /* 0.21.0: carried off his feet by the round, along the ground, never up */
   e.state = 'fall'; e.t = 0; e.aimT = 0; e.aw = 0;
-  e.fall = { nm, dur: clipLen(e.c, nm) / ts, t: 0, vx: dir.x * push, vz: dir.z * push, rest: 0, thud: false };
+  e.fall = { nm, dur: (clipLen(e.c, nm) - from) / ts, t: 0, vx: dir.x * push, vz: dir.z * push, rest: 0, thud: false };
   if (roped) { e.fall.vx = dir.x * 0.5 + e.sw.vx * 0.5; e.fall.vz = dir.z * 0.5 + e.sw.vz * 0.5; if (e.lift > 0.15) e.fall.air = clamp(0.4 * e.fall.dur / Math.sqrt(2 * e.lift / 15), 0.2, 1) }   /* air: the clip runs slower while he drops, so he is only half way down in it when he lands */
   if (e.y > 0.5) { e.fall.vx = 0; e.fall.vz = 0 }   /* up on a container or the deck: no sliding off into thin air */
-  play(e.c, nm, { once: true, fade: 0.07, ts });
+  play(e.c, nm, { once: true, fade: 0.1, ts }); if (from && act) act.time = from;
   /* 0.21.0: nothing holds him up any more: the head whips, the arms are thrown out and trail behind the body */
   { const b = e.c.zbone, k = 0.7 + 0.3 * Math.min(2, power); kick(e, b.head, side, (head ? 23 : -11) * k); kick(e, b.chest, side, 9 * k); kick(e, b.uarmL, side, rnd(-20, -12) * k); kick(e, b.uarmR, side, rnd(-20, -12) * k); kick(e, b.armL, UP, rnd(8, 16)); kick(e, b.armR, UP, rnd(-16, -8)); if (!roped && e.state !== 'hatch') lean(e, dir, (head ? 2 : 2.6) * k, rnd(-2, 2)) }
   if (e.gun) { const g = e.gun; e.gun = null; S.attach(g); FLY.push({ m: g, vx: rnd(-1, 1) + dir.x, vy: 2.5, vz: rnd(-1, 1) + dir.z, w: rnd(6, 12), t: 0 }) }
