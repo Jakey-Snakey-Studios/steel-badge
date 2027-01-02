@@ -266,8 +266,8 @@ export function crookRay(o, d, maxT, not = null) {   /* not: men a round has alr
   let best = null; for (const e of CR) { if (!shootableMan(e, not)) continue; const h = rayBody(e, o, d, best ? best.t : maxT); if (h && (!best || h.t < best.t)) best = { e, zone: h.zone, t: h.t, p: o.clone().addScaledVector(d, h.t) } }
   return best }
 /* the man whose outline the shot passed closest to, if it is close enough; see(p): can the camera see that point? Never a civilian, never a man already down */
-export function crookNear(o, d, maxT, see) { const L = [], m = HIT.m * 2 * HIT.tf; for (const e of CR) { if (!e.alive || e.D.civ || !shootableMan(e)) continue; const h = nearBody(e, o, d, maxT, m); if (h) L.push({ e, ...h }) }
-  return L.sort((a, b) => a.r - b.r).find(h => see(h.p)) || null }
+export function crookNear(o, d, maxT, see) { const L = [], m = HIT.m * 2 * HIT.tf; for (const e of CR) { if (!e.alive || e.D.civ || !shootableMan(e)) continue; const h = nearBody(e, o, d, maxT, m).find(h => see(h.p)); if (h) L.push({ e, ...h }) }
+  return L.sort((a, b) => a.r - b.r)[0] || null }
 
 // ---------- impacts: a directional reaction clip, a spring on the struck bone, a shove on the body, a stop in time, a strike at the hit point ----------
 const UP = new V3(0, 1, 0), _ax = new V3(), _q = new THREE.Quaternion();
@@ -552,7 +552,8 @@ export function stepCrooks(dt, view) {
     // the shove from hits, sliding off over a quarter second
     if (e.state !== 'fall') { const kx = e.x + e.kb.x * dt * 4, kz = e.z + e.kb.z * dt * 4;
       /* 0.8.3: never shoved more than 0.7 m off his mark, nor into anything solid (the boss could be shot all the way back into his container) */
-      if (!e.arrived || e.state === 'enter' || Math.hypot(kx - a.to[0], kz - a.to[1]) < Math.max(0.7, Math.hypot(e.x - a.to[0], e.z - a.to[1])) && !solidAt(kx, kz, e.y)) { e.x = kx; e.z = kz }
+      /* on his way in: never into cover he was not already in, and not at all up on a container or a roof, where there is an edge to go over */
+      if ((!e.arrived || e.state === 'enter') ? e.y < 0.5 && (!solidAt(kx, kz, e.y) || solidAt(e.x, e.z, e.y)) : Math.hypot(kx - a.to[0], kz - a.to[1]) < Math.max(0.7, Math.hypot(e.x - a.to[0], e.z - a.to[1])) && !solidAt(kx, kz, e.y)) { e.x = kx; e.z = kz }
       e.kb.multiplyScalar(Math.max(0, 1 - dt * 9)) }
     /* 0.8.2: shot off the rope: he drops the rest of the way */
     if (e.lift > 0 && e.state !== 'rope') { e.lv += 15 * dt; e.lift = Math.max(0, e.lift - e.lv * dt); if (!e.lift) { e.lv = 0; snd(e.alive ? 'land' : 'drop', { vol: 0.95, x: e.x, z: e.z }); shake(0.05); if (e.fall && e.fall.air) { e.fall.air = 0; e.fall.vx *= 0.3; e.fall.vz *= 0.3 } } }

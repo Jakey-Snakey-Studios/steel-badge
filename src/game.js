@@ -415,7 +415,7 @@ function fire() {
   if (G.phase === 'fork') { if (G.forkT > 0.4) { snd('gun', { vol: 0.7, det: 0.05 }); if (VM2.on && !two()) vm2Fire(); VIEW.kick += g.kick * 0.16; xh('hit'); G.hits++; pickWay(AIM.x < innerWidth / 2 ? 0 : 1) } else G.shots--; return }
   /* 0.12.0: a box in the air is always hit first; with a powered round loaded the shot is rounds.js's */
   if (pickCap(_o, aimDir(AIM.x, AIM.y, _p))) { G.hits++; JSSGun.impact(AIM.x, AIM.y); takeCap(); snd('gun', { vol: 0.7, det: 0.05 }); if (VM2.on && !two()) vm2Fire(); VIEW.kick += g.kick * 0.16; xh('hit'); return }
-  if (round()) { const K = KINDS[SP.k]; if (!scanDry(_o, _dir)) { const a = grazed(_dir); if (a) _dir.copy(a.p).addScaledVector(_bw.copy(a.e.c.spine.getWorldPosition(_sp)).sub(a.p).normalize(), 0.03).sub(cam.position).normalize() }
+  if (round()) { const K = KINDS[SP.k]; if (!scanDry(_o, _dir)) { const a = grazed(_dir); if (a) { const d = a.p.clone().addScaledVector(_bw.copy(a.e.c.spine.getWorldPosition(_sp)).sub(a.p).normalize(), 0.03).sub(cam.position).normalize(), h = crookRay(_o, d, 120); if (h && h.e === a.e) _dir.copy(d) } }   /* only if it really reaches that man and nobody in front of him */
     if (VM2.on && !two()) { vm2Fire(); VM2.rv += 14 * K.kick; VM2.fs *= 1.5 } if (fireRound(_o, _dir, _mz)) { G.hits++; G.chain++; G.chainT = 2.6; xh('hit') }
     if (RX.k > 0.3) wake(_mz, _wk.copy(cam.position).addScaledVector(_dir, 12)); muzzleLight(_mz.x, _mz.y - 1.6, _mz.z); VIEW.kick += g.kick * 0.16 * K.kick; VMR.slideT = 0.06; ejectShell(); hudAmmo(); return }
   let h = scan(_o, _dir, true, false);

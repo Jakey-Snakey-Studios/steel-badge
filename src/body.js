@@ -34,7 +34,7 @@ export function rayBody(e, o, d, maxT) { if (!close(e, o, d, maxT, 0)) return nu
   let b = -1; for (let i = 0; i < 4; i++) if (best[i] < 1e8 && (b < 0 || best[i] < best[b])) b = i; const reach = 0.85 * ((e.D.h || 1.8) / 1.8);
   if (g && g < maxT && b !== 0 && g < best[z] + 0.12) return { zone: 'fist', t: g }; if (b >= 0 && z > 3 && (z < 8 || z > 11) && best[b] - best[z] < reach) z = b;
   return { zone: ZN[z] === 'fist' && !(e.gun && e.gun.visible) ? 'armR' : ZN[z], t: best[z] } }
-/* a shot that just misses: the nearest point of his outline, if it is within m (metres for each metre of distance). The head and trunk come before an arm or a leg */
-export function nearBody(e, o, d, maxT, m) { if (!close(e, o, d, maxT, m)) return null; const lim = m * m; let r1 = lim, r2 = lim, a = null; const A = [0, 0, 0, 0, 0], B = [0, 0, 0, 0, 0];
+/* a shot that just misses: the nearest points of his outline within m (metres for each metre of distance): the head and trunk's first, then an arm's or a leg's. The caller takes the first it can see */
+export function nearBody(e, o, d, maxT, m) { if (!close(e, o, d, maxT, m)) return []; const lim = m * m; let r1 = lim, r2 = lim; const A = [0, 0, 0, 0, 0], B = [0, 0, 0, 0, 0];
   for (const { s, w } of pose(e)) for (let i = 0; i < s.n; i++) { const x = w[i * 3] - o.x, y = w[i * 3 + 1] - o.y, z = w[i * 3 + 2] - o.z, t = x * d.x + y * d.y + z * d.z; if (t < 0.3 || t > maxT) continue; const q = (x * x + y * y + z * z) / (t * t) - 1, c = s.z[i]; if (c < 4) { if (q < r1) { r1 = q; A[0] = c; A[1] = t; A[2] = x; A[3] = y; A[4] = z } } else if (q < r2) { r2 = q; B[0] = c; B[1] = t; B[2] = x; B[3] = y; B[4] = z } }
-  a = r1 < lim ? A : r2 < lim ? B : null; return a && { zone: ZN[a[0]] === 'fist' ? 'armR' : ZN[a[0]], t: a[1], r: a === A ? r1 : r2, p: new V3(o.x + a[2], o.y + a[3], o.z + a[4]) } }
+  const out = (a, r) => ({ zone: ZN[a[0]] === 'fist' ? 'armR' : ZN[a[0]], t: a[1], r, p: new V3(o.x + a[2], o.y + a[3], o.z + a[4]) }), L = []; if (r1 < lim) L.push(out(A, r1)); if (r2 < lim) L.push(out(B, r2)); return L }
