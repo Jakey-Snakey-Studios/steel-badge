@@ -31,6 +31,9 @@ export function createCabinet(opt, env = globalThis) {
   { const ok = c => c && typeof c === 'object' && Array.isArray(c.ax) && c.ax.length === 2 && c.ax.every(Number.isInteger) && (!c.h || Array.isArray(c.h) && c.h.length === 9 && c.h.every(Number.isFinite)); const g = set.guns; set.guns = {}; if (g && typeof g === 'object') for (const k in g) if (ok(g[k])) set.guns[k] = Object.assign({}, DEF, g[k]) }
   const save = () => { try { env.localStorage.setItem(KEY, JSON.stringify(set)) } catch (e) {} };
   const cab = { set, idle: set.idle, dev: [null, null], show: null }, prev = new Map(), pos = [[0.5, 0.55], [0.62, 0.55]], lastId = [null, null]; let idle = 0, showT = 0, turn = 0, swallow = 0, seq = null;
+  /* an X-Gunner is a mouse and a controller at once, and while it aims as a mouse its stick rests in the middle. Read as an aim, that pulled the crosshair to the middle of the screen on every frame.
+     So a gun's stick counts only once it moves, and a real mouse move takes the aim back. rest: where each stick stood when it was last not in use */
+  const rest = new Map(), usesStick = (p, c) => { const at = c.ax.map(a => p.axes[a] || 0), r = rest.get(p.index); if (r === null) return true; if (at.every((v, k) => Math.abs(v - (r ? r[k] : 0)) < 0.02)) return false; rest.set(p.index, null); return true };
   const pads = () => { const l = env.navigator && env.navigator.getGamepads ? env.navigator.getGamepads() : [], o = []; for (const p of l) if (p && p.connected) o.push(p); return o };
   /* two guns of one make share a name, so the slot is part of it */
   const gid = p => p.id + '#' + p.index, isGun = p => !!set.guns[gid(p)] || p.mapping !== 'standard' && GUNS.test(p.id), cfgOf = p => set.guns[gid(p)] || DEF;
@@ -75,7 +78,8 @@ export function createCabinet(opt, env = globalThis) {
       if (!gun) { if (i !== 1) continue; const [ax, ay] = stick(p.axes[0] || 0, p.axes[1] || 0), [bx, by] = stick(p.axes[2] || 0, p.axes[3] || 0), q = pos[1];
         if (ax || ay || bx || by) { q[0] = clamp(q[0] + (ax + bx) * dt * H() / W(), 0.002, 0.998); q[1] = clamp(q[1] + (ay + by) * dt, 0.002, 0.998) }
         call('aim', 1, q[0] * W(), q[1] * H(), false); if (hit(9)) { cab.press(1); ate = true } else if (hit(7)) { if (/^(play|cont)$/.test(opt.state())) shoot(1, false) } else if (hit(2) || hit(4)) call('reload', 1); continue }
-      const c = cfgOf(p), g = readGun(p.axes, c); pos[i][0] = g.u; pos[i][1] = g.v; call('aim', i, g.u * W(), g.v * H(), g.out);
+      const c = cfgOf(p), own = usesStick(p, c); if (!own) { if (hit(c.r)) call('reload', i); else if (hit(c.s ?? 9)) { cab.press(i); ate = true } continue }
+      const g = readGun(p.axes, c); pos[i][0] = g.u; pos[i][1] = g.v; call('aim', i, g.u * W(), g.v * H(), g.out);
       if (hit(c.t)) shoot(i, g.out); else if (hit(c.r)) call('reload', i); else if (hit(c.s ?? 9)) { cab.press(i); ate = true } }
     stepShow(dt); return ate };
   /* a trigger: off the screen reloads, in a fight it fires, in a menu it presses what it points at */
@@ -89,7 +93,7 @@ export function createCabinet(opt, env = globalThis) {
     env.addEventListener('keydown', e => { if (e.repeat || !e.isTrusted && !opt.test || inField(e)) return; if (seq) { if (e.key === 'Escape') { eat(e); endSeq() } else eat(e); return }
       const coin = e.key === '5' || e.key === '6'; if (coin) { eat(e); cab.coin(); return } if (touch(true)) { eat(e); return } if (e.key === '1' || e.key === '2') { eat(e); cab.press(+e.key - 1) } }, true);
     env.addEventListener('pointerdown', e => { if (!e.isTrusted && !opt.test) return; if (seq) { if (!(e.target.closest && e.target.closest('.cabB'))) { eat(e); seqMouse(e) } return } if (touch(true)) { swallow = env.performance.now() + 500; eat(e) } }, true);
-    env.addEventListener('pointermove', e => { if (Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 2) touch() }, true);
+    env.addEventListener('pointermove', e => { if (Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) <= 2) return; touch(); if (e.isTrusted || opt.test) for (const p of pads()) if (p.index === cab.dev[0] && isGun(p)) rest.set(p.index, cfgOf(p).ax.map(a => p.axes[a] || 0)) }, true);
     for (const k of ['click', 'pointerup']) env.addEventListener(k, e => { if (swallow > env.performance.now()) eat(e) }, true) }
 
   // ---------- the white frame some guns need round the picture ----------

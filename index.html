@@ -225,7 +225,7 @@ body:has(.sheet.on) .scr:not(.sheet){visibility:hidden}
 /* a short browser window: a smaller logo and tighter gaps, so the title and all its buttons fit */
 @media (min-height:521px) and (max-height:760px){.logo.long{font-size:12.4vh;margin-bottom:6px}.unit{padding-top:4px;margin-bottom:14px}#title .nav{margin-top:10px}#title .panel{padding-top:10px;padding-bottom:10px}}
 @media (max-height:520px){.eps{flex-direction:row;gap:12px}.eps .btn.r{min-width:0;font-size:24px;padding:6px 20px;min-height:54px}.eps small{font-size:14px}}
-/* 0.20.2 the title fits every screen, also with the big light gun buttons: one width for the episodes, the difficulty and the small buttons, which stand three in a row, and a logo that leaves them room.
+/* 0.20.3 the title fits every screen, also with the big light gun buttons: one width for the episodes, the difficulty and the small buttons, which stand three in a row, and a logo that leaves them room.
    With the mode on, the gold plate is the button the shot will press (.jgHot); :hover follows the uncorrected gun */
 html.jss-lg .scr :is(.btn,.seg button,#iniG button).jgHot{outline:0!important}
 #title{--tw:calc(49.9*var(--u));--w:max(50vw,calc(5vw + 52*var(--u) + var(--k)))}#title .panel{padding-right:0}#title #slow{position:fixed;right:max(3vw,20px);bottom:max(5vh,20px);margin:0;width:min(calc(36*var(--u)),26vw);max-width:none}

@@ -8,6 +8,23 @@
 - **Pickups:** a real model for each round, in its own paint, thrown with a tumble. No tint, no coin spin.
 - **Van (The Gate) and armored truck (Midnight Line):** driven along a curve with turning wheels, braking, body lean and tyre smoke (`src/drive.js`). The truck's hull is now its own box to a shot, not two big balls.
 - **Checks:** `tools/qa/heavy.mjs`, `tools/qa/rounds.mjs`.
+- **Kills drop fast:** the sway at the start of each recorded fall is skipped, so a man is down in about half a second.
+- **Near misses** count with a vehicle standing behind the man.
+- **Speed** at 1920x1080 on the RTX 4060, same test, 0.20.2 then 0.21.0: The Gate 12.5 and 13.6 ms a frame in the thick of it, Loading Bay 14.5 and 12.9 ms. No real difference.
+- **Not checked:** on a real light gun, and the sounds by ear. Episodes 2, 4 and 5 were not played through by the bot.
+
+## 0.20.4 Gun Found (live 1 Jan 2027, small fix; Jacob: "steel badge failed to recognize gun at all")
+- **The aim follows the gun.** Windows lists the X-Gunner (XGUNNER-P1) as a mouse, a keyboard, a serial port and a game controller. While it aims as a mouse, its controller stick rests in the middle. `src/cabinet.js` knew the gun by its name and read that stick as the aim, so on every frame the aim went to the middle of the screen and the shared crosshair was hidden. A gun's stick now counts only once it moves, and a mouse move takes the aim back. Gun Range already ignored a still stick.
+- **A gun in stick mode** gets the shared crosshair on the menus, where it had none.
+- **The kick follows the game in front.** With several of our games open, only one page could hold the gun, and the first kept it. A page that is not in use now lets it go and takes it back when you return (`lib/gunlink.js` v1.2, from Dead Man's Hand 0.32.2). Checks: `gunlink.mjs` and `guntabs.mjs` in the Showcase repo.
+- One pull that arrives as both a click and a controller button is one shot.
+- **Checks:** `tools/qa/gunstick.mjs` (no browser) and `tools/qa/gunreal.mjs` (the page with a simulated gun: 6 wrong on 0.20.3, 0 on 0.20.4).
+- **Not checked:** the real gun in the game. The kick for each shot, with the new `lib/gunlink.js`, was not yet run in this page. A browser shows a page the controller only after one of its buttons is pressed, and it was not seen whether Jacob's gun does that.
+
+## 0.20.3 Bottom Buttons (live 1 Jan 2027, small fix; Jacob: "the bottom buttons on all the games are unselectable by the gun")
+- **The bottom buttons can be shot in Light Gun Mode.** A gun that reads a little low, or whose reading stops at the screen's edge, lands below the last row, and that shot was thrown away. In menus it now presses the nearest button above it (`lib/jss-lightgun.js`).
+- While playing, a shot off the screen counts as before.
+- **Checked** with a simulated gun that reads 8% low. **Not checked:** on a real light gun. An uncalibrated gun can still press a button one row down, so calibrate in Light Gun Set-Up.
 
 ## 0.20.2 Menus That Fit (live 1 Jan 2027, small fix; Jacob: "Steel badge menu is too big and goes off the screen fix it")
 - **The title fits** at all 11 sizes checked, from 844x390 to 3440x1440, with Light Gun Mode on and off. The logo started up to 119 px above the screen. Episodes, difficulty and the small buttons share one width, the small buttons stand three in a row, and the logo is a little smaller. The big light gun buttons keep their size.
