@@ -1,5 +1,10 @@
 # Steel Badge Changelog
 
+## 0.21.1 Every Edge (live 1 Jan 2027, small fix)
+Jacob, 1 Jan 2027: yes to the Gun Range 0.12.4 edge fix in every light gun game.
+- **The crosshair reaches every edge of the screen** with a calibrated gun, for the gun and the mouse. The saved calibration used to keep both off the strip at the edge (`lib/jss-lightgun.js`, from the Showcase repo's `studio/`).
+- Nothing else changed. **Checked** with a simulated gun on every menu button. **Not checked:** on the real light gun.
+
 ## 0.21.0 Heavy Hits (live 1 Jan 2027, Jacob: "hit box feels off, did we mess with the aim mechanic here? ... more impact, heavier body reactions to shots")
 - **Aim:** 0.20.0 had blown the hit areas up 1.3 times and bent near misses onto the middle of a bone. Now a shot is tested against the man's own drawn triangles in his current pose (`src/body.js`). An arm held in front no longer saves the head or chest behind it. The pistol's small random spread is gone. A miss by 1.8% of the screen's height still counts (3.2% on Easy, 1.8% more in Light Gun Mode) and lands on the edge it passed.
 - **Laser sight removed**, for both players.

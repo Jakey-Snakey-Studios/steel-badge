@@ -27,7 +27,7 @@ import { SCN, startScene, stepScene, skipScene, endScene } from './scenes.js';
 import { RX, COP, loadCop, warmCop, startReflex, stepReflex, stepCine, skipCine, resetReflex, reflexOn, charge, slowRound, wake } from './reflex.js';
 import { loadCrooks, spawnCrook, stepCrooks, crookRay, crookNear, hitCrook, crooksLeft, clearCrooks, CR, crookHooks, HIT } from './crooks.js';
 
-export const VERSION = '0.21.0';
+export const VERSION = '0.21.1';
 export const CHANGES = [
   ['0.21.0 Heavy Hits', 'Shots land exactly where the crosshair is, on the body you see. Nothing bends your aim any more, and the laser is gone.', 'Men take a hit with their whole body, and a shot that drops them carries them back.', 'Four new rounds replace the old six: Magnum, Buckshot, High-Ex and Incendiary, each with its own pickup.', 'The van and the armored truck drive in, brake and rock on their springs.'],
   ['0.20.4 Gun Found', 'An X-Gunner is a mouse and a game controller in one. Its resting stick no longer pulls the crosshair to the middle of the screen: the aim follows the gun.', 'A light gun in stick mode now has a crosshair on the menus too.', 'With several of our games open, the gun\u2019s kick goes to the one you are playing.'],
