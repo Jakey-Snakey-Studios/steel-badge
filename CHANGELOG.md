@@ -1,6 +1,6 @@
 # Steel Badge Changelog
 
-## 0.21.0 Heavy Hits (1 Jan 2027, Jacob: "hit box feels off, did we mess with the aim mechanic here? ... more impact, heavier body reactions to shots")
+## 0.21.0 Heavy Hits (live 1 Jan 2027, Jacob: "hit box feels off, did we mess with the aim mechanic here? ... more impact, heavier body reactions to shots")
 - **Aim:** 0.20.0 had blown the hit areas up 1.3 times and bent near misses onto the middle of a bone. Now a shot is tested against the man's own drawn triangles in his current pose (`src/body.js`). An arm held in front no longer saves the head or chest behind it. The pistol's small random spread is gone. A miss by 1.8% of the screen's height still counts (3.2% on Easy, 1.8% more in Light Gun Mode) and lands on the edge it passed.
 - **Laser sight removed**, for both players.
 - **Reactions:** the whole body is knocked back, tipped and turned, bones swing further and settle slower, kills are carried back along the ground, and the landing jars the body and lifts dust. Recorded body blows and a short dark spray sit under each hit.
@@ -11,7 +11,8 @@
 - **Kills drop fast:** the sway at the start of each recorded fall is skipped, so a man is down in about half a second.
 - **Near misses** count with a vehicle standing behind the man.
 - **Speed** at 1920x1080 on the RTX 4060, same test, 0.20.2 then 0.21.0: The Gate 12.5 and 13.6 ms a frame in the thick of it, Loading Bay 14.5 and 12.9 ms. No real difference.
-- **Not checked:** on a real light gun, and the sounds by ear. Episodes 2, 4 and 5 were not played through by the bot.
+- **Played through by the bot:** all five episodes, no errors. Episode 4 costs the bot 6 to 8 lives, the same on 0.20.2; one of three runs ended on the Continue screen.
+- **Not checked:** on a real light gun, and the sounds by ear.
 
 ## 0.20.4 Gun Found (live 1 Jan 2027, small fix; Jacob: "steel badge failed to recognize gun at all")
 - **The aim follows the gun.** Windows lists the X-Gunner (XGUNNER-P1) as a mouse, a keyboard, a serial port and a game controller. While it aims as a mouse, its controller stick rests in the middle. `src/cabinet.js` knew the gun by its name and read that stick as the aim, so on every frame the aim went to the middle of the screen and the shared crosshair was hidden. A gun's stick now counts only once it moves, and a mouse move takes the aim back. Gun Range already ignored a still stick.
